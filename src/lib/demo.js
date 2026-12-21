@@ -1,4 +1,5 @@
 // Modo demonstração: dados de exemplo, nenhuma chamada externa e nada é gravado.
+import { parseFichas } from './browse.js';
 import { computeCosts } from './costs.js';
 import { buildFichaValues, fichaLayout } from './formulas.js';
 
@@ -50,52 +51,6 @@ export function demoCatalog() {
   const c = structuredClone(CATALOG);
   c.allSheets = [{ title: 'INGREDIENTES', sheetId: 1, index: 0 }, { title: 'PARÂMETROS', sheetId: 2, index: 1 }, ...c.tabs];
   return c;
-}
-
-export function demoAnalysis() {
-  return {
-    nome_receita: 'Brownie de chocolate meio amargo',
-    aba_sugerida: 'BROWNIES',
-    nomes_aba_sugeridos: ['BROWNIES ESPECIAIS', 'BOLOS'],
-    peso_total_massa_g: 861,
-    tamanho_peca_g: 40,
-    perda_coccao_pct: 12,
-    rendimento_informado: 0,
-    tem_modo_preparo: true,
-    ingredientes_texto: ['200 g de chocolate meio amargo', '150 g de manteiga sem sal', '3 ovos', '1 xícara de açúcar', '1/2 xícara de farinha de trigo', '2 colheres de sopa de cacau em pó', '1 pitada de sal', '100 g de nozes picadas'],
-    modo_preparo: [
-      'Derreta o chocolate com a manteiga em banho-maria e deixe amornar.',
-      'Bata os ovos com o açúcar até clarear e junte o chocolate derretido.',
-      'Peneire a farinha, o cacau e o sal sobre a massa e misture delicadamente.',
-      'Junte as nozes, espalhe numa forma de 20 × 30 cm e asse a 180 °C por 25 minutos.',
-    ],
-    rendimentos_sugeridos: [
-      { unidades: 20, descricao: 'quadrados de ~43 g' },
-      { unidades: 24, descricao: 'quadrados de ~35 g' },
-      { unidades: 16, descricao: 'quadrados de ~54 g' },
-    ],
-    ingredientes: [
-      { texto_original: '200 g de chocolate meio amargo', quantidade: 200, ingrediente_cadastrado: 'Chocolate meio amargo' },
-      { texto_original: '150 g de manteiga sem sal', quantidade: 150, ingrediente_cadastrado: 'Manteiga' },
-      { texto_original: '3 ovos', quantidade: 3, ingrediente_cadastrado: 'Ovos' },
-      { texto_original: '1 xícara de açúcar', quantidade: 180, ingrediente_cadastrado: 'Açúcar' },
-      { texto_original: '1/2 xícara de farinha de trigo', quantidade: 60, ingrediente_cadastrado: 'Farinha de trigo' },
-      { texto_original: '2 colheres de sopa de cacau em pó', quantidade: 20, ingrediente_cadastrado: 'Cacau em pó 100%' },
-      { texto_original: '1 pitada de sal', quantidade: 1, ingrediente_cadastrado: 'Sal' },
-      { texto_original: '100 g de nozes picadas', quantidade: 100, ingrediente_cadastrado: '', similares: ['Castanha de caju', 'Amêndoas laminadas'], nome_sugerido_novo: 'Nozes', unidade_cadastro: 'g' },
-    ],
-    perguntas: [
-      {
-        pergunta: 'Quanto pesa a “1 xícara de açúcar” que você usa?',
-        indice_ingrediente: 3,
-        opcoes: [
-          { rotulo: '160 g (xícara rasa)', quantidade: 160 },
-          { rotulo: '180 g (padrão)', quantidade: 180 },
-          { rotulo: '200 g (cheia)', quantidade: 200 },
-        ],
-      },
-    ],
-  };
 }
 
 export class DemoClient {
@@ -158,6 +113,10 @@ export class DemoClient {
     const rows = [['MARBOT ATELIÊ  ·  ' + tab], [], []];
     for (const f of this.fichas[tab] || []) rows.push(...this.render(f, tab, rows.length + 1), []);
     return rows;
+  }
+  async loadFichas(tab) {
+    const list = this.fichas[tab] || [];
+    return parseFichas(await this.loadTabRows(tab)).map((f, i) => ({ ...f, method: list[i]?.method || '' }));
   }
   async formatFicha() { await this.wait(350); }
   async readFicha() {

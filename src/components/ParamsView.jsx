@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { money, pctFmt } from '../lib/costs.js';
-import { toNum } from '../lib/flow.js';
+import { toNum } from '../lib/number.js';
 import { IconAlert, IconPlus, IconTrash } from './Icons.jsx';
 
 const pctIn = (v) => (v == null ? '' : String(Math.round(v * 1000) / 10).replace('.', ','));

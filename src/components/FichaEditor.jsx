@@ -1,14 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { computeCosts, money, pctFmt } from '../lib/costs.js';
-import { toNum } from '../lib/flow.js';
-import { getRecipeMethod } from '../lib/notion.js';
+import { toNum } from '../lib/number.js';
 import Combo from './Combo.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
 const toRow = (l) => ({ type: l.type || 'item', qty: l.qty ?? '', name: l.name });
 
 /** Edição de uma ficha já gravada: nome, rendimento, ingredientes (com subtítulos) e embalagens. */
-export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave, settings, notionOn }) {
+export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
   const ingOptions = [...new Set(catalog.ingredients.map((i) => i.name))];
   const packOptions = [...new Set(catalog.packaging.map((p) => p.name))];
   const ingNames = new Set(ingOptions);
@@ -27,20 +26,9 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave, set
   const [yieldUnits, setYield] = useState(String(ficha.totals.yieldUnits ?? ''));
   const [ings, setIngs] = useState(initIngs);
   const [packs, setPacks] = useState(initPacks);
+  const [method, setMethod] = useState(ficha.method); // undefined: não deu para ler, então não mexe
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  // modo de preparo: fica só no Notion (a planilha guarda os ingredientes)
-  const [method, setMethod] = useState('');
-  const [methodState, setMethodState] = useState(notionOn ? 'loading' : 'off'); // loading | ready | new | error | off
-
-  useEffect(() => {
-    if (!notionOn) return;
-    let alive = true;
-    getRecipeMethod(settings, tab, ficha.name)
-      .then((steps) => { if (!alive) return; setMethod((steps || []).join('\n')); setMethodState(steps ? 'ready' : 'new'); })
-      .catch(() => { if (alive) setMethodState('error'); });
-    return () => { alive = false; };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const items = (list) => list.filter((x) => x.type === 'item' && x.name.trim()).map((x) => ({ qty: toNum(x.qty), name: x.name.trim() }));
   const clean = (list) => list
@@ -57,8 +45,7 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave, set
     setBusy(true);
     setErr('');
     try {
-      const steps = method.split(/\r?\n/).map((t) => t.trim()).filter(Boolean);
-      await onSave({ name: name.trim(), yieldUnits: y, ingredients: clean(ings), packaging: clean(packs), method: ['ready', 'new'].includes(methodState) ? steps : undefined });
+      await onSave({ name: name.trim(), yieldUnits: y, ingredients: clean(ings), packaging: clean(packs), method });
     } catch (e) {
       setErr(e.message);
       setBusy(false);
@@ -122,6 +109,9 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave, set
           </table>
           <button className="btn text add-row" onClick={() => setPacks([...packs, { type: 'item', qty: y || '', name: '' }])}><IconPlus width={15} height={15} /> Adicionar embalagem</button>
 
+          {method !== undefined && (
+            <label className="field fe-method"><span>Modo de preparo (opcional)</span><textarea value={method} onChange={(e) => setMethod(e.target.value)} /></label>
+          )}
         </div>
 
         <dl className="ficha-sum">
@@ -134,21 +124,6 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave, set
           <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; a planilha confere ao gravar.</dt></div>
         </dl>
       </div>
-
-      {notionOn && (
-        <label className="field fe-method">
-          <span>Modo de preparo <small className="muted">· um passo por linha · fica salvo no Notion</small></span>
-          <textarea
-            rows={6}
-            value={method}
-            disabled={methodState === 'loading' || methodState === 'error'}
-            placeholder={methodState === 'loading' ? 'Carregando do Notion…' : 'Ex.: Leve o leite condensado e a manteiga ao fogo baixo.\nMexa até desgrudar do fundo da panela.\nDeixe esfriar e enrole.'}
-            onChange={(e) => setMethod(e.target.value)}
-          />
-          {methodState === 'new' && <small>Esta receita ainda não está no Notion: ela será criada lá ao salvar.</small>}
-          {methodState === 'error' && <small className="warn-text">Não consegui ler o Notion agora; o modo de preparo de lá fica como está.</small>}
-        </label>
-      )}
 
       {(badIng > 0 || badPack > 0) && <p className="warn-text small">Use nomes cadastrados na aba Ingredientes (a lista aparece ao digitar).</p>}
       {err && <p className="warn-text small" role="alert">{err}</p>}

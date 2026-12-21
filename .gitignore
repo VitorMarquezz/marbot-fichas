@@ -1,6 +1,7 @@
 # dependências e builds
 node_modules
 dist
+dist-web
 release
 *.log
 
@@ -8,6 +9,7 @@ release
 .env
 .env.*
 !.env.example
+electron/google-client.json
 
 # Vercel (token de login e vínculo do projeto)
 .vercel
@@ -19,3 +21,6 @@ vercel/.env*
 .vscode
 .DS_Store
 Thumbs.db
+
+# conversa com o Claude: fica só no computador, porque o repositório é público
+docs/conversa-com-claude.md

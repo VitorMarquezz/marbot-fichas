@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { parseFichas } from '../lib/browse.js';
 import { catalogChat } from '../lib/chat.js';
-import { deleteRecipeFromNotion, isNotionReady, updateRecipeInNotion } from '../lib/notion.js';
 import { money, qtyFmt } from '../lib/costs.js';
-import { toNum } from '../lib/flow.js';
+import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
 import ChatBox from './ChatBox.jsx';
 import FichaEditor from './FichaEditor.jsx';
@@ -46,14 +44,12 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
   useEffect(() => { setCache({}); }, [client]);
 
   const tab = tabs.find((t) => t.title === active);
-  const notionOn = !settings.demo && isNotionReady(settings);
 
   async function load(force = false) {
     if (!tab || tab.isIngredients || tab.isParams || (!force && cache[tab.title])) return cache[tab?.title];
     setLoading(true);
     try {
-      const rows = await client.loadTabRows(tab.title);
-      const list = parseFichas(rows);
+      const list = await client.loadFichas(tab.title);
       setCache((c) => ({ ...c, [tab.title]: list }));
       return list;
     } catch (e) {
@@ -72,41 +68,14 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
 
   async function removeFicha(f) {
     await client.deleteFicha(tab.title, tab.sheetId, f);
-    // a mesma receita sai do Notion (vai para a lixeira de lá); se falhar, a planilha já foi apagada e só avisa
-    if (notionOn) {
-      try {
-        await deleteRecipeFromNotion(settings, tab.title, f.name);
-      } catch (e) {
-        onError(`"${f.name}" foi apagada da planilha, mas não consegui apagar no Notion: ${e.message}`);
-      }
-    }
     setOpen((s) => { const n = new Set(s); n.delete(`${active}:${f.row}`); return n; });
     await load(true);
   }
 
   async function editFicha(f, data) {
-    const { method, ...sheetData } = data;
-    const res = await client.rewriteFicha(tab.title, tab.sheetId, f, sheetData, settings.formulaSyntax);
+    const res = await client.rewriteFicha(tab.title, tab.sheetId, f, data, settings.formulaSyntax);
     if (res.syntax !== settings.formulaSyntax) onSyntax?.(res.syntax);
-    const list = await load(true);
-    // a mesma receita é atualizada no Notion (custos recalculados pela planilha + modo de preparo)
-    if (notionOn) {
-      const fresh = (list || []).find((x) => x.row === f.row) || f;
-      try {
-        await updateRecipeInNotion(settings, f.name, {
-          name: data.name,
-          tab: tab.title,
-          yieldUnits: data.yieldUnits,
-          ingredients: data.ingredients,
-          packaging: data.packaging,
-          method,
-          totals: fresh.totals,
-          sheetUrl: sheetUrl ? sheetUrl(tab.sheetId, f.row) : '',
-        });
-      } catch (e) {
-        onError(`A ficha foi salva na planilha, mas não consegui atualizar o Notion: ${e.message}`);
-      }
-    }
+    await load(true);
   }
 
   if (!catalog) {
@@ -162,7 +131,7 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
                   <span className="ficha-price">{f.totals.unitPrice != null ? <>{money(f.totals.unitPrice)}<small>/un.</small></> : null}</span>
                   <span className="ficha-toggle" aria-hidden="true" />
                 </button>
-                {isOpen && <FichaBody f={f} tab={tab.title} notionOn={notionOn} settings={settings} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />}
+                {isOpen && <FichaBody f={f} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />}
               </li>
             );
           })}
@@ -178,7 +147,7 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
   );
 }
 
-function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly, notionOn, settings }) {
+function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly }) {
   const t = f.totals;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -203,7 +172,7 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
   if (editing) {
     return (
       <div className="ficha-body">
-        <FichaEditor ficha={f} tab={tab} catalog={catalog} settings={settings} notionOn={notionOn} onCancel={() => setEditing(false)} onSave={async (data) => { await onSave(data); setEditing(false); }} />
+        <FichaEditor ficha={f} tab={tab} catalog={catalog} onCancel={() => setEditing(false)} onSave={async (data) => { await onSave(data); setEditing(false); }} />
       </div>
     );
   }
@@ -253,6 +222,12 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
           <div className="profit"><dt>Lucro</dt><dd>{money(t.profit)}</dd></div>
         </dl>
       </div>
+      {f.method && (
+        <details className="method">
+          <summary>Ver modo de preparo</summary>
+          <p>{f.method}</p>
+        </details>
+      )}
       {err && <p className="warn-text small" role="alert">{err}</p>}
       <div className="ficha-foot">
         <span className="muted small">Linhas {f.row} a {f.endRow} da planilha</span>
@@ -261,7 +236,7 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
           <button className="btn small" onClick={() => setEditing(true)} disabled={readOnly}><IconPencil width={15} height={15} /> Editar receita</button>
           {confirm ? (
             <span className="confirm-del" role="group" aria-label="Confirmar exclusão">
-              <span className="small">Excluir “{f.name}” da planilha{notionOn ? ' e do Notion' : ''}?</span>
+              <span className="small">Excluir “{f.name}” da planilha?</span>
               <button className="btn small ghost" onClick={() => setConfirm(false)} disabled={busy}>Cancelar</button>
               <button className="btn small danger" onClick={doDelete} disabled={busy}>{busy ? 'Excluindo…' : 'Excluir'}</button>
             </span>

@@ -1,4 +1,5 @@
 // Mesma conta das fórmulas da ficha (ligadas à aba PARÂMETROS), para mostrar o preço antes de gravar.
+import { toNum } from './number.js';
 
 /** Perda, taxa do cartão, custo fixo e margem que valem para uma aba. */
 export function paramsFor(params, tab) {
@@ -24,12 +25,12 @@ export function computeCosts(ingredients, catalog, yieldUnits, opts = {}) {
     const item = catalog.find((c) => c.name === ing.name);
     const price = ing.newIng ? Number(ing.newIng.price) : item?.price;
     const pack = ing.newIng ? Number(ing.newIng.pack) : item?.pack;
-    const cost = price && pack ? (price / pack) * Number(ing.qty || 0) : 0;
+    const cost = price && pack ? (price / pack) * toNum(ing.qty) : 0;
     return { ...ing, price, pack, cost, found: !!(price && pack) };
   });
   const packLines = (opts.packaging || []).map((pk) => {
     const item = (opts.packCatalog || []).find((c) => c.name === pk.name);
-    const cost = item?.price && item?.qty ? (item.price / item.qty) * Number(pk.qty || 0) : 0;
+    const cost = item?.price && item?.qty ? (item.price / item.qty) * toNum(pk.qty) : 0;
     return { ...pk, price: item?.price, pack: item?.qty, cost, found: !!item };
   });
   const ingCost = lines.reduce((a, l) => a + l.cost, 0);

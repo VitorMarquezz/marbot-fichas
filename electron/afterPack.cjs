@@ -23,12 +23,12 @@ exports.default = async function afterPack(context) {
     const version = context.packager.appInfo.version;
     for (const l of vi.getAllLanguagesForStringValues()) {
       vi.setStringValues(l, {
-        ProductName: 'Marbot Fichas',
-        FileDescription: 'Marbot Fichas',
+        ProductName: 'Fornada',
+        FileDescription: 'Fornada',
         CompanyName: 'Marbot Ateliê',
         LegalCopyright: 'Marbot Ateliê',
-        OriginalFilename: 'Marbot Fichas.exe',
-        InternalName: 'Marbot Fichas',
+        OriginalFilename: 'Fornada.exe',
+        InternalName: 'Fornada',
         ProductVersion: version,
         FileVersion: version,
       });

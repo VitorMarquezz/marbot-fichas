@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { IconSpark } from './Icons.jsx';
 
 /**
- * Caixinha de conversa com a IA. onSend(texto, histórico) devolve a resposta (texto) ou lança erro.
+ * Caixinha de conversa. onSend(texto, histórico) devolve a resposta (texto) ou lança erro.
  * Sugestões viram botões que preenchem a mensagem.
  */
 export default function ChatBox({ title, placeholder, suggestions = [], onSend, compact = false }) {

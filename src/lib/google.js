@@ -1,94 +1,53 @@
-// Login do Google no navegador (Google Identity Services, fluxo de token).
-// Não precisa de servidor: o token fica só nesta aba do navegador.
+// Ligação com o Google, vista pela tela. No app do Windows, quem cuida é o processo principal (electron/googleAuth.cjs);
+// no site, src/lib/googleWeb.js com uma função do Supabase. Os dois oferecem as mesmas funções.
+import { createWebGoogle } from './googleWeb.js';
 
-const SCOPE = 'https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive.appdata';
-const TOKEN_KEY = 'marbot.gtoken';
-
-let gisPromise = null;
-let cached = readCached();
-
-function readCached() {
-  try {
-    const t = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || 'null');
-    return t && t.expiresAt > Date.now() + 60_000 ? t : null;
-  } catch {
-    return null;
-  }
-}
-
-function writeCached(t) {
-  cached = t;
-  try {
-    if (t) sessionStorage.setItem(TOKEN_KEY, JSON.stringify(t));
-    else sessionStorage.removeItem(TOKEN_KEY);
-  } catch { /* ignore */ }
-}
-
-function loadGis() {
-  if (window.google?.accounts?.oauth2) return Promise.resolve();
-  if (gisPromise) return gisPromise;
-  gisPromise = new Promise((resolve, reject) => {
-    const s = document.createElement('script');
-    s.src = 'https://accounts.google.com/gsi/client';
-    s.async = true;
-    s.onload = () => resolve();
-    s.onerror = () => {
-      gisPromise = null;
-      reject(new Error('Não foi possível carregar o login do Google. Verifique sua internet.'));
-    };
-    document.head.appendChild(s);
-  });
-  return gisPromise;
-}
-
-// No app de desktop o login é feito pelo navegador padrão e a sessão fica guardada (ver electron/googleAuth.cjs).
 const desktop = typeof window !== 'undefined' ? window.marbotDesktop?.google : null;
 export const isDesktop = !!desktop;
+let web = null; // no site, só depois de haver ID do cliente e login do Fornada
 
-export function hasGoogleToken() {
-  if (desktop) return desktop.hasSession();
-  return !!(cached && cached.expiresAt > Date.now() + 60_000);
-}
-
-export function signOutGoogle() {
-  if (desktop) { desktop.signOut(); return; }
-  if (cached && window.google?.accounts?.oauth2) {
-    window.google.accounts.oauth2.revoke(cached.token, () => {});
-  }
-  writeCached(null);
-}
-
-export function invalidateGoogleToken() {
-  if (desktop) desktop.invalidate();
-  writeCached(null);
-}
-
-export async function getGoogleToken(clientId, clientSecret) {
-  if (desktop) return desktop.getToken({ clientId: clientId?.trim(), clientSecret: clientSecret?.trim() });
-  if (hasGoogleToken()) return cached.token;
-  if (!clientId) throw new Error('Informe o Client ID do Google nas configurações.');
-  await loadGis();
-  return new Promise((resolve, reject) => {
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId.trim(),
-      scope: SCOPE,
-      callback: (resp) => {
-        if (resp.error) {
-          reject(new Error(`Login do Google recusado: ${resp.error_description || resp.error}`));
-          return;
-        }
-        writeCached({ token: resp.access_token, expiresAt: Date.now() + Number(resp.expires_in) * 1000 });
-        resolve(resp.access_token);
-      },
-      error_callback: (err) => {
-        const msg = err?.type === 'popup_closed'
-          ? 'A janela de login do Google foi fechada antes de terminar.'
-          : err?.type === 'popup_failed_to_open'
-            ? 'O navegador bloqueou a janela de login do Google. Libere pop-ups para este endereço.'
-            : 'Não foi possível entrar no Google.';
-        reject(new Error(msg));
-      },
-    });
-    client.requestAccessToken({ prompt: '' });
+/** Liga o Google no site. @param {(body:object)=>Promise<{data?:object, error?:string}>} server chama a função do Supabase */
+export function enableWebGoogle(server) {
+  const clientId = String(import.meta.env?.VITE_WEB_GOOGLE_CLIENT_ID || '').trim();
+  if (isDesktop || !clientId) return;
+  web = createWebGoogle({
+    clientId,
+    server,
+    // publicado, o endereço é /google: o Cloudflare Pages redireciona os .html, e o Google exige o endereço exato
+    redirectUri: new URL(import.meta.env?.DEV ? 'google.html' : 'google', window.location.origin + window.location.pathname).href,
+    storage: window.sessionStorage,
+    open: (url) => window.open(url, 'fornada-google', 'width=520,height=700'),
+    fetch: (url, init) => window.fetch(url, init),
   });
+}
+
+// o app do Windows devolve { value } ou { error }, porque o código do erro se perde entre os processos
+async function ask(promise) {
+  const { value, error } = await promise;
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  return value;
+}
+
+/** @returns {{connected:boolean, hasClient:boolean, builtIn:boolean}} hasClient=false: falta a identificação do app no Google */
+export const googleStatus = () => (desktop || web)?.status() || { connected: false, hasClient: false, builtIn: false };
+
+/** Guarda a identificação do app no Google, criptografada pelo Windows. Não dá para ler de volta. */
+export const setGoogleClient = (clientId, clientSecret) => !!desktop?.setClient({ clientId, clientSecret });
+
+/** Abre o Google. Com `pick`, a pessoa escolhe a planilha lá. @returns {Promise<{fileId:string}>} */
+export const connectGoogle = (opts) => (desktop ? ask(desktop.connect(opts)) : web.connect(opts));
+export const cancelGoogle = () => (desktop || web)?.cancel();
+
+/** Desliga a conta. @returns {Promise<{revoked:boolean}>} revoked=false: o Google não foi avisado */
+export const signOutGoogle = () => (desktop ? ask(desktop.signOut()) : web ? web.signOut() : Promise.resolve({ revoked: true }));
+
+/** Outra pessoa vai usar o aparelho. No site basta esquecer o acesso: retirar a autorização faria a pessoa escolher tudo de novo. */
+export const forgetGoogle = () => (desktop ? signOutGoogle() : web?.forget());
+
+/** Pedido à API do Google Sheets. @param {string} path o que vem depois de /v4/spreadsheets */
+export async function sheetsRequest(path, { method = 'GET', body } = {}) {
+  if (!desktop && !web) throw Object.assign(new Error('Conecte sua conta Google para continuar.'), { code: 'reconnect' });
+  const req = { path, method, body: body ? JSON.stringify(body) : undefined };
+  const r = desktop ? await ask(desktop.sheets(req)) : await web.sheets(req);
+  return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => JSON.parse(r.body) };
 }

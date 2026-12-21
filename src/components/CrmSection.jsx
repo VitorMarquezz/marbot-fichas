@@ -1,0 +1,93 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import AgendaView from './AgendaView.jsx';
+import CashView, { EntryForm } from './CashView.jsx';
+import { AccountForm, CategoryForm, SetupForm } from './finance/SetupView.jsx';
+import ClientsView, { ClientForm } from './ClientsView.jsx';
+import HomeView from './HomeView.jsx';
+import OrderForm from './OrderForm.jsx';
+import OrdersView from './OrdersView.jsx';
+import { IconAlert, IconX } from './Icons.jsx';
+
+/** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
+export default function CrmSection({ store, view, readOnly, onGo }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [drawer, setDrawer] = useState(null); // { kind:'order'|'client'|'entry'|'setup'|'account'|'category', row }
+  const loadedAt = useRef(0);
+  const writes = useRef(0); // uma leitura iniciada antes de uma gravação não pode apagar o resultado dela
+
+  const load = useCallback(async () => {
+    const started = writes.current;
+    loadedAt.current = Date.now();
+    try {
+      const fresh = await store.load();
+      if (started === writes.current) setData(fresh);
+      setError('');
+    } catch (e) {
+      setError(e.message);
+    }
+  }, [store]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    // o que foi mudado no celular aparece ao voltar para esta janela
+    const back = () => { if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 15_000) load(); };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    window.addEventListener('online', load);
+    return () => {
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('focus', back);
+      window.removeEventListener('online', load);
+    };
+  }, [load]);
+
+  const put = (table, row) => { writes.current++; setData((d) => ({ ...d, [table]: [...d[table].filter((x) => x.id !== row.id), row] })); };
+  const save = async (table, row) => { const r = await store.save(table, row); put(table, r); return r; };
+  const saveMany = async (table, rows) => (await store.saveMany(table, rows)).forEach((r) => put(table, r));
+  const patch = async (table, id, changes) => put(table, await store.patch(table, id, changes));
+  const archive = (table, id) => patch(table, id, { deleted_at: new Date().toISOString() }); // some das listas, fica no histórico
+  const remove = async (table, id) => {
+    await store.remove(table, id);
+    writes.current++;
+    setData((d) => ({ ...d, [table]: d[table].filter((x) => x.id !== id) }));
+  };
+  const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
+  const patchOrder = (id, changes) => attempt(() => patch('orders', id, changes));
+  const saveSettings = (s) => attempt(async () => { await store.saveSettings(s); writes.current++; setData((d) => ({ ...d, settings: s })); });
+
+  const openOrder = (row = {}) => setDrawer({ kind: 'order', row });
+  const openClient = (row = {}) => setDrawer({ kind: 'client', row });
+  const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
+  const openDrawer = (kind, row) => setDrawer({ kind, row });
+  const shared = { ...data, readOnly, openOrder, openClient, patchOrder };
+  const form = { ...data, row: drawer?.row, onSave: save, onSaveMany: saveMany, onPatch: patch, onArchive: archive, onRemove: remove, onClose: () => setDrawer(null) };
+
+  return (
+    <main className="main">
+      {error && (
+        <div className="callout bad" role="alert">
+          <IconAlert /><p>{error}</p>
+          {!data && <button className="btn small" onClick={load}>Tentar de novo</button>}
+          {data && <button className="icon-btn" onClick={() => setError('')} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>}
+        </div>
+      )}
+      {!data && !error && <section className="panel browser-empty"><span className="spinner" aria-hidden="true" /> Carregando…</section>}
+      {data && (
+        <>
+          {view === 'home' && <HomeView {...shared} onGo={onGo} />}
+          {view === 'agenda' && <AgendaView {...shared} saveSettings={saveSettings} />}
+          {view === 'orders' && <OrdersView {...shared} />}
+          {view === 'clients' && <ClientsView {...shared} />}
+          {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
+          {drawer?.kind === 'order' && <OrderForm {...form} />}
+          {drawer?.kind === 'client' && <ClientForm {...form} />}
+          {drawer?.kind === 'entry' && <EntryForm {...form} />}
+          {drawer?.kind === 'setup' && <SetupForm {...form} />}
+          {drawer?.kind === 'account' && <AccountForm {...form} />}
+          {drawer?.kind === 'category' && <CategoryForm {...form} />}
+        </>
+      )}
+    </main>
+  );
+}

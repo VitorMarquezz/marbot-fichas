@@ -1,11 +1,12 @@
 import { applySubstitution, findExact, isUnitBased, similar } from './match.js';
+import { toNum } from './number.js';
 import { explain, fitUnit, guessKind, rawMass, unitsFor } from './yieldCalc.js';
 
 export const NEW = '__new__';
 export const PICK = '__pick__'; // escolher qualquer ingrediente cadastrado
 export const SKIP = '__skip__'; // não usar este ingrediente na ficha
 
-/** Confere e completa o que a IA devolveu contra a lista real de ingredientes. */
+/** Confere a leitura da receita com a lista de ingredientes cadastrados e faz a conta do rendimento. */
 export function prepareAnalysis(raw, catalog, settings, tabs) {
   const items = (raw.ingredientes || []).map((ing) => {
     const original = String(ing.texto_original || ing.nome_sugerido_novo || '').trim();
@@ -14,9 +15,9 @@ export function prepareAnalysis(raw, catalog, settings, tabs) {
     if (sub) match = findExact(sub, catalog);
     if (!match && ing.ingrediente_cadastrado) match = findExact(ing.ingrediente_cadastrado, catalog);
 
-    const aiSimilar = (ing.similares || []).map((n) => findExact(n, catalog)).filter(Boolean);
+    const listed = (ing.similares || []).map((n) => findExact(n, catalog)).filter(Boolean);
     const local = similar(ing.nome_sugerido_novo || original, catalog, 3);
-    const similars = uniq([...aiSimilar, ...local].map((x) => x.name)).slice(0, 3);
+    const similars = uniq([...listed, ...local].map((x) => x.name)).slice(0, 3);
 
     // medida como a receita pede; serve para trocar g ↔ un. quando o cadastrado usa outra medida
     const src = Number(ing.quantidade_receita) > 0 && ing.unidade_receita
@@ -47,7 +48,7 @@ export function prepareAnalysis(raw, catalog, settings, tabs) {
   const tabSuggestion = tabTitles.find((t) => t === raw.aba_sugerida) || null;
   const name = String(raw.nome_receita || 'Nova receita').trim();
 
-  // Rendimento: o app refaz a conta com o peso real dos ingredientes; da IA vêm o tamanho da peça e a perda.
+  // Rendimento: a conta usa o peso dos ingredientes, com o tamanho da peça e a perda do tipo de doce.
   const kind = guessKind(name, tabSuggestion || '');
   const mass = rawMass(items.map((it) => ({ qty: it.qty, name: it.match || it.newName, unitBased: it.unitBased || (!it.match && it.newUnit === 'un.') })));
   const piece = Number(raw.tamanho_peca_g) > 0 ? Number(raw.tamanho_peca_g) : kind.piece;
@@ -67,7 +68,6 @@ export function prepareAnalysis(raw, catalog, settings, tabs) {
       options: q.opcoes.map((o) => ({ label: o.rotulo, qty: o.quantidade != null ? Number(o.quantidade) : null })),
     }));
 
-  const method = (raw.modo_preparo || []).map((x) => String(x).trim()).filter(Boolean);
   return {
     name,
     tabSuggestion,
@@ -78,20 +78,16 @@ export function prepareAnalysis(raw, catalog, settings, tabs) {
     yields,
     items,
     extra,
-    hasMethod: method.length > 0 && raw.tem_modo_preparo !== false,
-    method,
-    ingredientLines: (raw.ingredientes_texto || []).map((x) => String(x).trim()).filter(Boolean),
+    method: String(raw.modo_preparo || '').trim(),
   };
 }
 
-/** Situação atual da conta do rendimento, para mostrar e mandar ao chat. */
+/** Situação atual da conta do rendimento. */
 export function yieldInfo(a) {
   return {
-    name: a.name,
     mass: a.totalMass || 0,
     loss: a.loss,
     piece: a.pieceSize,
-    lines: a.items.map((it) => `${it.qty} ${it.unitBased || (!it.match && it.newUnit === 'un.') ? 'un.' : 'g'} ${it.match || it.newName}`),
   };
 }
 
@@ -105,7 +101,7 @@ export function buildQuestions(a, tabs) {
     kind: 'tab',
     header: 'Aba',
     title: 'Em qual aba adicionar?',
-    options: [...tabOpts, { label: 'Criar nova aba', value: NEW, description: 'Duplica a BISCOITOS com o mesmo visual' }],
+    options: [...tabOpts, { label: 'Criar nova aba', value: NEW, description: 'Fica com o mesmo visual das outras' }],
   });
 
   qs.push({
@@ -152,7 +148,7 @@ export function buildQuestions(a, tabs) {
 
 export function isAnswered(q, ans) {
   if (!ans || ans.value == null || ans.value === '') return false;
-  if (ans.value === '__other__') return String(ans.other ?? '').trim() !== '' && (q.other !== 'number' || Number(ans.other) > 0);
+  if (ans.value === '__other__') return String(ans.other ?? '').trim() !== '' && (q.other !== 'number' || toNum(ans.other) > 0);
   if (q.kind === 'tab' && ans.value === NEW) return !!String(ans.newName || '').trim();
   if (q.kind === 'ingredient' && ans.value === PICK) return !!String(ans.pick || '').trim();
   if (q.kind === 'ingredient' && ans.value === NEW) {
@@ -194,14 +190,14 @@ export function resolveDraft(a, answers, questions, catalog = []) {
     if (q.kind === 'extra') {
       const ex = a.extra[Number(q.id.slice(2))];
       if (ex.ingIndex < 0) continue;
-      const qty = ans.value === '__other__' ? Number(String(ans.other).replace(',', '.')) : ex.options[Number(ans.value)]?.qty;
+      const qty = ans.value === '__other__' ? toNum(ans.other) : ex.options[Number(ans.value)]?.qty;
       if (Number.isFinite(qty) && qty > 0) ingredients[ex.ingIndex].qty = round(qty);
     }
   }
 
   const tabAns = answers.tab;
   const yAns = answers.yield;
-  const yieldUnits = yAns?.value === '__other__' ? Math.round(Number(String(yAns.other).replace(',', '.'))) : Number(yAns?.value);
+  const yieldUnits = yAns?.value === '__other__' ? Math.round(toNum(yAns.other)) : Number(yAns?.value);
   return {
     name: a.name,
     tab: tabAns?.value === NEW ? { title: tabAns.newName.trim().toUpperCase(), isNew: true } : { title: tabAns?.value, isNew: false },
@@ -209,20 +205,8 @@ export function resolveDraft(a, answers, questions, catalog = []) {
     yieldEstimated: yAns?.value !== '__other__' && !a.yields.find((y) => String(y.u) === yAns?.value)?.stated,
     yieldNote: yAns?.note || (yAns?.value !== '__other__' ? `Rendimento: ${a.yields.find((y) => String(y.u) === yAns?.value)?.d || ''}.` : ''),
     ingredients: groupBySection(ingredients.filter((x) => !x.skip)),
-    hasMethod: a.hasMethod,
     method: a.method,
-    ingredientLines: a.ingredientLines,
-    saveNotion: a.hasMethod,
   };
-}
-
-/** Aceita "29,90", "29.90" e "1.000". */
-export function toNum(v) {
-  let s = String(v ?? '').trim().replace(/[^\d,.-]/g, '');
-  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-  else if (/^\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
-  const n = Number(s);
-  return Number.isFinite(n) ? n : 0;
 }
 
 /** Deixa os ingredientes de cada parte (massa, recheio…) juntos, na ordem em que as partes aparecem. */

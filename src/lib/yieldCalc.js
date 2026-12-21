@@ -92,3 +92,19 @@ export function parseYieldMessage(text) {
   if (/sem perda|nao perde|cru/.test(s)) out.loss = 0;
   return Object.values(out).some((v) => v != null) ? out : null;
 }
+
+/**
+ * Refaz o rendimento com o que a pessoa escreveu, sem IA.
+ * @param {{ mass:number, loss:number, piece:number }} info situação atual da conta
+ * @returns {{ units:number, text:string }}
+ */
+export function yieldFromMessage(info, message) {
+  const said = parseYieldMessage(message);
+  if (!said) throw new Error('Não entendi. Escreva, por exemplo, “peças de 20 g”, “perde 10%” ou “rende 40 unidades”.');
+  if (said.units) return { units: said.units, text: `Rendimento de ${said.units} unidades, como você informou.` };
+  const piece = said.piece ?? info.piece;
+  const loss = said.loss ?? info.loss;
+  const units = unitsFor(info.mass, loss, piece);
+  if (!units) throw new Error('Faltam as quantidades dos ingredientes para fazer essa conta. Escreva quantas unidades rende.');
+  return { units, text: `${explain(info.mass, loss, piece)}.` };
+}

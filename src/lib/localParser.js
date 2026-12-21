@@ -1,11 +1,9 @@
-// Leitor de receitas local: grátis, sem internet e sem IA.
-// Entende linhas como "200 g de chocolate", "1 xícara de açúcar", "3 ovos", "1 lata de leite condensado".
-// Devolve o mesmo formato da IA, para o resto do app funcionar igual.
+// Leitor de ingredientes: grátis, sem internet e sem IA.
+// Entende linhas como "200 g de chocolate", "1 xícara de açúcar", "3 ovos", "Farinha: 200 g".
+// Quem separa ingredientes de modo de preparo é o recipeText.js; aqui entra só a lista de ingredientes.
 import { applySubstitution, findExact, isUnitBased, norm, similar } from './match.js';
+import { toNum } from './number.js';
 import { guessKind } from './yieldCalc.js';
-
-const STOP_SECTION = /^(modo de (preparo|fazer)|preparo|como fazer|instru[cç][oõ]es|montagem|dicas?|observa[cç][oõ]es)\b/i;
-const SKIP_HEADER = /^(ingredientes?|massa|recheio|cobertura|calda|ganache|creme|para (a|o) .+)\s*:?\s*$/i;
 
 const WORD_NUM = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, meia: 0.5, meio: 0.5 };
 const FRACTIONS = { '½': 0.5, '⅓': 1 / 3, '⅔': 2 / 3, '¼': 0.25, '¾': 0.75, '⅛': 0.125 };
@@ -19,6 +17,12 @@ const UNITS = [
   [/^(x[ií]c(ara)?s?|xic\.?|x\.)\b/, 'xic'],
   [/^(colher(es)?|c\.)\s*(\(?de\s*)?(sopa|s\.)\)?/, 'cs'],
   [/^(colher(es)?|c\.)\s*(\(?de\s*)?(ch[aá]|c\.)\)?/, 'cc'],
+  [/^colher(es)?\s*(\(?de\s*)?sobremesa\)?/, 'csob'],
+  [/^colher(es)?\s*(\(?de\s*)?cafe\)?/, 'ccafe'],
+  [/^(copos?)\b/, 'copo'],
+  [/^(duzias?)\b/, 'duzia'],
+  [/^(envelopes?|saches?)\b/, 'envelope'],
+  [/^(gotas?)\b/, 'gota'],
   [/^(colher(es)?|cs)\b/, 'cs'],
   [/^(cc)\b/, 'cc'],
   [/^(latas?)\b/, 'lata'],
@@ -45,54 +49,23 @@ const DENSITY = [
   [/chocolate/, 150, 10],
 ];
 
-export function parseRecipeLocally({ recipeText, catalog, tabs, substitutions }) {
-  const lines = String(recipeText || '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  let name = '';
-  const found = [];
+/**
+ * Lê a lista de ingredientes (um por linha; "Massa:" abre uma parte) e procura cada um no cadastro.
+ * Toda linha vira um item: a que não tem quantidade entra com 0 e o app pergunta.
+ * @param {{name:string, ingredients:string, method?:string, yieldUnits?:string|number}} o.fields campos já conferidos pela pessoa
+ */
+export function readIngredients({ fields, catalog, tabs, substitutions }) {
+  const name = String(fields.name || '').trim();
   const questions = [];
-
-  const ingredientLines = [];
-  const method = [];
-  let inMethod = false;
-  let stated = 0;
+  const found = [];
   let section = ''; // parte da receita (massa, recheio…) dos ingredientes que vêm a seguir
-  for (const raw of lines) {
-    const line = raw.replace(/^[-•*·–]\s*/, '').replace(/^\d+[.)]\s+(?=\D)/, '');
-    const y = lite(raw).match(/\b(rende|rendimento:?)\s*(?:aproximadamente|cerca de|~)?\s*(\d+)/);
-    if (y) { stated = Number(y[2]); continue; }
-    if (STOP_SECTION.test(norm(line)) || STOP_SECTION.test(line)) {
-      inMethod = true;
-      if (section && method[method.length - 1] !== `${section}:`) method.push(`${section}:`);
-      const rest = line.replace(/^[^:]*:\s*/, '');
-      if (rest !== line && rest.length > 3) method.push(rest);
-      continue;
+  for (const line of String(fields.ingredients || '').split(/\r\n?|\n/).map(cleanLine).filter(Boolean)) {
+    if (/^ingredientes?\s*:?$/i.test(line)) continue;
+    const part = partTitle(line, true);
+    if (part) { section = part; continue; }
+    for (const text of splitItems(line)) {
+      found.push({ ...(parseLine(text) || { text, qty: 0, unit: 'g', name: text.replace(/[,;.].*$/, '').trim() || text, noQty: true }), section });
     }
-    const part = partTitle(line, !!name || found.length > 0);
-    if (inMethod) {
-      if (part) { method.push(`${part}:`); continue; }
-      // receita com o preparo de cada parte: depois do preparo da massa vêm os ingredientes do recheio
-      const head = /:$/.test(method[method.length - 1] || '') ? method[method.length - 1].slice(0, -1) : '';
-      const ing = head && parseLine(line);
-      if (ing) {
-        method.pop();
-        inMethod = false;
-        section = head;
-        ingredientLines.push(`${section}:`, raw);
-        found.push({ ...ing, section });
-        continue;
-      }
-      if (!/^(montagem|finaliza[cç][aã]o|dicas?|observa[cç][oõ]es)\s*:?\s*$/i.test(line)) method.push(line);
-      continue;
-    }
-    if (part) { section = part; ingredientLines.push(`${part}:`); continue; }
-    if (SKIP_HEADER.test(line)) continue; // "Ingredientes:"
-    const ing = parseLine(line);
-    if (!ing) {
-      if (!name && found.length === 0) name = line.replace(/[:.]$/, '');
-      continue;
-    }
-    ingredientLines.push(raw);
-    found.push({ ...ing, section });
   }
 
   // junta ingredientes repetidos dentro da mesma parte (massa e recheio ficam separados)
@@ -101,7 +74,7 @@ export function parseRecipeLocally({ recipeText, catalog, tabs, substitutions })
     const match = matchCatalog(ing.name, catalog, substitutions);
     const key = `${ing.section}|${match ? `m:${match.name}` : `n:${norm(ing.name)}`}`;
     const grams = toAmount(ing, match);
-    const prev = merged.find((m) => m.key === key && m.unidade_receita === grams.unit); // 150 g de gemas e 3 ovos ficam em linhas separadas
+    const prev = !ing.noQty && merged.find((m) => !m._noQty && m.key === key && m.unidade_receita === grams.unit); // 150 g de gemas e 3 ovos ficam em linhas separadas
     if (prev) {
       prev.quantidade += grams.qty;
       prev.quantidade_receita += grams.qty;
@@ -117,15 +90,23 @@ export function parseRecipeLocally({ recipeText, catalog, tabs, substitutions })
       similares: match ? [] : similar(ing.name, catalog, 3).map((x) => x.name),
       nome_sugerido_novo: cap(ing.name),
       unidade_cadastro: grams.unit,
-      // a troca g ↔ un. (ex.: 150 g de gema → ovos) é feita em flow.js, igual para IA e leitor local
+      // a troca g ↔ un. (ex.: 150 g de gema → ovos) é feita em flow.js
       quantidade_receita: grams.qty,
       unidade_receita: grams.unit,
       parte: ing.text.replace(/\(.*?\)/g, ' ').replace(/^[\d\s.,/½¼¾⅓⅔]+(g|kg|ml|l|un\.?|unidades?|x[ií]caras?( \(?ch[aá]\)?)?|colher(es)?( de)? (sopa|ch[aá])|latas?|caixinhas?|caixas?|pacotes?|barras?)?\s*(de\s+)?/i, '').replace(/\s+/g, ' ').trim() || ing.name,
       _ambiguous: grams.ambiguous,
+      _noQty: !!ing.noQty,
     });
   }
 
   merged.forEach((m, i) => {
+    if (m._noQty) {
+      questions.push({
+        pergunta: `Quanto vai de “${m.texto_original}”?`,
+        indice_ingrediente: i,
+        opcoes: [{ rotulo: 'É bem pouco: não contar no custo', quantidade: 0 }],
+      });
+    }
     if (m._ambiguous) {
       const q = m.quantidade;
       questions.push({
@@ -149,36 +130,79 @@ export function parseRecipeLocally({ recipeText, catalog, tabs, substitutions })
     nomes_aba_sugeridos: [],
     tamanho_peca_g: kind.piece,
     perda_coccao_pct: kind.loss,
-    rendimento_informado: stated,
+    rendimento_informado: toNum(fields.yieldUnits),
     rendimentos_sugeridos: [],
-    ingredientes: merged.map(({ key, _ambiguous, ...rest }) => ({ ...rest, quantidade: round(rest.quantidade) })),
+    ingredientes: merged.map(({ key, _ambiguous, _noQty, ...rest }) => ({ ...rest, quantidade: round(rest.quantidade) })),
     perguntas: questions,
-    tem_modo_preparo: method.length > 0,
-    modo_preparo: method,
-    ingredientes_texto: ingredientLines,
+    modo_preparo: String(fields.method || '').trim(),
   };
 }
 
-function parseLine(text) {
+// "1.000", "1.234,5", "1,5" ou "29.90"
+const N = '[1-9]\\d{0,2}(?:\\.\\d{3})+(?!\\d)(?:,\\d+)?|\\d+(?:[.,]\\d+)?';
+const QTY = new RegExp(`^(\\d+)\\s+(\\d+)/(\\d+)\\b|^(\\d+)/(\\d+)\\b|^(${N})\\s*(?:a|-|ou)\\s*(${N})\\b|^(${N})`);
+
+/** Tira marcadores de lista e de formatação ("- ", "• ", "**Massa**", "## "), sem mexer no resto. */
+export function cleanLine(raw) {
+  return String(raw || '')
+    .replace(/[\u200B-\u200D\uFEFF]/g, '')
+    .replace(/[\u00A0\t]+/g, ' ')
+    .replace(/^\s*(?:#{1,6}\s+|>\s+)/, '')
+    .replace(/^\s*[-•*·–▪●○◦✓✔☐►➤]+\s+/, '')
+    .replace(/^\s*[•·▪●○◦✓✔☐►➤]\s*/, '')
+    .replace(/\*\*|__/g, '')
+    .trim();
+}
+
+const STEP = new RegExp(`^(?:${[
+  'mistur', 'bat', 'ass', 'lev', 'adicion', 'acrescent', 'junt', 'despej', 'derret', 'peneir', 'reserv', 'mex', 'cozinh', 'ferv',
+  'unt', 'enfarinh', 'deix', 'esper', 'retir', 'deslig', 'decor', 'recobr', 'model', 'enrol', 'abr', 'cort', 'divid', 'espalh',
+  'incorpor', 'envolv', 'dissolv', 'hidrat', 'tritur', 'process', 'finaliz', 'mont', 'congel', 'desenform', 'polvilh', 'transfir', 'transfer', 'tost', 'aguard', 'dobr', 'sov', 'amass', 'forr', 'aplic', 'rechei', 'reche', 'coe', 'escorr', 'temper', 'regul', 'use', 'apag', 'tamp', 'repit', 'continu', 'aren',
+].join('|')})(?:a|e|ar|er|ir|em|am|ando|endo|indo)(?:-[ao]s?)?\\b|^(?:coloque|colocar|ponha|por fim|aqueca|aquecer|pre ?-?aque\\w+|desligue|leve|sirva|servir|cubra|cobrir|faca|fazer|pique|picar|coar|distribua|distribuir|em seguida|em um|em uma|num|numa|depois|apos|enquanto|quando|assim que|com (?:a|o) (?:batedeira|fouet|ajuda))\\b`);
+
+/** A linha dá uma instrução ("Misture os ovos…"), com ou sem o número do passo na frente. */
+export function isStep(line) {
+  const s = lite(line).replace(/^(?:passo\s*)?\d+\s*(?:[.)ºª:-]+\s*)?(?=[a-z])/, '').trim();
+  return STEP.test(s);
+}
+
+/** Vários ingredientes na mesma linha ("200 g de farinha, 3 ovos, 1 xícara de leite") viram um por linha. */
+export function splitItems(line) {
+  const parts = line.replace(/^\d+[.)]\s+/, '').split(/\s*;\s*|,\s+|\s+\+\s+/).map((x) => x.replace(/^e\s+/i, '').replace(/[.;,]$/, '').trim()).filter(Boolean);
+  return parts.length > 1 && parts.every((x) => parseLine(x)) ? parts : [line.replace(/^\d+[.)]\s+/, '')];
+}
+
+const UNIT_WORDS = 'kg|quilos?|g|gr|grs|gramas?|ml|l|litros?|un\\.?|unidades?|x[ií]caras?(?:\\s*\\(?(?:de\\s+)?ch[aá]\\)?)?|copos?|colher(?:es)?(?:\\s*\\(?(?:de\\s+)?(?:sopa|ch[aá]|sobremesa|caf[eé])\\)?)?|latas?|caixas?|caixinhas?|pitadas?|pacotes?|tabletes?|barras?|envelopes?|sach[eê]s?|d[uú]zias?|gotas?';
+const AMOUNT = '\\d[\\d.,]*(?:\\s+\\d+/\\d+|/\\d+)?|\\d*\\s*[½⅓⅔¼¾⅛]';
+const TRAILING = new RegExp(`^([^\\d½⅓⅔¼¾⅛]{2,60}?)(\\s*[:=|–—-]\\s*|\\s*\\.{2,}\\s*|\\s+)\\(?(${AMOUNT})\\s*(${UNIT_WORDS})?\\)?\\.?$`, 'i');
+
+/** "Farinha de trigo: 200 g" → "200 g de Farinha de trigo". */
+function amountFirst(text) {
+  const m = text.match(TRAILING);
+  if (!m || (!m[4] && !/[:=|–—-]/.test(m[2])) || /\b(forno|tempo|temperatura|rendimento|rende|porcoes|validade|total|passo|receita|dia)\b/.test(lite(m[1]))) return text;
+  return `${m[3]} ${m[4] || 'un'} de ${m[1].trim()}`;
+}
+
+export function parseLine(line) {
+  const text = amountFirst(line);
   let s = lite(text).replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim();
   // "a gosto" / "q.b."
   const toTaste = /\b(a gosto|q\.?b\.?|quanto baste)\b/.test(s);
 
   let qty = null;
   let rest = s;
-  const orig = text;
   // frações unicode no texto original
-  const uni = orig.match(/^(\d+)?\s*([½⅓⅔¼¾⅛])/);
+  const uni = text.match(/^(\d+)?\s*([½⅓⅔¼¾⅛])/);
   if (uni) {
     qty = (Number(uni[1]) || 0) + FRACTIONS[uni[2]];
-    rest = lite(orig.slice(uni[0].length)).replace(/\(.*?\)/g, ' ');
+    rest = lite(text.slice(uni[0].length)).replace(/\(.*?\)/g, ' ');
   } else {
-    const m = s.match(/^(\d+)\s+(\d+)\/(\d+)\b|^(\d+)\/(\d+)\b|^(\d+(?:[.,]\d+)?)\s*(?:a|-|ou)\s*(\d+(?:[.,]\d+)?)\b|^(\d+(?:[.,]\d+)?)/);
+    const m = s.match(QTY);
     if (m) {
       if (m[1]) qty = Number(m[1]) + Number(m[2]) / Number(m[3]);
       else if (m[4]) qty = Number(m[4]) / Number(m[5]);
-      else if (m[6]) qty = (toN(m[6]) + toN(m[7])) / 2;
-      else qty = toN(m[8]);
+      else if (m[6]) qty = (toNum(m[6]) + toNum(m[7])) / 2;
+      else qty = toNum(m[8]);
       rest = s.slice(m[0].length);
     } else {
       const w = s.match(/^(um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|meia|meio)\b/);
@@ -195,6 +219,9 @@ function parseLine(text) {
     const m = rest.match(re);
     if (m) { unit = u; rest = rest.slice(m[0].length).trim(); break; }
   }
+  // "1.500 kg" numa receita é 1,5 kg, não mil e quinhentos quilos
+  if ((unit === 'kg' || unit === 'l') && /^[1-9]\d{0,2}\.\d{3}(?![\d.,])/.test(s)) qty /= 1000;
+  rest = rest.replace(/^(bem\s+)?(rasas?|rasos?|cheias?|cheios?|generosas?)\s+/, '');
   if (/^(de |do |da |dos |das )/.test(rest)) rest = rest.replace(/^(de|do|da|dos|das)\s+/, '');
   // "(de sopa)" que sobrou
   rest = rest.replace(/^(de )?(sopa|cha)\s+(de\s+)?/, '');
@@ -202,7 +229,8 @@ function parseLine(text) {
 
   if (!name || name.length < 2) return null;
   if (qty == null && !unit && !toTaste) return null;
-  return { text: orig, qty: qty ?? (toTaste ? 1 : 1), unit: unit || (toTaste ? 'pitada' : 'un'), name };
+  if (/^(minutos?|min|horas?|graus|°|º|dias?|%|x \d)/.test(name) || isStep(name)) return null; // "30 minutos de forno", "1 misture tudo"
+  return { text: line, qty: qty ?? (toTaste ? 1 : 1), unit: unit || (toTaste ? 'pitada' : 'un'), name };
 }
 
 function toAmount(ing, match) {
@@ -217,6 +245,12 @@ function toAmount(ing, match) {
     case 'xic': return { qty: ing.qty * dens[1], unit: 'g', ambiguous: true };
     case 'cs': return { qty: ing.qty * dens[2], unit: 'g' };
     case 'cc': return { qty: ing.qty * Math.max(2, Math.round(dens[2] / 3)), unit: 'g' };
+    case 'csob': return { qty: ing.qty * Math.max(3, Math.round(dens[2] * 0.7)), unit: 'g' };
+    case 'ccafe': return { qty: ing.qty * Math.max(1, Math.round(dens[2] / 6)), unit: 'g' };
+    case 'copo': return { qty: ing.qty * Math.round((dens[1] * 200) / 240), unit: 'g', ambiguous: true };
+    case 'duzia': return { qty: ing.qty * 12, unit: 'un.' };
+    case 'envelope': return { qty: ing.qty * (/fermento/.test(n) ? 10 : 12), unit: 'g', ambiguous: true };
+    case 'gota': return { qty: ing.qty * 0.05, unit: 'g' };
     case 'lata': return { qty: ing.qty * (/creme de leite|nata/.test(n) ? 300 : 395), unit: 'g' };
     case 'caixa': return { qty: ing.qty * (/creme de leite|nata/.test(n) ? 200 : /leite condensado/.test(n) ? 395 : 200), unit: 'g' };
     case 'pitada': return { qty: ing.qty * 1, unit: 'g' };
@@ -229,20 +263,20 @@ function toAmount(ing, match) {
 }
 
 // começo do título de uma parte: "Massa choux", "Recheio 1", "Ingredientes do recheio", "Para a cobertura"
-const PART = /^(ingredientes?\s+(d[aoe]s?|para)\s+(a\s+|o\s+)?)?(massas?|recheios?|cobertura|calda|ganache|glac[eê]|farofa|crocante|para (a|o)\s)/i;
+const PART = /^(?:ingredientes?\s+(?:d[aoe]s?|para)\s+|(?:massas?|recheios?|coberturas?|caldas?|ganache|glac[eê]|farofa|crocante)\b|para (?:a|o)\s|creme$)/i;
 
 /** Nome da parte se a linha for o título de uma (sem quantidade); senão ''. */
-function partTitle(line, afterName) {
+export function partTitle(line, afterName) {
   const s = line.trim();
-  if (s.length > 60 || STOP_SECTION.test(s) || parseLine(s.replace(/:$/, ''))) return '';
+  if (s.length > 60 || isStep(s) || /[.!?]$/.test(s) || parseLine(s.replace(/:$/, ''))) return '';
   if (!PART.test(s) && !(afterName && /:$/.test(s))) return '';
   const t = s
     .replace(/:\s*$/, '')
     .replace(/^ingredientes?\s+(d[aoe]s?|para)\s+(a\s+|o\s+)?/i, '')
     .replace(/^para (a|o)\s+/i, '')
     .trim();
-  if (!t || /^ingredientes?$/i.test(t)) return '';
-  return t.charAt(0).toUpperCase() + t.slice(1);
+  if (!t || /^ingredientes?$/i.test(t) || /^(modo de (preparo|fazer)|preparo)\b/i.test(t)) return '';
+  return cap(t);
 }
 
 function matchCatalog(name, catalog, substitutions) {
@@ -274,6 +308,5 @@ function suggestTab(name, tabs) {
 
 const lite = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const stem = (w) => w.replace(/(oes|aes|es|s)$/, '');
-const toN = (v) => Number(String(v).replace(',', '.'));
 const round = (n) => Math.round(n * 100) / 100;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);

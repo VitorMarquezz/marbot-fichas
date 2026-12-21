@@ -1,11 +1,9 @@
-import { draftChat } from '../lib/chat.js';
 import { computeCosts, money, pctFmt, qtyFmt } from '../lib/costs.js';
 import { isUnitBased } from '../lib/match.js';
-import ChatBox from './ChatBox.jsx';
 import Combo from './Combo.jsx';
 import { IconArrowLeft, IconPlus, IconTrash } from './Icons.jsx';
 
-export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish, settings, notionReady, onOpenSettings, readOnly }) {
+export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish, readOnly }) {
   const packaging = draft.packaging || [];
   const c = computeCosts(draft.ingredients, catalog.ingredients, draft.yieldUnits, { params: catalog.params, tab: draft.tab.title, packaging, packCatalog: catalog.packaging });
   const setPack = (i, patch) => setDraft({ ...draft, packaging: packaging.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
@@ -39,7 +37,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
           <input id="review-title" className="display" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </label>
         <p className="muted dest">
-          Vai para a aba <strong>{draft.tab.title}</strong>{draft.tab.isNew ? ' (nova, criada a partir da BISCOITOS)' : ''}, duas linhas abaixo da última receita.
+          Vai para a aba <strong>{draft.tab.title}</strong>{draft.tab.isNew ? ' (nova)' : ''}, duas linhas abaixo da última receita.
         </p>
 
         <div className="table-wrap">
@@ -79,7 +77,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
                           aria-label={`Quantidade de ${l.name || 'ingrediente'}`}
                           inputMode="decimal"
                           value={l.qty}
-                          onChange={(e) => setIng(i, { qty: e.target.value.replace(',', '.') })}
+                          onChange={(e) => setIng(i, { qty: e.target.value })}
                         />
                         <span>{unit}</span>
                       </div>
@@ -133,7 +131,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
               <tbody>
                 {c.packLines.map((l, i) => (
                   <tr key={i} className={l.name && !l.found ? 'row-bad' : ''}>
-                    <td className="num"><div className="qty"><input aria-label="Quantidade" inputMode="decimal" value={l.qty} onChange={(e) => setPack(i, { qty: e.target.value.replace(',', '.') })} /><span>un.</span></div></td>
+                    <td className="num"><div className="qty"><input aria-label="Quantidade" inputMode="decimal" value={l.qty} onChange={(e) => setPack(i, { qty: e.target.value })} /><span>un.</span></div></td>
                     <td><Combo className="ing-name" aria-label="Embalagem" value={l.name} options={catalog.packaging.map((p) => p.name)} onChange={(v) => setPack(i, { name: v })} /></td>
                     <td className="num strong">{l.found ? money(l.cost) : '—'}</td>
                     <td><button className="icon-btn" aria-label={`Remover ${l.name || 'embalagem'}`} onClick={() => setDraft({ ...draft, packaging: packaging.filter((_, j) => j !== i) })}><IconTrash width={16} height={16} /></button></td>
@@ -148,20 +146,11 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
         </button>
         {packaging.length === 0 && <p className="muted small">Sem embalagens: a ficha fica com 3 linhas em branco para escolher depois.</p>}
 
-        <ChatBox
-          compact
-          title="Ajustar ingredientes com a IA"
-          placeholder="Ex.: troque a manteiga por 200 g de Nata · dobre a receita · tire o cacau"
-          suggestions={['Dobre a receita', 'Tire o ingrediente mais caro', 'Use 300 g de chocolate em vez de 200 g']}
-          onSend={async (message) => {
-            const r = await draftChat({ settings, draft, catalog: catalog.ingredients, message });
-            if (!r.ingredients.length) throw new Error('A IA não devolveu nenhum ingrediente. Tente explicar de outro jeito.');
-            setDraft({ ...draft, ingredients: r.ingredients });
-            return r.text;
-          }}
-        />
-
-        <NotionCard draft={draft} setDraft={setDraft} notionReady={notionReady} onOpenSettings={onOpenSettings} />
+        <label className="field method-field">
+          <span>Modo de preparo (opcional)</span>
+          <textarea value={draft.method} onChange={(e) => setDraft({ ...draft, method: e.target.value })} placeholder="Se quiser, escreva aqui como se faz." />
+          <small>Fica guardado como anotação na célula do nome da receita.</small>
+        </label>
       </section>
 
       <aside className="tag-card" aria-label="Prévia dos preços">
@@ -196,47 +185,16 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
           {problems.length > 0 && <span className="warn-text">Escolha um ingrediente cadastrado em {problems.length === 1 ? '1 linha' : `${problems.length} linhas`}.</span>}
           {badPack.length > 0 && <span className="warn-text">Escolha uma embalagem cadastrada ou remova a linha.</span>}
           {readOnly && <span className="warn-text">Sem internet: não dá para gravar agora.</span>}
-          <button className="btn primary" disabled={!canPublish} onClick={onPublish}>{draft.saveNotion && notionReady ? 'Gravar na planilha e no Notion' : 'Gravar na planilha'}</button>
+          <button className="btn primary" disabled={!canPublish} onClick={onPublish}>Gravar na planilha</button>
         </div>
       </footer>
     </div>
   );
 }
 
-/** Mostra se a receita veio com modo de preparo e se vai para o Notion. */
 /** A caixa da observação cresce até mostrar o texto todo. */
 function growToFit(el) {
   if (!el) return;
   el.style.height = 'auto';
   el.style.height = `${el.scrollHeight}px`;
-}
-
-function NotionCard({ draft, setDraft, notionReady, onOpenSettings }) {
-  const steps = draft.method || [];
-  return (
-    <div className={`notion-card ${draft.hasMethod ? 'has' : ''}`}>
-      <p className="notion-head">
-        <strong>{draft.hasMethod ? `Modo de preparo encontrado · ${steps.length} ${steps.length === 1 ? 'passo' : 'passos'}` : 'Só ingredientes'}</strong>
-        <span className="muted small">
-          {draft.hasMethod
-            ? 'Na planilha entram só os ingredientes. A receita completa pode ir para o Notion.'
-            : 'A receita não tem modo de preparo; na planilha entram os ingredientes.'}
-        </span>
-      </p>
-      {draft.hasMethod && (
-        <details className="method">
-          <summary>Ver modo de preparo</summary>
-          <ol>{steps.map((s, i) => <li key={i}>{s}</li>)}</ol>
-        </details>
-      )}
-      {notionReady ? (
-        <label className="toggle">
-          <input type="checkbox" checked={!!draft.saveNotion} onChange={(e) => setDraft({ ...draft, saveNotion: e.target.checked })} />
-          <span>Salvar ingredientes{draft.hasMethod ? ' e modo de preparo' : ''} no Notion</span>
-        </label>
-      ) : (
-        draft.hasMethod && <p className="small muted">Para salvar no Notion, <button className="btn text" onClick={onOpenSettings}>conecte o Notion nas configurações</button>.</p>
-      )}
-    </div>
-  );
 }

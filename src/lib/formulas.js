@@ -106,8 +106,27 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
   return { values: rows, layout: L };
 }
 
+// O modo de preparo fica numa anotação (nota) na célula do nome da receita: não ocupa linhas nem mexe nas contas.
+const METHOD_MARK = 'MODO DE PREPARO\n';
+
+/** Modo de preparo guardado na anotação; '' se não houver. */
+export function methodFromNote(note) {
+  const s = String(note || '');
+  const i = s.indexOf(METHOD_MARK);
+  return i < 0 ? '' : s.slice(i + METHOD_MARK.length).trim();
+}
+
+/** Anotação com o modo de preparo novo, mantendo o que a pessoa já tinha escrito antes dele. */
+export function noteWithMethod(note, method) {
+  const s = String(note || '');
+  const i = s.indexOf(METHOD_MARK);
+  const own = (i < 0 ? s : s.slice(0, i)).trim();
+  const text = String(method || '').trim();
+  return [own, text && METHOD_MARK + text].filter(Boolean).join('\n\n');
+}
+
 /** Pedidos de batchUpdate: mesclas, menus suspensos e formatos. Nada de cor (a aba usa formatação condicional). */
-export function buildFichaRequests({ sheetId, layout, ingredientsTab = 'INGREDIENTES' }) {
+export function buildFichaRequests({ sheetId, layout, ingredientsTab = 'INGREDIENTES', note = null }) {
   const { R, M, firstIng, lastIng, firstPack, lastPack } = layout;
   const T = quoteTabForFormula(ingredientsTab);
   const rowRange = (r1, r2, c1, c2) => ({ sheetId, startRowIndex: r1 - 1, endRowIndex: r2, startColumnIndex: c1, endColumnIndex: c2 });
@@ -135,6 +154,7 @@ export function buildFichaRequests({ sheetId, layout, ingredientsTab = 'INGREDIE
     reqs.push(fmt(a, b, D, money), fmt(a, b, E, int), fmt(a, b, F, money));
   }
   reqs.push(fmt(R + 1, R + 4, I, money), fmt(R + 5, R + 5, I, int), fmt(R + 7, R + 8, I, money), fmt(R + 9, R + 9, I, pct), fmt(R + 10, R + 13, I, money));
+  if (note != null) reqs.push({ repeatCell: { range: rowRange(R, R, B, B + 1), cell: { note }, fields: 'note' } });
   return reqs;
 }
 

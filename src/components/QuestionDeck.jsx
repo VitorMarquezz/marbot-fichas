@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
-import { yieldChat } from '../lib/chat.js';
 import { NEW, PICK, isAnswered, yieldInfo } from '../lib/flow.js';
+import { yieldFromMessage } from '../lib/yieldCalc.js';
 import Combo from './Combo.jsx';
 import ChatBox from './ChatBox.jsx';
 import { IconArrowLeft, IconCheck } from './Icons.jsx';
@@ -8,7 +8,7 @@ import { IconArrowLeft, IconCheck } from './Icons.jsx';
 const PER_PAGE = 4;
 
 /** Perguntas de múltipla escolha, até 4 por vez — igual às opções clicáveis do chat. */
-export default function QuestionDeck({ questions, answers, setAnswer, analysis, onBack, onDone, settings, catalog }) {
+export default function QuestionDeck({ questions, answers, setAnswer, analysis, onBack, onDone, catalog }) {
   const pages = useMemo(() => {
     const out = [];
     for (let i = 0; i < questions.length; i += PER_PAGE) out.push(questions.slice(i, i + PER_PAGE));
@@ -45,7 +45,7 @@ export default function QuestionDeck({ questions, answers, setAnswer, analysis, 
 
       <div className="questions">
         {current.map((q) => (
-          <Question key={q.id} q={q} ans={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} analysis={analysis} settings={settings} catalog={catalog} />
+          <Question key={q.id} q={q} ans={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} analysis={analysis} catalog={catalog} />
         ))}
       </div>
 
@@ -61,7 +61,7 @@ export default function QuestionDeck({ questions, answers, setAnswer, analysis, 
   );
 }
 
-function Question({ q, ans, onChange, analysis, settings, catalog }) {
+function Question({ q, ans, onChange, analysis, catalog }) {
   const value = ans?.value;
   const pick = (v) => onChange({ ...(ans || {}), value: v, note: undefined });
   const item = q.kind === 'ingredient' ? analysis.items[q.ingIndex] : null;
@@ -126,11 +126,11 @@ function Question({ q, ans, onChange, analysis, settings, catalog }) {
       {q.chat && (
         <ChatBox
           compact
-          title="Explique o rendimento para a IA"
-          placeholder="Ex.: faço bolinhas de 12 g · vai ao forno e perde 15% · quero 40 unidades"
+          title="Quer refazer a conta?"
+          placeholder="Ex.: bolinhas de 12 g · perde 15% · rende 40 unidades"
           suggestions={['Bolinhas de 12 g', 'Peças de 20 g', 'A massa perde 10% no cozimento']}
-          onSend={async (message, history) => {
-            const r = await yieldChat({ settings, info: yieldInfo(analysis), message, history });
+          onSend={async (message) => {
+            const r = yieldFromMessage(yieldInfo(analysis), message);
             onChange({ value: '__other__', other: String(r.units), note: r.text });
             return `${r.text} → ${r.units} unidades (já selecionado).`;
           }}

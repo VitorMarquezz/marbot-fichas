@@ -1,0 +1,168 @@
+// Onde ficam clientes, encomendas, lançamentos e o limite da agenda: no banco da conta (Supabase) ou na memória (demonstração).
+import { DEFAULT_CRM_SETTINGS, isoDate } from './crm.js';
+import { missingCategories } from './finance/base.js';
+import { balanceAt, markDuplicates } from './finance/statement.js';
+import { assertOnline, cacheGet, cacheSet, isNetworkError, setOffline } from './net.js';
+
+const PAGE = 1000; // máximo de linhas que o Supabase devolve por pedido
+
+export class CrmStore {
+  constructor(db, userId) {
+    this.db = db;
+    this.userId = userId;
+    this.cacheKey = `crm:${userId}`;
+  }
+
+  async run(query) {
+    const { data, error } = await query;
+    if (!error) { setOffline(false); return data; }
+    if (isNetworkError(error)) throw Object.assign(new Error('Sem conexão com o servidor. Nada foi perdido: tente salvar de novo.'), { offline: true });
+    if (error.code === 'PGRST116') throw new Error('Esse registro foi apagado em outro aparelho. Atualize a página.');
+    if (error.code === '23503') throw new Error('Este cliente tem encomendas. Apague as encomendas dele antes.');
+    if (['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703'].includes(error.code)) throw Object.assign(new Error('O banco de dados precisa ser atualizado: no SQL Editor do Supabase, rode em ordem os arquivos da pasta supabase/migrations. Nenhum dado é apagado.'), { outdated: true });
+    throw new Error(`O banco recusou: ${error.message}`);
+  }
+
+  async all(table, filter = (q) => q) {
+    const out = [];
+    for (let from = 0; ; from += PAGE) {
+      const rows = await this.run(filter(this.db.from(table).select('*')).order('created_at').order('id').range(from, from + PAGE - 1));
+      out.push(...rows);
+      if (rows.length < PAGE) return out;
+    }
+  }
+
+  /** Sem internet, devolve a cópia deste aparelho com stale = true. */
+  async load() {
+    // banco de uma versão anterior, ainda sem a tabela: só o Financeiro avisa, o resto continua funcionando
+    const newer = (table) => this.all(table).catch((e) => { if (e.outdated) return null; throw e; });
+    try {
+      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories] = await Promise.all([
+        this.all('clients'),
+        this.all('orders'),
+        this.run(this.db.from('crm_settings').select('*').maybeSingle()),
+        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories'].map(newer),
+      ]);
+      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
+      cacheSet(this.cacheKey, data);
+      return data;
+    } catch (e) {
+      const cached = e.offline && cacheGet(this.cacheKey);
+      if (!cached) throw e;
+      setOffline(true);
+      return cached;
+    }
+  }
+
+  /** Cria ou substitui. O id nasce no formulário: salvar duas vezes por causa da conexão não duplica. */
+  async save(table, row) {
+    assertOnline();
+    return fromDb(await this.run(this.db.from(table).upsert(row).select().single()));
+  }
+
+  async saveMany(table, rows) {
+    assertOnline();
+    return this.run(this.db.from(table).upsert(rows).select());
+  }
+
+  async patch(table, id, changes) {
+    assertOnline();
+    return fromDb(await this.run(this.db.from(table).update(changes).eq('id', id).select().single()));
+  }
+
+  async remove(table, id) {
+    assertOnline();
+    await this.run(this.db.from(table).delete().eq('id', id));
+  }
+
+  // ---------- extrato: lido só quando a tela abre, porque cresce todo mês ----------
+  lines({ from, to, account }) {
+    return this.all('bank_lines', (q) => { const r = q.is('deleted_at', null).gte('date', from).lte('date', to); return account ? r.eq('account_id', account) : r; });
+  }
+  balances(date = null) { return this.run(this.db.rpc('account_balances', { p_date: date })); }
+  imports() { return this.run(this.db.from('statement_imports').select('*').is('deleted_at', null).order('created_at', { ascending: false }).limit(50)); }
+  templates() { return this.all('csv_templates'); }
+  async importStatement(args) { assertOnline(); return this.run(this.db.rpc('import_statement', args)); }
+  async undoImport(id) { assertOnline(); await this.run(this.db.rpc('undo_import', { p_import: id })); }
+
+  async saveSettings({ limit_on, limit_kind, limit_value }) {
+    assertOnline();
+    await this.run(this.db.from('crm_settings').upsert({ owner: this.userId, limit_on, limit_kind, limit_value }));
+  }
+}
+
+// o banco devolve a hora com segundos ("14:30:00")
+const fromDb = (row) => (row.due_time ? { ...row, due_time: row.due_time.slice(0, 5) } : row);
+
+/** Dados de exemplo: ficam só na memória e somem ao fechar. */
+export class DemoCrmStore {
+  constructor() {
+    const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
+    const order = (id, client, n, status, items, x = {}) => ({
+      id, client_id: client, status, due_date: isoDate(day(n)), due_time: null, items: items.map(([name, qty, price]) => ({ name, qty, price })),
+      delivery: false, address: '', delivery_fee: 0, deposit: 0, balance_paid: false, notes: '', deposit_on: isoDate(day(Math.min(n, 0) - 3)), balance_on: x.balance_paid ? isoDate(day(n)) : null, ...x,
+    });
+    const client = (id, name, whatsapp, x = {}) => ({ id, name, whatsapp, address: '', birth_day: null, birth_month: null, allergies: '', preferences: '', ...x });
+    const bday = day(2);
+    const bank = [[-1, 'PIX RECEBIDO ANA EXEMPLO', 125], [-2, 'ATACADAO INSUMOS', -142.9], [-4, 'PIX RECEBIDO BRUNO EXEMPLO', 48], [-6, 'EMBALAGENS CIA', -58], [-8, 'TARIFA PACOTE SERVICOS', -39.9, 'Tarifas bancárias'], [-12, 'CEMIG ENERGIA', -186.3], [-14, 'PIX ENVIADO MARIA EXEMPLO', -90], [-35, 'PIX RECEBIDO CARLA EXEMPLO', 260], [-38, 'ATACADAO INSUMOS', -210.4, 'igual']];
+    this.data = {
+      clients: [
+        client('c1', 'Ana Exemplo', '(31) 90000-0001', { address: 'Rua das Amostras, 10', birth_day: bday.getDate(), birth_month: bday.getMonth() + 1, allergies: 'Amendoim', preferences: 'Prefere chocolate meio amargo' }),
+        client('c2', 'Bruno Exemplo', '(31) 90000-0002', { preferences: 'Retira sempre de manhã' }),
+        client('c3', 'Carla Exemplo', '', { allergies: 'Lactose' }),
+      ],
+      orders: [
+        order('o1', 'c1', 0, 'pronta', [['Brigadeiro tradicional', 100, 2.5]], { due_time: '15:00', deposit: 125 }),
+        order('o2', 'c2', 0, 'confirmada', [['Brownie clássico', 12, 8]], { due_time: '09:30', deposit: 48 }),
+        order('o3', 'c3', 3, 'confirmada', [['Bolo de aniversário', 1, 260]], { delivery: true, address: 'Avenida de Teste, 200', delivery_fee: 20, deposit: 140, notes: 'Vela de 7 anos' }),
+        order('o4', 'c1', -20, 'entregue', [['Pistache com cereja', 30, 6]], { deposit: 90, balance_paid: true }),
+        order('o5', 'c2', -4, 'entregue', [['Amanteigado', 40, 2]], { deposit: 40 }),
+        ...[[-52, 'c3', 'Bolo de aniversário', 2, 240], [-60, 'c2', 'Brigadeiro tradicional', 80, 2.5], [-85, 'c1', 'Brownie clássico', 40, 8], [-115, 'c2', 'Bolo de aniversário', 1, 240], [-145, 'c1', 'Brigadeiro tradicional', 150, 2.5]]
+          .map(([n, who, name, qty, price], i) => order(`o${i + 6}`, who, n, 'entregue', [[name, qty, price]], { balance_paid: true })),
+      ],
+      cash_entries: [[-1, 'saida', 'Chocolate e leite condensado', 'Ingredientes', 142.9], [-6, 'saida', 'Caixas e fitas', 'Embalagens', 58], [-9, 'entrada', 'Venda na feira', 'Venda avulsa', 180], [-33, 'saida', 'Forma nova', 'Equipamentos', 79.9], [-40, 'saida', 'Compras do mês', 'Ingredientes', 210.4]]
+        .map(([n, kind, description, category, amount], i) => ({ id: `l${i}`, kind, date: isoDate(day(n)), description, category, amount })),
+      organizations: [{ id: 'e1', name: 'Doceria Exemplo', business: 'confeitaria', onboarded_at: day(-60).toISOString() }],
+      units: [{ id: 'u1', name: 'Loja principal' }],
+      accounts: [['a1', 'banco', 'Conta PJ', 184050], ['a2', 'caixa', 'Dinheiro em caixa', 12000]].map(([id, type, name, initial_cents]) => ({ id, type, name, initial_cents, initial_date: isoDate(day(-60)) })),
+      categories: missingCategories('confeitaria', []).map((c, i) => ({ id: `k${i}`, ...c })),
+      csv_templates: [],
+      statement_imports: [{ id: 'i1', account_id: 'a1', file_name: 'extrato-exemplo.ofx', date_from: isoDate(day(-38)), date_to: isoDate(day(-1)), new_count: bank.length, duplicate_count: 0, balance_cents: null }],
+      bank_lines: markDuplicates(bank.map(([n, description, v]) => ({ date: isoDate(day(n)), description, cents: Math.round(v * 100), fitid: null })), [], 'ofx')
+        .map(({ cents, duplicate, ...l }, i) => ({ id: `b${i}`, account_id: 'a1', import_id: 'i1', source: 'ofx', amount_cents: cents, category_id: null, status: bank[i][3] === 'igual' ? 'conciliado' : bank[i][3] ? 'classificado' : 'pendente', demo: bank[i][3], ...l })),
+      settings: { ...DEFAULT_CRM_SETTINGS },
+    };
+    this.data.bank_lines.forEach((l) => { l.category_id = this.data.categories.find((c) => c.name === l.demo)?.id || null; });
+  }
+  async lines({ from, to, account }) { return this.data.bank_lines.filter((l) => l.date >= from && l.date <= to && (!account || l.account_id === account)); }
+  async balances(date) {
+    return this.data.accounts.filter((a) => !a.deleted_at).map((a) => {
+      const own = this.data.bank_lines.filter((l) => l.account_id === a.id);
+      return { account_id: a.id, balance_cents: balanceAt(a, own, date), last_date: own.map((l) => l.date).sort().at(-1) || null };
+    });
+  }
+  async imports() { return [...this.data.statement_imports].reverse(); }
+  async templates() { return this.data.csv_templates; }
+  async importStatement(p) {
+    const id = crypto.randomUUID();
+    const acc = this.data.accounts.find((a) => a.id === p.p_account);
+    const imp = { id, account_id: acc.id, file_name: p.p_file, date_from: p.p_from, date_to: p.p_to, new_count: p.p_lines.length, duplicate_count: p.p_total - p.p_lines.length, balance_cents: p.p_balance_cents, previous: acc };
+    this.data.statement_imports.push(imp);
+    this.data.bank_lines.push(...p.p_lines.map(({ cents, ...l }) => ({ ...l, id: crypto.randomUUID(), account_id: acc.id, import_id: id, source: p.p_format, amount_cents: cents, category_id: null, status: 'pendente' })));
+    await this.save('accounts', { ...acc, bank_ref: acc.bank_ref || p.p_bank_ref });
+    if (p.p_balance_cents !== null) await this.save('accounts', { ...acc, bank_ref: acc.bank_ref || p.p_bank_ref, initial_cents: p.p_balance_cents, initial_date: p.p_balance_date });
+    return imp;
+  }
+  async undoImport(id) {
+    const imp = this.data.statement_imports.find((i) => i.id === id);
+    if (imp.balance_cents !== null && imp.previous) await this.save('accounts', imp.previous);
+    this.data.statement_imports = this.data.statement_imports.filter((i) => i.id !== id);
+    this.data.bank_lines = this.data.bank_lines.filter((l) => l.import_id !== id);
+  }
+  async load() { return structuredClone(this.data); }
+  async save(table, row) { this.data[table] = [...this.data[table].filter((x) => x.id !== row.id), row]; return row; }
+  async saveMany(table, rows) { this.data[table] = [...this.data[table], ...rows]; return rows; }
+  async patch(table, id, changes) { const row = { ...this.data[table].find((x) => x.id === id), ...changes }; return this.save(table, row); }
+  async remove(table, id) { this.data[table] = this.data[table].filter((x) => x.id !== id); }
+  async saveSettings(s) { this.data.settings = s; }
+}

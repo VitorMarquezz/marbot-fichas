@@ -1,0 +1,203 @@
+// Roda os arquivos de supabase/migrations num Postgres de verdade (em memória) e confere que uma conta não alcança os dados da outra.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+
+const A = '00000000-0000-4000-8000-00000000000a';
+const B = '00000000-0000-4000-8000-00000000000b';
+
+const DIR = new URL('../supabase/migrations/', import.meta.url);
+const FILES = fs.readdirSync(DIR).sort().map((f) => fs.readFileSync(new URL(f, DIR), 'utf8'));
+
+async function database(then) {
+  const db = new PGlite();
+  await db.exec(`
+    create role anon; create role authenticated;
+    create schema auth; grant usage on schema auth to anon, authenticated;
+    create table auth.users (id uuid primary key);
+    insert into auth.users values ('${A}'), ('${B}');
+    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+    -- o Supabase costuma liberar as tabelas novas para todos; o script precisa fechar
+    alter default privileges in schema public grant all on tables to anon, authenticated;
+  `);
+  if (then) await then(db); else for (const sql of [...FILES, ...FILES]) await db.exec(sql); // rodar de novo não pode quebrar
+  const as = async (uid, q, params) => {
+    await db.exec(`reset role; select set_config('request.uid', '${uid || ''}', false); set role ${uid ? 'authenticated' : 'anon'};`);
+    try { return (await db.query(q, params)).rows; } finally { await db.exec('reset role'); }
+  };
+  return Object.assign(as, { db });
+}
+
+test('cada conta só vê e muda os próprios dados', async () => {
+  const as = await database();
+  const [client] = await as(A, "insert into clients (name) values ('Ana') returning *");
+  assert.equal(client.owner, A);
+  const [order] = await as(A, "insert into orders (client_id, due_date) values ($1, '2026-12-24') returning *", [client.id]);
+  assert.equal(order.status, 'confirmada');
+  await as(A, 'insert into crm_settings (limit_on) values (true)');
+  await as(A, "insert into accounts (type, name, initial_cents, initial_date) values ('banco', 'PJ', -500, '2026-12-01')");
+  await as(A, "insert into categories (name, dre_group) values ('Gás', 'ocupacao')");
+  await as(A, "insert into cash_entries (kind, date, description, amount) values ('saida', '2026-12-05', 'Chocolate', 30.5)");
+
+  for (const t of ['clients', 'orders', 'crm_settings', 'cash_entries']) {
+    assert.equal((await as(A, `select * from ${t}`)).length, 1, t);
+    assert.equal((await as(B, `select * from ${t}`)).length, 0, t);
+    assert.equal((await as(B, `delete from ${t} returning *`)).length, 0, t);
+    if (t !== 'crm_settings') assert.equal((await as(B, `update ${t} set org_id = default_org() returning *`)).length, 0, t);
+    await assert.rejects(as(null, `select * from ${t}`), /permission denied/, t);
+  }
+  assert.equal((await as(B, "update clients set name = 'x' returning *")).length, 0);
+  // o dono do registro é sempre quem está conectado, e o registro não vai para a empresa de outra pessoa
+  assert.equal((await as(B, "insert into clients (name, owner) values ('x', $1) returning owner", [A]))[0].owner, B);
+  assert.equal((await as(A, 'update clients set owner = $1 returning owner', [B]))[0].owner, A);
+  await assert.rejects(as(B, "insert into clients (name, org_id) values ('x', $1)", [client.org_id]), /row-level security/);
+  await assert.rejects(as(B, 'update clients set org_id = $1', [client.org_id]), /row-level security/);
+  // nem apontar uma encomenda para o cliente de outra conta
+  await assert.rejects(as(B, "insert into orders (client_id, due_date) values ($1, '2026-12-24')", [client.id]), /foreign key/);
+});
+
+test('o banco recusa etapa desconhecida e apagar cliente com encomendas', async () => {
+  const as = await database();
+  const [{ id }] = await as(A, "insert into clients (name) values ('Ana') returning id");
+  await as(A, "insert into orders (client_id, due_date) values ($1, '2026-12-24')", [id]);
+  await assert.rejects(as(A, "update orders set status = 'em produção'"), /check constraint/);
+  await assert.rejects(as(A, 'delete from clients'), /foreign key/);
+  await as(A, 'delete from orders');
+  assert.equal((await as(A, 'delete from clients returning id')).length, 1);
+});
+
+test('atualizar um banco da versão anterior mantém as encomendas', async () => {
+  const as = await database(async (db) => {
+    await db.exec(FILES[0]);
+    await db.exec('drop table cash_entries; alter table orders drop column deposit_on, drop column balance_on;');
+    await db.exec(`insert into clients (id, owner, name) values ('${A}', '${A}', 'Ana'); insert into orders (owner, client_id, due_date, deposit) values ('${A}', '${A}', '2026-12-24', 40);`);
+    for (const sql of FILES) await db.exec(sql);
+  });
+  const [o] = await as(A, 'select deposit::float, deposit_on from orders');
+  assert.deepEqual(o, { deposit: 40, deposit_on: null });
+  await assert.rejects(as(A, "insert into cash_entries (kind, date, description, amount) values ('saida', '2026-12-05', 'x', 0)"), /check constraint/);
+});
+
+test('empresa, contas e categorias: cada empresa só vê as suas', async () => {
+  const as = await database();
+  for (const u of [A, B]) {
+    assert.equal((await as(u, 'select * from organizations')).length, 1);
+    await as(u, "insert into accounts (type, name, initial_date) values ('banco', 'PJ', '2026-12-01')");
+    await as(u, "insert into categories (name, dre_group) values ('Gás', 'ocupacao')");
+    for (const t of ['units', 'members', 'accounts', 'categories']) assert.equal((await as(u, `select * from ${t}`)).length, 1, t);
+  }
+  const [{ id: orgA }] = await as(A, 'select id from organizations');
+  for (const t of ['organizations', 'units', 'members', 'accounts', 'categories', 'audit_log']) await assert.rejects(as(null, `select * from ${t}`), /permission denied/, t);
+  assert.equal((await as(B, "update organizations set name = 'x' where id = $1 returning id", [orgA])).length, 0);
+  await assert.rejects(as(B, "insert into accounts (org_id, type, name, initial_date) values ($1, 'banco', 'x', '2026-12-01')", [orgA]), /row-level security/);
+  // ninguém entra em outra empresa, muda o próprio papel ou cria empresas pelo app
+  await assert.rejects(as(B, "insert into members (org_id, user_id, role) values ($1, $2, 'dono')", [orgA, B]), /permission denied/);
+  await assert.rejects(as(B, "update members set role = 'dono'"), /permission denied/);
+  await assert.rejects(as(B, 'select create_org_for($1)', [B]), /permission denied/);
+  await assert.rejects(as(A, 'delete from accounts'), /permission denied/);
+  await assert.rejects(as(A, "insert into categories (name, dre_group) values (' gás', 'cmv')"), /duplicate key/);
+});
+
+test('papéis: o operador atende, mas não vê dinheiro; a equipe divide os mesmos clientes', async () => {
+  const as = await database();
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning *");
+  await as(A, "insert into accounts (type, name, initial_date) values ('banco', 'PJ', '2026-12-01')");
+  await as(A, "insert into cash_entries (kind, date, description, amount) values ('saida', '2026-12-05', 'x', 5)");
+  await as.db.query('delete from members where user_id = $1', [B]);
+  await as.db.query("insert into members (org_id, user_id, role) values ($1, $2, 'operador')", [c.org_id, B]);
+  await as(B, "insert into orders (client_id, due_date) values ($1, '2026-12-24')", [c.id]);
+  assert.equal((await as(A, 'select * from orders')).length, 1);
+  for (const t of ['accounts', 'cash_entries', 'audit_log']) assert.equal((await as(B, `select * from ${t}`)).length, 0, t);
+  await assert.rejects(as(B, "insert into cash_entries (kind, date, description, amount) values ('saida', '2026-12-05', 'x', 5)"), /row-level security/);
+  await as.db.query("update members set role = 'financeiro' where user_id = $1", [B]);
+  assert.equal((await as(B, 'select * from accounts')).length, 1);
+});
+
+test('conta nova já nasce com empresa, e o histórico guarda antes e depois', async () => {
+  const as = await database();
+  const N = '00000000-0000-4000-8000-00000000000c';
+  await as.db.query('insert into auth.users values ($1)', [N]);
+  assert.deepEqual(await as(N, 'select role from members'), [{ role: 'dono' }]);
+  const [{ id }] = await as(N, "insert into accounts (type, name, initial_date) values ('banco', 'PJ', '2026-12-01') returning id");
+  await as(N, "update accounts set name = 'Inter'");
+  const log = await as(N, "select action, user_id, before->>'name' as a, after->>'name' as d from audit_log where entity_id = $1 order by id", [id]);
+  assert.deepEqual(log, [{ action: 'insert', user_id: N, a: null, d: 'PJ' }, { action: 'update', user_id: N, a: 'PJ', d: 'Inter' }]);
+  await assert.rejects(as(N, 'delete from audit_log'), /permission denied/);
+  await as.db.query('delete from organizations'); // apagar a empresa leva tudo junto, sem travar no histórico
+  assert.equal((await as.db.query('select * from audit_log')).rows.length, 0);
+});
+
+test('a versão 002 leva clientes, encomendas e gastos para a empresa da conta', async () => {
+  const as = await database(async (db) => {
+    await db.exec(FILES[0]);
+    await db.exec(`insert into clients (id, owner, name) values ('${A}', '${A}', 'Ana'), ('${B}', '${B}', 'Bia');
+      insert into orders (owner, client_id, due_date) values ('${A}', '${A}', '2026-12-24'); insert into cash_entries (owner, kind, date, description, amount) values ('${A}', 'saida', '2026-12-05', 'x', 9.9);`);
+    for (const sql of FILES) await db.exec(sql);
+  });
+  assert.deepEqual(await as(A, 'select name from clients'), [{ name: 'Ana' }]);
+  assert.deepEqual(await as(B, 'select name from clients'), [{ name: 'Bia' }]);
+  assert.equal((await as(A, 'select * from orders')).length, 1);
+  assert.equal((await as(A, 'select * from cash_entries')).length, 1);
+});
+
+test('extrato: importa, não repete, calcula o saldo e desfaz; outra empresa não alcança', async () => {
+  const as = await database();
+  const [acc] = await as(A, "insert into accounts (type, name, initial_cents, initial_date) values ('banco', 'PJ', 10000, '2026-12-05') returning *");
+  const line = (date, cents, key) => ({ date, description: 'x', cents, fitid: null, dedup_key: key });
+  const run = (u, lines, extra = '') => as(u, `select * from import_statement(p_account => $1, p_file => 'a.csv', p_format => 'csv', p_from => '2026-12-01', p_to => '2026-12-10', p_total => $2, p_lines => $3 ${extra})`, [acc.id, lines.length, JSON.stringify(lines)]);
+  const balance = async (d = null) => Number((await as(A, 'select * from account_balances($1)', [d]))[0].balance_cents);
+
+  const [first] = await run(A, [line('2026-12-04', 999, 'a'), line('2026-12-06', -2500, 'b'), line('2026-12-10', 500, 'c')]);
+  assert.deepEqual([first.new_count, first.duplicate_count], [3, 0]);
+  assert.deepEqual([await balance(), await balance('2026-12-07')], [8000, 7500]);
+  const [again] = await run(A, [line('2026-12-06', -2500, 'b'), line('2026-12-11', 100, 'd')]);
+  assert.deepEqual([again.new_count, again.duplicate_count, await balance()], [1, 1, 8100]);
+
+  // erro no meio não deixa nada pela metade
+  await assert.rejects(run(A, [line('2026-12-12', 100, 'e'), line('2026-12-12', 0, 'f')]), /check constraint/);
+  assert.equal((await as(A, 'select * from bank_lines')).length, 4);
+
+  // acertar o saldo pelo do banco e desfazer
+  const [fix] = await run(A, [], ", p_balance_cents => 9000, p_balance_date => '2026-12-11', p_bank_ref => '77/1'");
+  assert.equal(await balance(), 9000);
+  await as(A, 'select undo_import($1)', [fix.id]);
+  assert.equal(await balance(), 8100);
+  await as(A, 'select undo_import($1)', [again.id]);
+  assert.equal(await balance(), 8000);
+  assert.equal((await run(A, [line('2026-12-11', 100, 'd')]))[0].new_count, 1); // dá para importar de novo
+
+  for (const t of ['statement_imports', 'bank_lines']) {
+    assert.equal((await as(B, `select * from ${t}`)).length, 0, t);
+    await assert.rejects(as(null, `select * from ${t}`), /permission denied/, t);
+    await assert.rejects(as(A, `delete from ${t}`), /permission denied/, t);
+  }
+  await assert.rejects(run(B, [line('2026-12-06', 1, 'z')]), /Conta não encontrada/);
+  await as(B, 'select undo_import($1)', [first.id]);
+  assert.equal(await balance(), 8100);
+  await assert.rejects(as(null, 'select * from account_balances()'), /permission denied/);
+  const [cat] = await as(B, "insert into categories (name, dre_group) values ('Gás', 'ocupacao') returning id");
+  await assert.rejects(as(A, 'update bank_lines set category_id = $1', [cat.id]), /foreign key/);
+
+  const many = Array.from({ length: 2000 }, (_, i) => line('2026-12-09', i + 1, `m${i}`));
+  const t0 = performance.now();
+  assert.equal((await run(A, many))[0].new_count, 2000);
+  assert.ok(performance.now() - t0 < 10_000, 'importar 2.000 linhas passou de 10 s');
+});
+
+test('a 005 tira a tabela da Pluggy, mas não apaga nada se houver conexão gravada', async () => {
+  const as = await database();
+  assert.equal((await as.db.query("select to_regclass('public.bank_connections') as t")).rows[0].t, null);
+  // banco real que recebeu o 004 e tem uma conexão: a 005 para e a tabela continua lá
+  const upTo004 = FILES.slice(0, 4);
+  const cheio = await database(async (db) => { for (const sql of upTo004) await db.exec(sql); });
+  const [{ org_id: org }] = await cheio(A, 'select org_id from members');
+  await cheio.db.query("insert into bank_connections (org_id, item_id) values ($1, 'item-1')", [org]);
+  await assert.rejects(cheio.db.exec(FILES[4]), /tem conexões gravadas/);
+  assert.equal((await cheio.db.query('select count(*)::int as n from bank_connections')).rows[0].n, 1);
+  // vazia: sai, e rodar de novo não quebra
+  await cheio.db.query('delete from bank_connections');
+  await cheio.db.exec(FILES[4]);
+  await cheio.db.exec(FILES[4]);
+  assert.equal((await cheio.db.query("select to_regclass('public.bank_connections') as t")).rows[0].t, null);
+});

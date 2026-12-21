@@ -1,6 +1,6 @@
-import { http } from './http.js';
-import { getGoogleToken, invalidateGoogleToken } from './google.js';
-import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, quoteTab } from './formulas.js';
+import { sheetsRequest } from './google.js';
+import { missingTabs, newSpreadsheet, prepareRequests, recipeTabRequests } from './newSheet.js';
+import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, methodFromNote, noteWithMethod, quoteTab } from './formulas.js';
 import { parseFichas, readBox } from './browse.js';
 import { assertOnline, cacheGet, cacheSet, isNetworkError, setOffline } from './net.js';
 
@@ -11,26 +11,29 @@ const P_TABLE_LAST = 60;
 
 /** Cliente fino da API do Google Sheets (v4). Leituras ficam guardadas para uso offline. */
 export class SheetsClient {
-  constructor(settings) {
+  /** @param {(code:string)=>void} [onIssue] avisa quando a ligação cai ('reconnect'), a planilha não está liberada ('no-access') ou faltam abas ('setup') */
+  constructor(settings, onIssue) {
     this.s = settings;
-    this.base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(settings.spreadsheetId.trim())}`;
+    this.base = `/${encodeURIComponent(settings.spreadsheetId.trim())}`;
+    this.onIssue = onIssue;
+  }
+
+  issue(code, message) {
+    this.onIssue?.(code);
+    return Object.assign(new Error(message), { code });
   }
 
   get paramsTab() { return this.s.paramsTab || 'PARÂMETROS'; }
 
-  async api(path, { method = 'GET', body } = {}, retried = false) {
+  async api(path, { method = 'GET', body } = {}) {
     const read = method === 'GET';
     if (!read) assertOnline();
     const key = `${this.s.spreadsheetId}:${path}`;
     let res;
     try {
-      const token = await getGoogleToken(this.s.googleClientId, this.s.googleClientSecret);
-      res = await http(this.base + path, {
-        method,
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined,
-      });
+      res = await sheetsRequest(this.base + path, { method, body });
     } catch (e) {
+      if (e.code === 'reconnect') throw this.issue(e.code, e.message);
       // sem internet: leituras usam a cópia salva neste computador
       if (read && isNetworkError(e)) {
         setOffline(true);
@@ -41,16 +44,9 @@ export class SheetsClient {
       throw e;
     }
     setOffline(false);
-    if (res.status === 401 && !retried) {
-      await invalidateGoogleToken();
-      return this.api(path, { method, body }, true);
-    }
     if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      const msg = err?.error?.message || `Erro ${res.status} ao falar com o Google Sheets.`;
-      if (res.status === 404) throw new Error('Planilha não encontrada. Confira o ID da planilha nas configurações.');
-      if (res.status === 403) throw new Error(`Sem permissão nesta planilha: ${msg}`);
-      throw new Error(msg);
+      const err = await apiError(res);
+      throw err.code === 'no-access' ? this.issue(err.code, err.message) : err;
     }
     const data = await res.json();
     if (read) cacheSet(key, data);
@@ -75,6 +71,14 @@ export class SheetsClient {
     return this.api(':batchUpdate', { method: 'POST', body: { requests } });
   }
 
+  /** Acrescenta as abas que faltam. Não muda nem apaga as que já existem. */
+  async prepare() {
+    assertOnline();
+    const meta = await this.meta();
+    const reqs = prepareRequests(meta.sheets.map((x) => x.properties), { ingredientsTab: this.s.ingredientsTab, paramsTab: this.paramsTab, templateTab: this.s.templateTab });
+    if (reqs.length) await this.batch(reqs);
+  }
+
   // ---------- operações de alto nível ----------
 
   async loadCatalog() {
@@ -82,7 +86,8 @@ export class SheetsClient {
     const meta = await this.meta();
     const sheets = meta.sheets.map((x) => x.properties);
     const ingTab = sheets.find((x) => x.title === s.ingredientsTab);
-    if (!ingTab) throw new Error(`A aba "${s.ingredientsTab}" não existe nesta planilha.`);
+    const missing = missingTabs(sheets.map((x) => x.title), { ingredientsTab: s.ingredientsTab, paramsTab: this.paramsTab });
+    if (!ingTab || missing.length) throw this.issue('setup', `Falta preparar esta planilha: ${missing.length > 1 ? 'não achei as abas' : 'não achei a aba'} ${missing.join(' e ')}.`);
     const hasParams = sheets.some((x) => x.title === this.paramsTab);
     const [ing, pack] = await this.getValues([`${quoteTab(s.ingredientsTab)}!B5:E`, `${quoteTab(s.ingredientsTab)}!G5:I`]);
     const header = (n) => /^(ingrediente|produto)s?$/.test(norm(n));
@@ -138,21 +143,24 @@ export class SheetsClient {
   }
 
   async createTabFromTemplate(newName, catalog) {
-    const tpl = catalog.allSheets.find((x) => x.title === this.s.templateTab);
-    if (!tpl) throw new Error(`A aba modelo "${this.s.templateTab}" não foi encontrada.`);
+    const tpl = catalog.allSheets.find((x) => x.title === this.s.templateTab) || catalog.allSheets.find((x) => x.title === 'RECEITAS');
     if (catalog.allSheets.some((x) => x.title.toLowerCase() === newName.toLowerCase())) {
       throw new Error(`Já existe uma aba chamada "${newName}".`);
     }
-    const res = await this.batch([
-      { duplicateSheet: { sourceSheetId: tpl.sheetId, insertSheetIndex: catalog.allSheets.length, newSheetName: newName } },
-    ]);
-    const sheetId = res.replies[0].duplicateSheet.properties.sheetId;
-    // apaga tudo da linha 4 para baixo: mesclas, valores e menus suspensos (mantém formatos e formatação condicional)
-    await this.batch([
+    // um pedido só: se a conexão cair, não sobra uma aba pela metade com as receitas do modelo
+    const used = new Set(catalog.allSheets.map((x) => x.sheetId));
+    let sheetId;
+    do { sheetId = 1 + Math.floor(Math.random() * 2_000_000_000); } while (used.has(sheetId));
+    // "Nome da confeitaria  ·  ABA": o começo é de quem é dono da planilha
+    const [[[heading] = []] = []] = tpl ? await this.getValues([`${quoteTab(tpl.title)}!B1:B1`]) : [];
+    const brand = str(heading).includes('·') ? `${str(heading).split('·')[0].trim()}  ·  ` : '';
+    await this.batch(!tpl ? recipeTabRequests(newName, sheetId) : [
+      { duplicateSheet: { sourceSheetId: tpl.sheetId, insertSheetIndex: catalog.allSheets.length, newSheetId: sheetId, newSheetName: newName } },
+      // apaga tudo da linha 4 para baixo: mesclas, valores, menus suspensos e anotações (mantém formatos e formatação condicional)
       { unmergeCells: { range: { sheetId, startRowIndex: 3 } } },
-      { repeatCell: { range: { sheetId, startRowIndex: 3 }, cell: {}, fields: 'userEnteredValue,dataValidation' } },
+      { repeatCell: { range: { sheetId, startRowIndex: 3 }, cell: {}, fields: 'userEnteredValue,dataValidation,note' } },
+      { updateCells: { start: { sheetId, rowIndex: 0, columnIndex: 1 }, rows: [{ values: [{ userEnteredValue: { stringValue: `${brand}${newName}` } }] }], fields: 'userEnteredValue' } },
     ]);
-    await this.setValues([{ range: `${quoteTab(newName)}!B1`, values: [[`MARBOT ATELIÊ  ·  ${newName}`]] }]);
     // a aba nova ganha sua linha em PARÂMETROS, com os valores padrão
     const params = catalog.params;
     if (params && !params.perTab.some((x) => x.tab.toLowerCase() === newName.toLowerCase()) && params.nextRow <= P_TABLE_LAST) {
@@ -165,10 +173,24 @@ export class SheetsClient {
     const [rows] = await this.getValues([`${quoteTab(tab)}!B1:I`], 'FORMULA');
     let last = rows.length;
     while (last > 0 && (rows[last - 1] || []).every((c) => c === '' || c == null)) last--;
-    return last + 2;
+    return Math.max(4, last + 2); // as linhas 1 a 3 são o cabeçalho da aba
   }
 
-  async writeFicha({ tab, startRow, recipe, syntax, margin }) {
+  /**
+   * Limpa a ficha deixada por uma gravação que parou no meio, para a nova tentativa não duplicar a receita.
+   * Só mexe nas linhas se o título ainda for o dela.
+   */
+  async clearAttempt({ tab, sheetId, startRow, end, name }) {
+    const [vals] = await this.getValues([`${quoteTab(tab)}!B${startRow}:B${startRow}`]);
+    if (str(vals?.[0]?.[0]) !== name) return;
+    const range = { sheetId, startRowIndex: startRow - 1, endRowIndex: end, startColumnIndex: 1, endColumnIndex: 9 };
+    await this.batch([
+      { unmergeCells: { range } },
+      { repeatCell: { range, cell: {}, fields: 'userEnteredValue,dataValidation,note' } },
+    ]);
+  }
+
+  async writeFicha({ tab, startRow, recipe, syntax, margin, clearTo = 0 }) {
     const { values, layout } = buildFichaValues({
       name: recipe.name,
       ingredients: recipe.ingredients,
@@ -181,17 +203,33 @@ export class SheetsClient {
       ingredientsTab: this.s.ingredientsTab,
       paramsTab: this.paramsTab,
     });
-    await this.setValues([{ range: `${quoteTab(tab)}!B${layout.R}:I${layout.end}`, values }]);
+    // linhas que sobraram da versão antiga (ficha que encolheu) saem em branco no mesmo pedido
+    while (layout.R + values.length <= clearTo) values.push(Array(8).fill(''));
+    await this.setValues([{ range: `${quoteTab(tab)}!B${layout.R}:I${layout.R + values.length - 1}`, values }]);
     return layout;
   }
 
-  async formatFicha({ sheetId, layout }) {
-    await this.batch(buildFichaRequests({ sheetId, layout, ingredientsTab: this.s.ingredientsTab }));
+  /** @param {string|null} [o.note] anotação da célula do nome (modo de preparo); null não mexe nela */
+  async formatFicha({ sheetId, layout, before = [], note = null }) {
+    await this.batch([...before, ...buildFichaRequests({ sheetId, layout, ingredientsTab: this.s.ingredientsTab, note })]);
   }
 
   async loadTabRows(tab) {
     const [rows] = await this.getValues([`${quoteTab(tab)}!B1:I`]);
     return rows;
+  }
+
+  /** Anotações da coluna B, uma por linha (índice 0 = linha 1). */
+  async loadTabNotes(tab) {
+    const data = await this.api(`?ranges=${encodeURIComponent(`${quoteTab(tab)}!B1:B`)}&fields=sheets.data(startRow,rowData.values.note)`);
+    const d = data.sheets?.[0]?.data?.[0];
+    return [...Array(d?.startRow || 0).fill(''), ...(d?.rowData || []).map((r) => r.values?.[0]?.note || '')];
+  }
+
+  /** Receitas da aba, com o modo de preparo de cada uma. Se as anotações não vierem, `method` fica undefined. */
+  async loadFichas(tab) {
+    const [rows, notes] = await Promise.all([this.loadTabRows(tab), this.loadTabNotes(tab).catch(() => null)]);
+    return parseFichas(rows).map((f) => ({ ...f, method: notes ? methodFromNote(notes[f.row - 1]) : undefined }));
   }
 
   async readFicha(tab, layout) {
@@ -201,7 +239,7 @@ export class SheetsClient {
 
   /** Guarda neste computador todas as abas, para ver tudo offline. */
   async prefetchAll(catalog) {
-    for (const t of catalog.tabs) await this.loadTabRows(t.title);
+    for (const t of catalog.tabs) await this.loadFichas(t.title);
   }
 
   /** Confere que a ficha ainda está onde o app acha que está (a planilha pode ter mudado). */
@@ -223,7 +261,8 @@ export class SheetsClient {
   /**
    * Reescreve uma ficha existente com ingredientes/embalagens editados, no mesmo lugar.
    * Acrescenta ou tira linhas conforme o tamanho novo e mantém uma margem própria, se houver.
-   * @param {object} data { name, yieldUnits, ingredients:[{qty,name}], packaging:[{qty,name}] }
+   * A ficha antiga só sai quando a nova entra, no mesmo pedido: se a conexão cair, uma das duas está inteira na planilha.
+   * @param {object} data { name, yieldUnits, ingredients:[{qty,name}], packaging:[{qty,name}], method? } sem `method`, a anotação não muda
    */
   async rewriteFicha(tab, sheetId, ficha, data, syntax) {
     assertOnline();
@@ -233,27 +272,32 @@ export class SheetsClient {
     const margin = marginCell?.[0];
     const keepMargin = margin !== undefined && margin !== '' && !String(margin).includes(this.paramsTab) ? margin : null;
 
-    const L = fichaLayout(R, data.ingredients.length, data.packaging.length || 1);
+    const oldNote = data.method === undefined ? null : (await this.loadTabNotes(tab))[R - 1] || '';
+    const note = oldNote === null || methodFromNote(oldNote) === data.method.trim() ? null : noteWithMethod(oldNote, data.method);
+
+    const L = fichaLayout(R, data.ingredients.length, data.packaging.length || 3); // sem embalagem, a ficha fica com 3 linhas em branco
     const oldLast = fresh.lastRow;
     const diff = L.end - oldLast;
+    // 1) prepara o espaço, sem apagar nada
     const reqs = [{ unmergeCells: { range: { sheetId, startRowIndex: R - 1, endRowIndex: oldLast, startColumnIndex: 1, endColumnIndex: 9 } } }];
     if (diff > 0) {
       reqs.push({ insertDimension: { range: { sheetId, dimension: 'ROWS', startIndex: oldLast, endIndex: oldLast + diff }, inheritFromBefore: true } });
-    } else if (diff < 0) {
-      reqs.push({ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: L.end, endIndex: oldLast } } });
     }
-    reqs.push({ repeatCell: { range: { sheetId, startRowIndex: R - 1, endRowIndex: L.end, startColumnIndex: 1, endColumnIndex: 9 }, cell: {}, fields: 'userEnteredValue,dataValidation' } });
     await this.batch(reqs);
 
+    // 2) troca a ficha antiga pela nova
     const recipe = { ...data, packaging: data.packaging.length ? data.packaging : [] };
     let usedSyntax = syntax;
-    let layout = await this.writeFicha({ tab, startRow: R, recipe, syntax, margin: keepMargin });
+    let layout = await this.writeFicha({ tab, startRow: R, recipe, syntax, margin: keepMargin, clearTo: oldLast });
     let rows = await this.readFicha(tab, layout);
     if (hasParseError(rows)) {
       usedSyntax = syntax === 'ptbr' ? 'intl' : 'ptbr';
       layout = await this.writeFicha({ tab, startRow: R, recipe, syntax: usedSyntax, margin: keepMargin });
     }
-    await this.formatFicha({ sheetId, layout });
+    // 3) menus, formatos e as linhas que sobraram
+    const before = [{ repeatCell: { range: { sheetId, startRowIndex: R - 1, endRowIndex: L.end, startColumnIndex: 1, endColumnIndex: 9 }, cell: {}, fields: 'dataValidation' } }];
+    if (diff < 0) before.push({ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: L.end, endIndex: oldLast } } });
+    await this.formatFicha({ sheetId, layout, before, note });
     return { layout, syntax: usedSyntax };
   }
 
@@ -291,19 +335,46 @@ export class SheetsClient {
   }
 }
 
+/** Cria, na conta conectada, uma planilha só para as receitas. @returns {Promise<string>} ID da planilha */
+export async function createSpreadsheet(settings) {
+  assertOnline();
+  const res = await sheetsRequest('', { method: 'POST', body: newSpreadsheet({ ingredientsTab: settings.ingredientsTab, paramsTab: settings.paramsTab || 'PARÂMETROS' }) });
+  if (!res.ok) throw await apiError(res);
+  return (await res.json()).spreadsheetId;
+}
+
+/** Erro da API em linguagem simples. O código 'no-access' pede para escolher a planilha de novo. */
+async function apiError(res) {
+  const { error } = await res.json().catch(() => ({}));
+  const reasons = (error?.details || []).map((d) => d.reason);
+  if (reasons.includes('SERVICE_DISABLED')) return new Error('A API do Google Sheets está desligada no projeto do app. Avise quem cuida do app.');
+  if (res.status === 429) return new Error('O Google pediu uma pausa: foram muitas leituras seguidas. Espere um minuto e tente de novo.');
+  if (res.status === 404 || (res.status === 403 && !reasons.length)) {
+    return Object.assign(new Error('O app não tem acesso a esta planilha. Escolha a planilha de novo ou crie uma nova.'), { code: 'no-access' });
+  }
+  return new Error(error?.message || `Erro ${res.status} ao falar com o Google Sheets.`);
+}
+
 // ---------- orquestração: o mesmo roteiro que seguimos no chat ----------
 
 const PARSE_ERRORS = ['#ERROR!', '#NAME?', '#ERRO!', '#NOME?'];
 
 /**
  * @param {SheetsClient} client
- * @param {object} plan { tab:{title,isNew}, recipe:{name, ingredients:[{qty,name}], packaging?, yieldUnits}, newIngredients:[...] }
+ * @param {object} plan { tab:{title,isNew}, recipe:{name, ingredients:[{qty,name}], packaging?, yieldUnits, method?}, newIngredients:[...] }
  * @param {object} catalog
  * @param {(step:string, state:'run'|'done'|'skip')=>void} onStep
+ * @param {object} [attempt] anotação de onde a ficha foi escrita; passe o mesmo objeto ao tentar de novo
  */
-export async function publishRecipe(client, plan, catalog, onStep, syntax) {
+export async function publishRecipe(client, plan, catalog, onStep, syntax, attempt = {}) {
   assertOnline();
   const notes = [];
+
+  // a tentativa anterior parou depois de escrever: tira a ficha dela antes de gravar outra
+  if (attempt.startRow) {
+    await client.clearAttempt(attempt);
+    delete attempt.startRow;
+  }
 
   onStep('ingredients', plan.newIngredients.length ? 'run' : 'skip');
   if (plan.newIngredients.length) {
@@ -326,11 +397,14 @@ export async function publishRecipe(client, plan, catalog, onStep, syntax) {
   }
 
   onStep('write', 'run');
+  // anotado antes de escrever: a planilha pode gravar e a resposta se perder no caminho
+  const { end } = fichaLayout(startRow, plan.recipe.ingredients.length, plan.recipe.packaging?.length || 3);
+  Object.assign(attempt, { tab: plan.tab.title, sheetId, startRow, end, name: plan.recipe.name });
   let layout = await client.writeFicha({ tab: plan.tab.title, startRow, recipe: plan.recipe, syntax });
   onStep('write', 'done');
 
   onStep('format', 'run');
-  await client.formatFicha({ sheetId, layout });
+  await client.formatFicha({ sheetId, layout, note: plan.recipe.method ? noteWithMethod('', plan.recipe.method) : null });
   onStep('format', 'done');
 
   onStep('verify', 'run');
@@ -366,6 +440,7 @@ export function inspectFicha(rows, layout) {
   );
   const missingPrice = [];
   for (let r = firstIng; r <= lastIng; r++) {
+    if (!str(cell(r, 1)) || str(cell(r, 0)) === '') continue; // subtítulo ou observação: não tem preço mesmo
     const d = cell(r, 2);
     if (d === '' || d == null || typeof d === 'string') missingPrice.push(cell(r, 1));
   }

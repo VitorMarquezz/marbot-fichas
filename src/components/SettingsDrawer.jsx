@@ -1,16 +1,14 @@
 import { useEffect, useState } from 'react';
 import { FREE_GEMINI_MODELS, listModels } from '../lib/ai.js';
-import { isDesktop } from '../lib/google.js';
-import { createRecipesDatabase, isNotionReady, testNotion } from '../lib/notion.js';
+import { googleStatus, isDesktop, setGoogleClient } from '../lib/google.js';
 import { IconPlus, IconTrash, IconX } from './Icons.jsx';
 
-export default function SettingsDrawer({ open, settings, onClose, onSave, googleConnected, onConnectGoogle, onDisconnectGoogle }) {
+export default function SettingsDrawer({ open, settings, onClose, onSave, google, onGoogle, onDisconnectGoogle }) {
   const [s, setS] = useState(settings);
   const [models, setModels] = useState(null);
   const [modelMsg, setModelMsg] = useState('');
-  const [notionMsg, setNotionMsg] = useState('');
-  const [notionKind, setNotionKind] = useState('');
-  useEffect(() => { if (open) { setS(settings); setModels(null); setModelMsg(''); setNotionMsg(''); setNotionKind(''); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [leaving, setLeaving] = useState(false); // confirmando a desconexão
+  useEffect(() => { if (open) { setS(settings); setModels(null); setModelMsg(''); setLeaving(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -44,18 +42,19 @@ export default function SettingsDrawer({ open, settings, onClose, onSave, google
 
         <div className="drawer-body">
           <section className="set-group">
-            <h3>Inteligência artificial</h3>
-            <div className="segmented three" role="radiogroup" aria-label="Como ler as receitas">
-              {[['gemini', 'Gemini · grátis'], ['local', 'Sem IA · grátis'], ['claude', 'Claude · pago']].map(([v, label]) => (
+            <h3>Assistente de ingredientes (opcional)</h3>
+            <p className="muted small provider-note">Serve só para a caixa “Editar ingredientes com a IA”, na aba Ingredientes. As receitas são lidas neste aparelho, sem IA.</p>
+            <div className="segmented three" role="radiogroup" aria-label="IA do assistente de ingredientes">
+              {[['gemini', 'Gemini · grátis'], ['local', 'Desligado'], ['claude', 'Claude · pago']].map(([v, label]) => (
                 <button key={v} role="radio" aria-checked={s.provider === v} className={s.provider === v ? 'on' : ''} onClick={() => { setS({ ...s, provider: v }); setModels(null); setModelMsg(''); }}>
                   {label}
                 </button>
               ))}
             </div>
             <p className="muted small provider-note">
-              {s.provider === 'gemini' && 'Usa o plano gratuito do Google AI Studio. Se o limite grátis do dia acabar, o app troca para outro modelo grátis e, por último, para o leitor sem IA. Nada é cobrado enquanto o projeto do AI Studio não tiver faturamento ativado.'}
-              {s.provider === 'local' && 'Lê a receita no próprio computador, sem internet e sem custo. Entende linhas como “200 g de chocolate”, “1 xícara de açúcar” e “3 ovos”. Não lê fotos.'}
-              {s.provider === 'claude' && 'O Claude é cobrado por uso na sua conta da Anthropic. Para não ter custo, escolha Gemini ou Sem IA.'}
+              {s.provider === 'gemini' && 'Usa o plano gratuito do Google AI Studio. Se o limite grátis do dia acabar, o app troca para outro modelo grátis. Nada é cobrado enquanto o projeto do AI Studio não tiver faturamento ativado.'}
+              {s.provider === 'local' && 'Você continua editando os ingredientes à mão, na lista.'}
+              {s.provider === 'claude' && 'O Claude é cobrado por uso na sua conta da Anthropic. Para não ter custo, escolha Gemini ou Desligado.'}
             </p>
             {s.provider !== 'local' && (<>
             <label className="field">
@@ -87,93 +86,33 @@ export default function SettingsDrawer({ open, settings, onClose, onSave, google
           </section>
 
           <section className="set-group">
-            <h3>Google Sheets</h3>
-            <label className="field">
-              <span>Client ID do Google (OAuth)</span>
-              <input value={s.googleClientId} onChange={set('googleClientId')} placeholder="000000-xxxx.apps.googleusercontent.com" />
-              <small>
-                {isDesktop
-                  ? 'Crie um ID do cliente do tipo “App para computador” (passo a passo no LEIAME).'
-                  : `Veja o passo a passo no LEIAME. A origem autorizada é ${window.location.origin}.`}
-              </small>
-            </label>
-            {isDesktop && (
-              <label className="field">
-                <span>Chave secreta do cliente</span>
-                <input type="password" autoComplete="off" value={s.googleClientSecret} onChange={set('googleClientSecret')} placeholder="GOCSPX-…" />
-                <small>Aparece junto com o Client ID. O login abre no seu navegador e o app continua conectado depois.</small>
-              </label>
+            <h3>Planilha de receitas</h3>
+            {!isDesktop && !googleStatus().hasClient ? (
+              <p className="muted small">Por enquanto, a planilha só conecta pelo app do Windows.</p>
+            ) : !google.connected ? (
+              <>
+                <p className="muted small">Suas receitas ficam numa planilha sua, no seu Google.</p>
+                <div className="inline"><button className="btn small" onClick={onGoogle}>Conectar com o Google</button></div>
+              </>
+            ) : leaving ? (
+              <>
+                <p>Desconectar a conta Google? As receitas continuam na sua planilha. O app deixa de ter acesso a ela e apaga a cópia deste aparelho.</p>
+                <div className="inline">
+                  <button className="btn small danger" onClick={onDisconnectGoogle}>Sim, desconectar</button>
+                  <button className="btn small ghost" onClick={() => setLeaving(false)}>Não</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <span className="status ok">{google.title || 'Conta Google conectada'}</span>
+                <div className="inline">
+                  {google.url && <a className="btn small ghost" href={google.url} target="_blank" rel="noreferrer">Abrir planilha</a>}
+                  <button className="btn small ghost" onClick={onGoogle}>Trocar de planilha</button>
+                  <button className="btn small ghost" onClick={() => setLeaving(true)}>Desconectar</button>
+                </div>
+              </>
             )}
-            <label className="field">
-              <span>ID da planilha</span>
-              <input value={s.spreadsheetId} onChange={set('spreadsheetId')} />
-            </label>
-            <div className="grid-2">
-              <label className="field">
-                <span>Aba modelo</span>
-                <input value={s.templateTab} onChange={set('templateTab')} />
-              </label>
-              <label className="field">
-                <span>Aba de ingredientes</span>
-                <input value={s.ingredientsTab} onChange={set('ingredientsTab')} />
-              </label>
-            </div>
-            <div className="inline">
-              {googleConnected ? (
-                <>
-                  <span className="status ok">Conectado ao Google</span>
-                  <button className="btn small ghost" onClick={onDisconnectGoogle}>Sair</button>
-                </>
-              ) : (
-                <button className="btn small" disabled={!s.googleClientId || (isDesktop && !s.googleClientSecret)} onClick={() => { onSave(s); onConnectGoogle(s); }}>Entrar com o Google</button>
-              )}
-            </div>
-          </section>
-
-          <section className="set-group">
-            <h3>Notion</h3>
-            <p className="muted small">Quando a receita tiver modo de preparo, o app salva a receita completa (ingredientes e preparo) no Notion. Na planilha continuam só os ingredientes.</p>
-            <label className="field">
-              <span>Token da integração</span>
-              <input type="password" autoComplete="off" value={s.notionToken} onChange={set('notionToken')} placeholder="ntn_…" />
-              <small>Crie em notion.so/profile/integrations → Nova integração (interna) e copie o “Token de integração interna”.</small>
-            </label>
-            <label className="field">
-              <span>Link da base de dados ou página</span>
-              <input value={s.notionTarget} onChange={set('notionTarget')} placeholder="https://www.notion.so/…" />
-              <small>No Notion, abra a página onde quer guardar as receitas, clique em ••• → Conexões e adicione a integração. Cole o link aqui, clique em Testar conexão e depois em Criar base de receitas aqui.</small>
-            </label>
-            <div className="inline">
-              <button className="btn small" disabled={!isNotionReady(s)} onClick={async () => { setNotionMsg('Testando…'); setNotionKind(''); try { const r = await testNotion(s); setNotionMsg(r.text); setNotionKind(r.kind); } catch (e) { setNotionMsg(e.message); } }}>Testar conexão</button>
-              {notionKind === 'page' && (
-                <button className="btn small primary" onClick={async () => {
-                  setNotionMsg('Criando a base…');
-                  try {
-                    const url = await createRecipesDatabase(s);
-                    const next = { ...s, notionTarget: url };
-                    setS(next);
-                    onSave(next);
-                    setNotionKind('database');
-                    setNotionMsg('Base “Receitas Marbot” criada e já configurada. As receitas vão entrar nela.');
-                  } catch (e) { setNotionMsg(e.message); }
-                }}>Criar base de receitas aqui</button>
-              )}
-              {notionMsg && <small aria-live="polite">{notionMsg}</small>}
-            </div>
-          </section>
-
-          <section className="set-group">
-            <h3>Financeiro (Open Finance)</h3>
-            <p className="muted small">O extrato vem do Meu Pluggy por uma função no seu projeto da Vercel (grátis) e fica na planilha Marbot Financeiro.</p>
-            <label className="field">
-              <span>Endereço da função na Vercel</span>
-              <input value={s.financeFunctionUrl} onChange={set('financeFunctionUrl')} placeholder="https://marbot-financeiro.vercel.app/api/financeiro.run.app" />
-              <small>Aparece no fim da publicação da função (passo a passo no LEIAME). Não é uma senha: a função só responde para a sua conta Google.</small>
-            </label>
-            <label className="field">
-              <span>ID da planilha Marbot Financeiro</span>
-              <input value={s.financeSheetId} onChange={set('financeSheetId')} />
-            </label>
+            {isDesktop && !googleStatus().builtIn && <GoogleClientForm />}
           </section>
 
           <section className="set-group">
@@ -192,6 +131,16 @@ export default function SettingsDrawer({ open, settings, onClose, onSave, google
 
           <section className="set-group">
             <h3>Avançado</h3>
+            <div className="grid-2">
+              <label className="field">
+                <span>Aba modelo</span>
+                <input value={s.templateTab} onChange={set('templateTab')} />
+              </label>
+              <label className="field">
+                <span>Aba de ingredientes</span>
+                <input value={s.ingredientsTab} onChange={set('ingredientsTab')} />
+              </label>
+            </div>
             <label className="field">
               <span>Sintaxe das fórmulas</span>
               <select value={s.formulaSyntax} onChange={set('formulaSyntax')}>
@@ -213,5 +162,37 @@ export default function SettingsDrawer({ open, settings, onClose, onSave, google
         </footer>
       </aside>
     </div>
+  );
+}
+
+/** Identificação do app no Google. Só aparece quando ela não veio junto com o app. O que foi guardado não volta para a tela. */
+function GoogleClientForm() {
+  const [id, setId] = useState('');
+  const [secret, setSecret] = useState('');
+  const [msg, setMsg] = useState(googleStatus().hasClient ? 'Já preenchido.' : '');
+  function keep() {
+    const ok = setGoogleClient(id, secret);
+    setMsg(ok ? 'Guardado neste computador, protegido pelo Windows.' : 'Não consegui guardar. Tente de novo.');
+    if (ok) { setId(''); setSecret(''); }
+  }
+  return (
+    <details>
+      <summary>Ajuste técnico, para quem cuida do app</summary>
+      <div className="set-group">
+        <label className="field">
+          <span>ID do cliente (OAuth)</span>
+          <input value={id} onChange={(e) => setId(e.target.value)} placeholder="Termina em apps.googleusercontent.com" />
+        </label>
+        <label className="field">
+          <span>Chave secreta do cliente</span>
+          <input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
+          <small>Crie um cliente do tipo “App para computador”. O passo a passo está no LEIAME.</small>
+        </label>
+        <div className="inline">
+          <button className="btn small" onClick={keep} disabled={!id.trim() || !secret.trim()}>Guardar</button>
+          <span className="muted small" aria-live="polite">{msg}</span>
+        </div>
+      </div>
+    </details>
   );
 }

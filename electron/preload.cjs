@@ -1,17 +1,15 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-const clean = (e) => {
-  const msg = String(e?.message || e).replace(/^Error invoking remote method '[^']+': (Error: )?/, '');
-  return new Error(msg);
-};
-
+// Nenhuma chave ou token passa por aqui: a tela só pergunta o estado e pede leituras e gravações na planilha.
 contextBridge.exposeInMainWorld('marbotDesktop', {
   isDesktop: true,
   http: (url, init) => ipcRenderer.invoke('http', url, init),
   google: {
-    hasSession: () => ipcRenderer.sendSync('google:has'),
-    getToken: (cfg) => ipcRenderer.invoke('google:token', cfg).catch((e) => { throw clean(e); }),
-    invalidate: () => ipcRenderer.invoke('google:invalidate'),
+    status: () => ipcRenderer.sendSync('google:status'),
+    setClient: (cfg) => ipcRenderer.sendSync('google:client', cfg),
+    connect: (opts) => ipcRenderer.invoke('google:connect', opts),
+    cancel: () => ipcRenderer.invoke('google:cancel'),
+    sheets: (req) => ipcRenderer.invoke('google:sheets', req),
     signOut: () => ipcRenderer.invoke('google:signout'),
   },
 });

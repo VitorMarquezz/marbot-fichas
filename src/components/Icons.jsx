@@ -5,7 +5,7 @@ export const IconGear = (p) => (
 );
 export const IconCheck = (p) => (<svg {...base} {...p}><path d="M20 6 9 17l-5-5" /></svg>);
 export const IconX = (p) => (<svg {...base} {...p}><path d="M18 6 6 18M6 6l12 12" /></svg>);
-export const IconImage = (p) => (<svg {...base} {...p}><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="9" cy="9" r="2" /><path d="m21 15-4.5-4.5L5 21" /></svg>);
+export const IconFile = (p) => (<svg {...base} {...p}><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6" /></svg>);
 export const IconPlus = (p) => (<svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>);
 export const IconTrash = (p) => (<svg {...base} {...p}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>);
 export const IconPencil = (p) => (<svg {...base} {...p}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>);
@@ -14,3 +14,12 @@ export const IconSheet = (p) => (<svg {...base} {...p}><rect x="4" y="3" width="
 export const IconSpark = (p) => (<svg {...base} {...p}><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8" /></svg>);
 export const IconAlert = (p) => (<svg {...base} {...p}><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>);
 export const IconExternal = (p) => (<svg {...base} {...p}><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>);
+export const IconMenu = (p) => (<svg {...base} {...p}><path d="M4 6h16M4 12h16M4 18h16" /></svg>);
+export const IconHome = (p) => (<svg {...base} {...p}><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg>);
+export const IconCalendar = (p) => (<svg {...base} {...p}><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M4 10h16M8 3v4M16 3v4" /></svg>);
+export const IconBag = (p) => (<svg {...base} {...p}><path d="M6 8h12l1 12H5z" /><path d="M9 8V7a3 3 0 0 1 6 0v1" /></svg>);
+export const IconUsers = (p) => (<svg {...base} {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></svg>);
+export const IconBook = (p) => (<svg {...base} {...p}><path d="M5 5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1-2-2zM5 17h14M12 7v6M9 10h6" /></svg>);
+export const IconWallet = (p) => (<svg {...base} {...p}><path d="M4 7a2 2 0 0 1 2-2h11v3M4 7v11a2 2 0 0 0 2 2h14V8H5a1 1 0 0 1-1-1z" /><path d="M16.5 14h.01" /></svg>);
+export const IconCoins = (p) => (<svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M15 9.2C14.500 8 13.300 7.600 12 7.600c-1.700 0-3 .8-3 2.200 0 3 6 1.500 6 4.400 0 1.400-1.300 2.200-3 2.200-1.300 0-2.500-.4-3-1.600M12 6v12" /></svg>);
+export const IconExit = (p) => (<svg {...base} {...p}><path d="M14 4h5a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-5M10 16l-4-4 4-4M6 12h10" /></svg>);

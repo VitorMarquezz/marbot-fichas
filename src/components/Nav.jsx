@@ -1,0 +1,54 @@
+import { useEffect } from 'react';
+import logo from '../assets/logo.svg';
+import { IconBag, IconBook, IconCalendar, IconExit, IconGear, IconHome, IconMenu, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
+
+const CRM = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers]];
+const COSTS = [['sheet', 'Planilha', IconSheet], ['new', 'Nova receita', IconBook], ['finance', 'Dinheiro', IconWallet]];
+
+function Items({ items, view, onGo }) {
+  return items.map(([k, label, Icon]) => (
+    <button key={k} className={view === k ? 'on' : ''} aria-current={view === k ? 'page' : undefined} onClick={() => onGo(k)}><Icon /> {label}</button>
+  ));
+}
+
+/** Menu lateral. No celular fica escondido e abre pelo botão de menu. */
+export function Sidebar({ view, crm, open, account, onGo, onClose, onSettings, onSignOut, onSignIn }) {
+  useEffect(() => {
+    if (!open) return undefined;
+    const esc = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <>
+      {open && <div className="side-shade" onClick={onClose} />}
+      <aside className={`side ${open ? 'open' : ''}`}>
+        <div className="side-brand">
+          <img src={logo} alt="" /><span>Fornada</span>
+          <button className="icon-btn side-close" onClick={onClose} aria-label="Fechar menu"><IconX /></button>
+        </div>
+        <nav className="side-nav" aria-label="Seções">
+          {crm && <><p>Atendimento</p><Items items={CRM} view={view} onGo={onGo} /></>}
+          <p>{crm ? 'Custos e dinheiro' : 'Custos'}</p><Items items={crm ? COSTS : COSTS.slice(0, 2)} view={view} onGo={onGo} />
+          <p>Conta</p>
+          <button onClick={onSettings}><IconGear /> Configurações</button>
+          {account
+            ? <button onClick={onSignOut}><IconExit /> Sair</button>
+            : <button onClick={onSignIn}><IconExit /> Entrar</button>}
+        </nav>
+        {account && <p className="side-user" title={account.email}>{account.email}</p>}
+      </aside>
+    </>
+  );
+}
+
+/** Atalhos na base da tela, só no celular. */
+export function BottomNav({ view, crm, onGo, onMenu }) {
+  return (
+    <nav className="bottom-nav" aria-label="Atalhos">
+      <Items items={crm ? CRM : COSTS.slice(0, 2)} view={view} onGo={onGo} />
+      {/* fora dos atalhos (Dinheiro, Planilha, Nova receita), o Menu fica marcado para a pessoa saber onde está */}
+      <button className={(crm ? CRM : COSTS.slice(0, 2)).some(([k]) => k === view) ? '' : 'on'} onClick={onMenu}><IconMenu /> Menu</button>
+    </nav>
+  );
+}

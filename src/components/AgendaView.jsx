@@ -1,0 +1,96 @@
+import { useEffect, useState } from 'react';
+import { birthdaysOn, byDue, dayLoad, isoDate, monthDays, parseDate, shiftMonth } from '../lib/crm.js';
+import { IconPlus } from './Icons.jsx';
+import { OrderCard } from './OrdersView.jsx';
+
+const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const long = (iso) => parseDate(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+const monthName = (ym) => parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const br = (n) => String(n).replace('.', ',');
+
+export default function AgendaView({ clients, orders, settings, readOnly, openOrder, patchOrder, saveSettings }) {
+  const today = isoDate();
+  const [month, setMonth] = useState(today.slice(0, 7));
+  const [day, setDay] = useState(today);
+  const byId = new Map(clients.map((c) => [c.id, c]));
+  const list = orders.filter((o) => o.due_date === day).sort(byDue);
+  const load = dayLoad(orders, day, settings);
+  const birthdays = birthdaysOn(clients, day);
+  const go = (ym) => { setMonth(ym); setDay(ym === today.slice(0, 7) ? today : `${ym}-01`); };
+
+  return (
+    <div className="browser">
+      <div className="browser-bar">
+        <div>
+          <h1 className="display browser-title">Agenda</h1>
+          <p className="muted small">Entregas e retiradas de cada dia</p>
+        </div>
+        <button className="btn small primary" onClick={() => openOrder({ due_date: day })} disabled={readOnly}><IconPlus width={16} height={16} /> Nova encomenda</button>
+      </div>
+
+      <div className="agenda">
+        <section className="panel agenda-month">
+          <div className="fin-month">
+            <button className="carousel-arrow" onClick={() => go(shiftMonth(month, -1))} aria-label="Mês anterior">‹</button>
+            <h2 className="display" aria-live="polite">{cap(monthName(month))}</h2>
+            <button className="carousel-arrow" onClick={() => go(shiftMonth(month, 1))} aria-label="Próximo mês">›</button>
+            {day !== today && <button className="btn text" onClick={() => go(today.slice(0, 7))}>Hoje</button>}
+          </div>
+          <div className="cal">
+            {WEEK.map((w) => <span key={w} className="cal-week" aria-hidden="true">{w}</span>)}
+            {monthDays(month).map((d) => {
+              const l = dayLoad(orders, d, settings);
+              const bday = birthdaysOn(clients, d).length > 0;
+              const state = l.over ? 'over' : l.full ? 'full' : '';
+              const spoken = `${long(d)}, ${l.count} ${l.count === 1 ? 'encomenda' : 'encomendas'}${l.over ? ', passou do limite' : l.full ? ', no limite' : ''}${bday ? ', aniversário de cliente' : ''}`;
+              return (
+                <button key={d} className={`cal-day ${d.slice(0, 7) !== month ? 'out' : ''} ${d === today ? 'today' : ''} ${d === day ? 'on' : ''} ${state}`} aria-pressed={d === day} aria-label={spoken} onClick={() => setDay(d)}>
+                  <span>{Number(d.slice(8))}{bday && <i className="cal-bday" />}</span>
+                  {l.count > 0 && <b>{l.limit != null ? `${br(l.used)}/${l.limit}` : l.count}</b>}
+                </button>
+              );
+            })}
+          </div>
+          <p className="muted small cal-key"><i className="cal-bday" /> aniversário de cliente</p>
+          <LimitSettings settings={settings} onSave={saveSettings} readOnly={readOnly} />
+        </section>
+
+        <section className="agenda-day" aria-label="Encomendas do dia">
+          <h2 className="section-title">{cap(long(day))}</h2>
+          {load.limit != null && <p className={load.full ? 'limit-note small' : 'muted small'}>{br(load.used)} de {load.limit} {settings.limit_kind}{load.over ? ': passou do seu limite.' : load.full ? ': chegou no seu limite.' : '.'}</p>}
+          {birthdays.length > 0 && <p className="bday-note small">Aniversário de {birthdays.map((c) => c.name).join(' e ')}.</p>}
+          {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} patchOrder={patchOrder} />)}
+          {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** Limite por dia: a pessoa liga, desliga e escolhe o número. Serve só de aviso. */
+function LimitSettings({ settings, onSave, readOnly }) {
+  const [value, setValue] = useState(String(settings.limit_value));
+  useEffect(() => { setValue(String(settings.limit_value)); }, [settings.limit_value]);
+  const commit = () => {
+    const n = Math.min(100_000, Math.floor(Number(value)));
+    if (!(n > 0)) { setValue(String(settings.limit_value)); return; }
+    setValue(String(n));
+    if (n !== settings.limit_value) onSave({ ...settings, limit_value: n });
+  };
+  return (
+    <div className="limit">
+      <label className="toggle"><input type="checkbox" checked={settings.limit_on} disabled={readOnly} onChange={(e) => onSave({ ...settings, limit_on: e.target.checked })} /><span>Avisar quando o dia passar de um limite</span></label>
+      {settings.limit_on && (
+        <div className="inline">
+          <input className="limit-value" aria-label="Limite por dia" inputMode="numeric" value={value} disabled={readOnly} onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))} onBlur={commit} onKeyDown={(e) => e.key === 'Enter' && commit()} />
+          <select aria-label="O que contar" value={settings.limit_kind} disabled={readOnly} onChange={(e) => onSave({ ...settings, limit_kind: e.target.value })}>
+            <option value="encomendas">encomendas por dia</option>
+            <option value="unidades">unidades por dia</option>
+          </select>
+        </div>
+      )}
+      <small className="muted">{settings.limit_on ? 'É só um aviso: você pode aceitar mais.' : 'Sem limite: a agenda aceita quantas encomendas você quiser.'}</small>
+    </div>
+  );
+}

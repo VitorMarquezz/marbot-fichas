@@ -1,0 +1,162 @@
+// Regras de clientes, encomendas e agenda (sem tela e sem banco).
+import { toNum } from './number.js';
+
+export const STATUS = [
+  { id: 'confirmada', label: 'Confirmada', plural: 'Confirmadas', next: 'Marcar como pronta' },
+  { id: 'pronta', label: 'Pronta', plural: 'Prontas', next: 'Marcar como entregue' },
+  { id: 'entregue', label: 'Entregue', plural: 'Entregues', next: '' },
+];
+export const nextStatus = (id) => STATUS[STATUS.findIndex((s) => s.id === id) + 1]?.id || null;
+
+export const DEFAULT_CRM_SETTINGS = { limit_on: false, limit_kind: 'encomendas', limit_value: 5 };
+
+const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+
+// ---------- dinheiro ----------
+
+export const orderTotal = (o) => cents((o.items || []).reduce((a, i) => a + cents(toNum(i.qty) * toNum(i.price)), 0) + (o.delivery ? toNum(o.delivery_fee) : 0));
+export const orderBalance = (o) => (o.balance_paid ? 0 : Math.max(0, cents(orderTotal(o) - toNum(o.deposit))));
+export const orderUnits = (o) => (o.items || []).reduce((a, i) => a + toNum(i.qty), 0);
+
+/** Quando o sinal e o saldo entraram. Encomendas sem essa data usam o dia do cadastro e o da entrega. */
+export const receivedOn = (o) => ({
+  deposit: o.deposit_on || (o.created_at ? isoDate(new Date(o.created_at)) : o.due_date),
+  balance: o.balance_on || o.due_date,
+});
+
+// ---------- datas (sempre no horário local, como "2026-12-19") ----------
+
+const pad = (n) => String(n).padStart(2, '0');
+export const isoDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+export const parseDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+export const dateBr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
+export const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); return isoDate(new Date(y, m - 1 + n, 1)).slice(0, 7); };
+
+/** Dias que aparecem no calendário do mês: semanas inteiras, de domingo a sábado. */
+export function monthDays(ym) {
+  const [y, m] = ym.split('-').map(Number);
+  const first = new Date(y, m - 1, 1).getDay();
+  const count = new Date(y, m, 0).getDate();
+  return Array.from({ length: Math.ceil((first + count) / 7) * 7 }, (_, i) => isoDate(new Date(y, m - 1, 1 - first + i)));
+}
+
+// ---------- agenda ----------
+
+export const byDue = (a, b) => a.due_date.localeCompare(b.due_date) || (a.due_time || '99').localeCompare(b.due_time || '99');
+
+/**
+ * Quanto do dia está ocupado. O limite é opcional e só avisa: nunca impede de aceitar uma encomenda.
+ * @returns {{ count:number, used:number, limit:number|null, full:boolean, over:boolean }}
+ */
+export function dayLoad(orders, date, settings = DEFAULT_CRM_SETTINGS) {
+  const list = orders.filter((o) => o.due_date === date);
+  const used = settings.limit_kind === 'unidades' ? list.reduce((a, o) => a + orderUnits(o), 0) : list.length;
+  const limit = settings.limit_on && settings.limit_value > 0 ? settings.limit_value : null;
+  return { count: list.length, used, limit, full: limit != null && used >= limit, over: limit != null && used > limit };
+}
+
+export const birthdaysOn = (clients, iso) => {
+  const [, m, d] = iso.split('-').map(Number);
+  return clients.filter((c) => c.birth_month === m && c.birth_day === d);
+};
+
+// ---------- clientes ----------
+
+/** Histórico de compras: encomendas do cliente, da mais nova para a mais antiga, e os totais. */
+export function clientHistory(orders, clientId) {
+  const list = orders.filter((o) => o.client_id === clientId).sort((a, b) => byDue(b, a));
+  return {
+    list,
+    total: cents(list.reduce((a, o) => a + orderTotal(o), 0)),
+    owed: cents(list.reduce((a, o) => a + orderBalance(o), 0)),
+    last: list[0]?.due_date || '',
+  };
+}
+
+/** Link que abre a conversa no WhatsApp; '' se o número estiver incompleto. Sem o código do país, usa o do Brasil. */
+export function whatsappLink(phone) {
+  const raw = String(phone || '').trim();
+  let d = raw.replace(/\D/g, '');
+  if (!raw.startsWith('+')) {
+    d = d.replace(/^0+/, '');
+    if (d.length === 10 || d.length === 11) d = `55${d}`;
+  }
+  return d.length >= 11 && d.length <= 15 ? `https://wa.me/${d}` : '';
+}
+
+/** Mensagem do que falta no cadastro, ou ''. */
+export function clientProblem(c) {
+  if (!c.name.trim()) return 'Escreva o nome do cliente.';
+  if (c.whatsapp.trim() && !whatsappLink(c.whatsapp)) return 'O WhatsApp parece incompleto. Use o DDD e o número.';
+  if (!!c.birth_day !== !!c.birth_month) return 'No aniversário, escolha o dia e o mês.';
+  if (c.birth_day && c.birth_day > new Date(2024, c.birth_month, 0).getDate()) return 'Esse dia não existe nesse mês.';
+  return '';
+}
+
+// ---------- encomendas ----------
+
+/** Deixa o formulário no formato do banco: números de verdade e sem linhas vazias. */
+export function cleanOrder(f) {
+  return {
+    ...f,
+    due_time: f.due_time || null,
+    items: f.items.filter((i) => i.name.trim()).map((i) => ({ name: i.name.trim(), qty: toNum(i.qty), price: toNum(i.price) })),
+    address: f.delivery ? f.address.trim() : '',
+    delivery_fee: f.delivery ? toNum(f.delivery_fee) : 0,
+    deposit: toNum(f.deposit),
+    deposit_on: toNum(f.deposit) > 0 ? f.deposit_on || isoDate() : null,
+    balance_on: f.balance_paid ? f.balance_on || isoDate() : null,
+    notes: f.notes.trim(),
+  };
+}
+
+export function orderProblem(o) {
+  if (!o.due_date) return 'Escolha a data da encomenda.';
+  if (!o.items.length) return 'Coloque pelo menos um produto.';
+  if (o.items.some((i) => !(i.qty > 0))) return 'A quantidade de cada produto precisa ser maior que zero.';
+  if (o.items.some((i) => i.price < 0) || o.delivery_fee < 0 || o.deposit < 0) return 'Os valores não podem ser negativos.';
+  if (o.deposit > orderTotal(o)) return 'O sinal está maior que o total da encomenda.';
+  return '';
+}
+
+/** Produtos já vendidos, com o último preço cobrado, para completar ao digitar. */
+export function knownProducts(orders) {
+  const map = new Map();
+  [...orders].sort(byDue).forEach((o) => o.items.forEach((i) => map.set(i.name, i.price)));
+  return map;
+}
+
+// ---------- início ----------
+
+const addDays = (iso, n) => { const d = parseDate(iso); return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+const WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+
+/** Barras do gráfico: os 7 dias da semana de hoje (domingo a sábado) ou os últimos 6 meses. `to` entra na conta. */
+export function chartBuckets(kind, today = isoDate()) {
+  if (kind === 'week') {
+    const sunday = addDays(today, -parseDate(today).getDay());
+    return WEEK.map((label, i) => ({ label, from: addDays(sunday, i), to: addDays(sunday, i) }));
+  }
+  return Array.from({ length: 6 }, (_, i) => {
+    const ym = shiftMonth(today.slice(0, 7), i - 5);
+    return { label: parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), from: `${ym}-01`, to: `${ym}-31` };
+  });
+}
+
+/** Vendas entre duas datas, pela data de entrega ou retirada. */
+export function salesBetween(orders, from, to) {
+  const list = orders.filter((o) => o.due_date >= from && o.due_date <= to);
+  const total = cents(list.reduce((a, o) => a + orderTotal(o), 0));
+  return { list, count: list.length, total, average: list.length ? cents(total / list.length) : 0 };
+}
+
+/** Produtos que mais renderam, do maior para o menor (sem a taxa de entrega). */
+export function topProducts(orders, limit = 5) {
+  const map = new Map();
+  orders.forEach((o) => o.items.forEach((i) => {
+    const key = i.name.trim().toLowerCase();
+    const p = map.get(key) || { name: i.name.trim(), qty: 0, total: 0 };
+    map.set(key, { ...p, qty: p.qty + toNum(i.qty), total: cents(p.total + toNum(i.qty) * toNum(i.price)) });
+  }));
+  return [...map.values()].sort((a, b) => b.total - a.total).slice(0, limit);
+}

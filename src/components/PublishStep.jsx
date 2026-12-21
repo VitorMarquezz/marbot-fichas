@@ -3,11 +3,10 @@ import { IconAlert, IconArrowLeft, IconCheck, IconExternal } from './Icons.jsx';
 
 const STEPS = [
   ['ingredients', 'Cadastrar ingredientes novos'],
-  ['tab', 'Criar a nova aba a partir da BISCOITOS'],
+  ['tab', 'Criar a nova aba'],
   ['write', 'Escrever a ficha'],
   ['format', 'Aplicar mesclas, menus suspensos e formatos'],
   ['verify', 'Conferir fórmulas e preços'],
-  ['notion', 'Salvar a receita completa no Notion'],
 ];
 
 export function PublishStep({ progress, error, onBack, onRetry }) {
@@ -30,7 +29,7 @@ export function PublishStep({ progress, error, onBack, onRetry }) {
           <IconAlert />
           <div>
             <p>{error}</p>
-            <p className="small">Os passos marcados já foram feitos na planilha; confira antes de tentar de novo.</p>
+            <p className="small">Pode tentar de novo: o app refaz a ficha no mesmo lugar, sem duplicar.</p>
           </div>
         </div>
       )}
@@ -80,7 +79,6 @@ export function ResultStep({ result, draft, spreadsheetUrl, onNew, onSeeTab }) {
           <a className="btn ghost" href={spreadsheetUrl} target="_blank" rel="noreferrer"><IconExternal /> Abrir planilha</a>
         ) : <span />}
         <div className="actions-right">
-          {result.notionUrl && <a className="btn ghost" href={result.notionUrl} target="_blank" rel="noreferrer"><IconExternal /> Abrir no Notion</a>}
           <button className="btn ghost" onClick={onSeeTab}>Ver na aba {result.tab}</button>
           <button className="btn primary" onClick={onNew}>Nova receita</button>
         </div>
