@@ -49,7 +49,7 @@ Para trocar de planilha ou desconectar, abra **Configurações → Planilha de r
 1. Acesse **https://console.cloud.google.com**. No topo, clique no seletor de projeto → **Novo projeto** → nome "Fornada" → **Criar**. Confira que esse projeto está selecionado.
 2. Menu ☰ → **APIs e serviços → Biblioteca** → ative **Google Sheets API** e **Google Picker API** (é a tela de escolher a planilha).
 3. Menu ☰ → **Google Auth Platform** → **Começar**: nome do app `Fornada`, seu e-mail de suporte, público **Externo**, seu e-mail de contato → **Criar**.
-4. Em **Acesso a dados**, deixe só o escopo `.../auth/drive.file`. Se houver outros (`spreadsheets`, `drive.appdata`), remova.
+4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha) e `openid`, `email` e `profile` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
 5. Em **Público-alvo**, clique em **Publicar app**. Em "Teste", só entram até 100 pessoas cadastradas à mão, e o Google desliga cada uma depois de 7 dias.
 6. Em **Clientes → Criar cliente**: tipo **App para computador**. Copie o ID e a chave secreta.
 7. Escolha um lugar para colocar os dois:
@@ -72,15 +72,16 @@ Em **Domínios autorizados**, coloque só o domínio, sem `https://`. Para verif
 
 O site usa uma pequena função no Supabase, que guarda a chave do Google e faz só o login. Ela não recebe nem guarda receitas.
 
-1. **Google Cloud:** em **Clientes → Criar cliente**, escolha **Aplicativo da Web**. Em **URIs de redirecionamento autorizados**, coloque o endereço do site seguido de `/google`, por exemplo `https://seusite.pages.dev/google`. Copie o ID e a chave secreta. É outro cliente, diferente do usado no app do Windows.
+1. **Google Cloud:** em **Clientes → Criar cliente**, escolha **Aplicativo da Web**. Em **URIs de redirecionamento autorizados**, coloque dois endereços: o do site seguido de `/google`, por exemplo `https://seusite.pages.dev/google` (planilha), e `https://SEU-PROJETO.supabase.co/auth/v1/callback` (login). Copie o ID e a chave secreta. É outro cliente, diferente do usado no app do Windows.
 2. **Supabase → Edge Functions → Secrets:** crie três segredos:
    - `GOOGLE_WEB_CLIENT_ID`: o ID que você copiou.
    - `GOOGLE_WEB_CLIENT_SECRET`: a chave secreta. Ela só entra aqui.
    - `SITE_ORIGIN`: o endereço do site, sem barra no fim, por exemplo `https://seusite.pages.dev`.
 3. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `google-login`, apague o exemplo, cole todo o arquivo `supabase/functions/google-login/index.ts` e clique em **Deploy function**. Deixe ligada a verificação de JWT.
-4. **No `.env.local`:** preencha `VITE_WEB_GOOGLE_CLIENT_ID` com o mesmo ID (só o ID, nunca a chave secreta). Depois gere e publique o site de novo.
+4. **Supabase → Authentication → Sign In / Providers → Google:** ligue e cole o mesmo ID e a mesma chave secreta. É o que faz funcionar o botão **Entrar com o Google**. Ele só identifica a pessoa; a planilha pede outra autorização.
+5. **No Cloudflare** (e no `.env.local`, para testar no computador): preencha `VITE_WEB_GOOGLE_CLIENT_ID` com o mesmo ID (só o ID, nunca a chave secreta). Depois gere e publique o site de novo.
 
-Enquanto o passo 4 não for feito, o site avisa que a planilha só abre no app do Windows. Para testar no seu computador, acrescente `http://localhost:5173/google.html` no passo 1 e `,http://localhost:5173` no `SITE_ORIGIN`.
+Enquanto o passo 5 não for feito, o botão não aparece e o site avisa que a planilha só abre no app do Windows. Para testar no seu computador, acrescente `http://localhost:5173/google.html` no passo 1 e `,http://localhost:5173` no `SITE_ORIGIN`.
 
 **Verificação do Google:** o escopo `drive.file` é classificado pelo Google como não sensível, então não passa pela análise de acesso a dados. Para mostrar o nome e o logotipo do Fornada na tela de autorização, o Google pede a verificação da marca, com página inicial e política de privacidade num domínio seu, já verificado.
 
@@ -157,12 +158,11 @@ O login, os clientes, as encomendas e a agenda ficam num banco de dados online, 
 
 ### 2. Publicar o site (Cloudflare Pages)
 
-1. Preencha `VITE_SUPABASE_URL` e `VITE_SUPABASE_KEY` (a chave publicável) no `.env.local` e rode `npm run build:web`. O site pronto fica na pasta `dist-web`.
-2. Em **https://dash.cloudflare.com**, abra **Workers & Pages**, crie um projeto **Pages** e escolha enviar os arquivos direto (arrastar e soltar), sem ligar ao GitHub. O nome do projeto vira o endereço: `nome.pages.dev`.
-3. Arraste a pasta `dist-web` inteira e publique.
-4. No Supabase, em **Authentication → URL Configuration**, coloque o endereço do site em **Site URL** e também em **Redirect URLs**. É para lá que os links dos e-mails levam.
+O site está em **https://fornada-confeitaria.pages.dev**. O Cloudflare monta e publica sozinho a cada envio para a branch `main` do GitHub.
 
-Para atualizar o site, repita o passo 1 e envie a pasta de novo no mesmo projeto. Um projeto criado assim não pode ser ligado ao GitHub depois; seria preciso criar outro.
+1. Em **https://dash.cloudflare.com**, abra **Workers & Pages**, crie um projeto **Pages** ligado ao repositório do GitHub. Comando: `npm run build:web`. Pasta de saída: `dist-web`.
+2. Em **Settings → Variables and Secrets** do projeto, na produção, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` (a chave **publicável**) e `VITE_WEB_GOOGLE_CLIENT_ID`. Sem elas, o site só abre a demonstração. Elas valem a partir da próxima publicação: em **Deployments**, use **Retry deployment**.
+3. No Supabase, em **Authentication → URL Configuration**, coloque `https://fornada-confeitaria.pages.dev` em **Site URL** e `https://fornada-confeitaria.pages.dev/` (com a barra no fim) em **Redirect URLs**. É para lá que os links dos e-mails e o login do Google levam.
 
 No celular, abra o site e use **Adicionar à tela de início**: ele passa a abrir como um aplicativo.
 

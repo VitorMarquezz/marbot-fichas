@@ -1,6 +1,7 @@
 // Conta do usuário: entrar, criar conta e trocar a senha (Supabase Auth).
 import { createClient } from '@supabase/supabase-js';
-import { enableWebGoogle, forgetGoogle, isDesktop } from './google.js';
+import { enableWebGoogle, forgetGoogle, isDesktop, webGoogleOn } from './google.js';
+import { createGoogleLogin } from './googleLogin.js';
 import { isNetworkError } from './net.js';
 
 const url = String(import.meta.env?.VITE_SUPABASE_URL || '').trim();
@@ -51,6 +52,25 @@ function check({ data, error }) {
 
 /** Endereço do site, para onde os links dos e-mails levam (o app do Windows não abre links). */
 const siteUrl = () => (isDesktop ? String(import.meta.env?.VITE_APP_URL || '').trim() || undefined : window.location.origin + window.location.pathname);
+
+/** "Entrar com o Google": só no site, e só depois de ligado no Google e no Supabase. */
+export const googleLogin = accountsOn && webGoogleOn
+  ? createGoogleLogin({
+    main: supabase,
+    back: siteUrl(),
+    make: () => createClient(url, key, { auth: { flowType: 'pkce', storageKey: 'marbot.session-google', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false } }),
+  })
+  : null;
+
+/** Termina uma volta do Google, se houver. @returns {Promise<string>} aviso para a tela de login, ou '' */
+export async function finishGoogleLogin() {
+  const query = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
+  if (!googleLogin || !(query.has('code') || query.has('error'))) return '';
+  window.history.replaceState(null, '', window.location.pathname); // o código só vale uma vez
+  const message = await googleLogin.finish(query);
+  try { Object.keys(localStorage).filter((k) => k.startsWith('marbot.session-google')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
+  return message;
+}
 
 export async function signIn(email, password) {
   check(await supabase.auth.signInWithPassword({ email: email.trim(), password }));

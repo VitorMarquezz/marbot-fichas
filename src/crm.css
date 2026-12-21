@@ -9,6 +9,9 @@
 .login-brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 19px; }
 .login-brand img { width: 40px; height: 40px; border-radius: 9px; }
 .login-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.login-google { justify-content: center; gap: 10px; }
+.login-or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 14px; }
+.login-or::before, .login-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
 .login-demo { justify-self: center; }
 .btn.text.login-demo { color: var(--ink-2); }
 

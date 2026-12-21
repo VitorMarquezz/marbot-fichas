@@ -4,14 +4,15 @@ import { createWebGoogle } from './googleWeb.js';
 
 const desktop = typeof window !== 'undefined' ? window.marbotDesktop?.google : null;
 export const isDesktop = !!desktop;
+const webClientId = String(import.meta.env?.VITE_WEB_GOOGLE_CLIENT_ID || '').trim();
+export const webGoogleOn = !isDesktop && !!webClientId; // o site tem a identificação dele no Google
 let web = null; // no site, só depois de haver ID do cliente e login do Fornada
 
 /** Liga o Google no site. @param {(body:object)=>Promise<{data?:object, error?:string}>} server chama a função do Supabase */
 export function enableWebGoogle(server) {
-  const clientId = String(import.meta.env?.VITE_WEB_GOOGLE_CLIENT_ID || '').trim();
-  if (isDesktop || !clientId) return;
+  if (!webGoogleOn) return;
   web = createWebGoogle({
-    clientId,
+    clientId: webClientId,
     server,
     // publicado, o endereço é /google: o Cloudflare Pages redireciona os .html, e o Google exige o endereço exato
     redirectUri: new URL(import.meta.env?.DEV ? 'google.html' : 'google', window.location.origin + window.location.pathname).href,

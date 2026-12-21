@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import App from './App.jsx';
 import LoginPage from './components/LoginPage.jsx';
-import { accountsOn, claimDevice, openedRecovery, savedUser, signOut, supabase } from './lib/account.js';
+import { accountsOn, claimDevice, finishGoogleLogin, openedRecovery, savedUser, signOut, supabase } from './lib/account.js';
 import { loadSettings, saveSettings } from './lib/settings.js';
 
 const setDemo = (demo) => saveSettings({ ...loadSettings(), demo });
@@ -10,6 +10,7 @@ const setDemo = (demo) => saveSettings({ ...loadSettings(), demo });
 export default function Root() {
   const [user, setUser] = useState(undefined); // undefined = ainda conferindo
   const [recovery, setRecovery] = useState(openedRecovery); // veio do link "esqueci a senha"
+  const [notice, setNotice] = useState(''); // o login com o Google não deu certo
   const [guest, setGuest] = useState(false); // demonstração, ou uso só da planilha sem conta
 
   useEffect(() => {
@@ -19,12 +20,19 @@ export default function Root() {
       setUser((old) => (old && old.id === u?.id ? old : u)); // renovar a sessão não pode recarregar o app
     };
     if (!navigator.onLine && savedUser()) open(savedUser());
-    const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === 'PASSWORD_RECOVERY') setRecovery(true);
-      if (session) open(session.user);
-      else if (event === 'SIGNED_OUT' || navigator.onLine || !savedUser()) open(null);
+    let closed = false;
+    let data;
+    // antes de mostrar o login, termina a volta do Google, se for o caso
+    finishGoogleLogin().then((message) => {
+      if (closed) return;
+      setNotice(message);
+      ({ data } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') setRecovery(true);
+        if (session) open(session.user);
+        else if (event === 'SIGNED_OUT' || navigator.onLine || !savedUser()) open(null);
+      }));
     });
-    return () => data.subscription.unsubscribe();
+    return () => { closed = true; data?.subscription.unsubscribe(); };
   }, []);
 
   if (user === undefined) {
@@ -40,6 +48,7 @@ export default function Root() {
     <LoginPage
       recovery={recovery && !!user}
       expired={recovery && !user}
+      notice={notice}
       onRecovered={() => setRecovery(false)}
       onEnter={() => { setRecovery(false); setDemo(false); }}
       onDemo={() => { setRecovery(false); setDemo(true); setGuest(true); }}

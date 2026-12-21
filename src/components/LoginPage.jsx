@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { accountsOn, changePassword, linkError, sendReset, signIn, signUp } from '../lib/account.js';
+import { accountsOn, changePassword, googleLogin, linkError, sendReset, signIn, signUp } from '../lib/account.js';
 import logo from '../assets/logo.svg';
-import { IconAlert } from './Icons.jsx';
+import { IconAlert, IconGoogle } from './Icons.jsx';
 
 const TEXT = {
   in: { title: 'Entrar', lede: 'Seus clientes, encomendas e agenda, em qualquer aparelho.', go: 'Entrar' },
@@ -11,14 +11,14 @@ const TEXT = {
 };
 const MIN = 8;
 
-export default function LoginPage({ recovery, expired, onRecovered, onEnter, onDemo, onGuest }) {
+export default function LoginPage({ recovery, expired, notice, onRecovered, onEnter, onDemo, onGuest }) {
   const [picked, setMode] = useState('in');
   const mode = recovery ? 'new' : picked;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(linkError || (expired ? 'Este link venceu ou já foi usado. Peça um novo.' : ''));
+  const [error, setError] = useState(linkError || notice || (expired ? 'Este link venceu ou já foi usado. Peça um novo.' : ''));
   const [note, setNote] = useState('');
 
   const go = (m) => { setMode(m); setError(''); setNote(''); setPassword(''); };
@@ -47,6 +47,13 @@ export default function LoginPage({ recovery, expired, onRecovered, onEnter, onD
     }
   }
 
+  async function google() {
+    setError('');
+    setNote('');
+    setBusy(true);
+    try { onEnter(); await googleLogin.start(); } catch (err) { setError(err.message); setBusy(false); } // se deu certo, a página já está saindo
+  }
+
   return (
     <main className="login-page">
       <section className="panel login-card">
@@ -57,6 +64,12 @@ export default function LoginPage({ recovery, expired, onRecovered, onEnter, onD
             <p className="muted">{TEXT[mode].lede}</p>
             {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
             {note && <div className="callout info" role="status"><p>{note}</p></div>}
+            {googleLogin && (mode === 'in' || mode === 'up') && (
+              <>
+                <button type="button" className="btn login-google" disabled={busy} onClick={google}><IconGoogle /> {mode === 'in' ? 'Entrar com o Google' : 'Criar conta com o Google'}</button>
+                <p className="login-or"><span>ou</span></p>
+              </>
+            )}
             <form onSubmit={submit}>
               {mode !== 'new' && (
                 <label className="field"><span>E-mail</span>
