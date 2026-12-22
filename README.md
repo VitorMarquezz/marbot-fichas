@@ -37,7 +37,7 @@ Criei este app para a **Marbot Ateliê**, a confeitaria da minha namorada. Calcu
 - Tela inicial com vendas do mês, valores a receber, próximas encomendas e produtos mais vendidos.
 - Login por e-mail e senha: a mesma conta no site (computador e celular) e no app do Windows.
 - Cadastro de clientes com WhatsApp, endereço, aniversário, alergias, preferências e histórico de compras.
-- Encomendas em três etapas (confirmada, pronta e entregue), com sinal pago e saldo a receber.
+- Orçamentos e encomendas em três etapas (confirmada, pronta e entregue), com sinal pago e saldo a receber. Ao cancelar, o app pergunta se o dinheiro volta para o cliente.
 - Agenda mensal com aniversários e um limite por dia opcional, que avisa sem impedir.
 
 **Fichas de custo**

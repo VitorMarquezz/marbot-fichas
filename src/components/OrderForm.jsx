@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isoDate, knownProducts, orderBalance, orderProblem, orderTotal, receivedOn } from '../lib/crm.js';
+import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isoDate, knownProducts, orderBalance, orderProblem, orderReceived, orderTotal, receivedOn } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
@@ -11,7 +11,7 @@ const br = (n) => (n ? String(n).replace('.', ',') : '');
 const cash = (n) => (n ? (Math.round(n * 100) / 100 === Number(n) ? Number(n).toFixed(2) : String(n)).replace('.', ',') : '');
 const LINE = { name: '', qty: '', price: '' };
 
-export default function OrderForm({ row, clients, orders, settings, onSave, onRemove, onClose }) {
+export default function OrderForm({ row, clients, orders, settings, onSave, onRemove, onCancelOrder, onClose }) {
   const isNew = !row.id;
   const products = knownProducts(orders);
   // dois clientes com o mesmo nome se distinguem pelo WhatsApp
@@ -35,12 +35,18 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
     balance_on: row.id && row.balance_paid ? receivedOn(row).balance : isoDate(),
     notes: row.notes || '',
   }));
+  const [first] = useState(() => JSON.stringify(f));
   const patch = (x) => setF((old) => ({ ...old, ...x }));
   const set = (k) => (e) => patch({ [k]: e.target.value });
   const setItem = (i, x) => setF((old) => ({ ...old, items: old.items.map((it, j) => (j === i ? { ...it, ...x } : it)) }));
 
   const client = clients.find((c) => norm(label(c)) === norm(who));
   const o = cleanOrder(f);
+  const quote = f.status === QUOTE.id;
+  const canQuote = isNew || row.status === QUOTE.id; // encomenda que já começou não volta a ser orçamento: o sinal sumiria
+  const paid = isNew ? 0 : orderReceived(row);
+  const canCancel = !isNew && !row.approved && row.status !== 'entregue';
+  const changed = JSON.stringify(f) !== first || norm(who) !== norm(start ? label(start) : '');
   const load = dayLoad([...orders.filter((x) => x.id !== f.id), o], f.due_date, settings);
 
   async function save() {
@@ -58,7 +64,14 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
   }
 
   return (
-    <FormDrawer title={isNew ? 'Nova encomenda' : 'Editar encomenda'} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText="Excluir esta encomenda?">
+    <FormDrawer title={row.approved ? 'Orçamento aprovado' : `${isNew ? (quote ? 'Novo' : 'Nova') : 'Editar'} ${quote ? 'orçamento' : 'encomenda'}`} saveText={row.approved ? 'Confirmar encomenda' : undefined} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou, e o Dinheiro muda. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}>
+      {row.approved && <p className="limit-note small">Confira a data e os produtos. Se o cliente já pagou o sinal, anote aqui embaixo.</p>}
+      {canQuote && (
+        <div className="segmented" role="radiogroup" aria-label="O que você está anotando">
+          {[['confirmada', 'Encomenda'], [QUOTE.id, 'Orçamento']].map(([id, l]) => <button type="button" key={id} role="radio" aria-checked={quote === (id === QUOTE.id)} className={quote === (id === QUOTE.id) ? 'on' : ''} onClick={() => patch({ status: id })}>{l}</button>)}
+        </div>
+      )}
+      {quote && <p className="muted small">O cliente ainda não confirmou. O orçamento não ocupa a agenda nem conta como venda.</p>}
       {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
       <div className="field">
         <span>Cliente</span>
@@ -77,7 +90,7 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
         <label className="field"><span>Data</span><input type="date" value={f.due_date} onChange={set('due_date')} /></label>
         <label className="field"><span>Horário</span><input type="time" value={f.due_time} onChange={set('due_time')} /></label>
       </div>
-      {load.over && <p className="limit-note small">Com esta encomenda, {dateBr(f.due_date)} passa do seu limite: {br(load.used)} de {load.limit} {settings.limit_kind}. Você pode salvar mesmo assim.</p>}
+      {load.over && !quote && <p className="limit-note small">Com esta encomenda, {dateBr(f.due_date)} passa do seu limite: {br(load.used)} de {load.limit} {settings.limit_kind}. Você pode salvar mesmo assim.</p>}
 
       <fieldset className="crm-items">
         <legend>Produtos</legend>
@@ -105,23 +118,25 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
         </div>
       )}
 
-      <div className="grid-2">
+      {!quote && <div className="grid-2">
         <label className="field"><span>Sinal pago</span><input inputMode="decimal" placeholder="0,00" value={f.deposit} onChange={set('deposit')} /></label>
         {o.deposit > 0 && <label className="field"><span>Sinal recebido em</span><input type="date" value={f.deposit_on} onChange={set('deposit_on')} /></label>}
-      </div>
-      <label className="toggle"><input type="checkbox" checked={f.balance_paid} onChange={(e) => patch({ balance_paid: e.target.checked })} /><span>O saldo já foi recebido</span></label>
-      {f.balance_paid && <label className="field"><span>Saldo recebido em</span><input type="date" value={f.balance_on} onChange={set('balance_on')} /></label>}
+      </div>}
+      {!quote && <label className="toggle"><input type="checkbox" checked={f.balance_paid} onChange={(e) => patch({ balance_paid: e.target.checked })} /><span>O saldo já foi recebido</span></label>}
+      {!quote && f.balance_paid && <label className="field"><span>Saldo recebido em</span><input type="date" value={f.balance_on} onChange={set('balance_on')} /></label>}
       <dl className="order-money form-money">
         <div><dt>Total</dt><dd>{money(orderTotal(o))}</dd></div>
-        <div className={orderBalance(o) > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{money(orderBalance(o))}</dd></div>
+        {!quote && <div className={orderBalance(o) > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{money(orderBalance(o))}</dd></div>}
       </dl>
 
-      <div className="segmented three" role="radiogroup" aria-label="Etapa">
+      {!quote && <div className="segmented three" role="radiogroup" aria-label="Etapa">
         {STATUS.map((s) => (
           <button type="button" key={s.id} role="radio" aria-checked={f.status === s.id} className={f.status === s.id ? 'on' : ''} onClick={() => patch({ status: s.id })}>{s.label}</button>
         ))}
-      </div>
+      </div>}
       <label className="field"><span>Observações</span><textarea rows={2} value={f.notes} onChange={set('notes')} placeholder="Ex.: tema, escrita no bolo, cor" /></label>
+      {canCancel && <button type="button" className="btn small" disabled={changed} onClick={() => onCancelOrder(row)}>{row.status === QUOTE.id ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
+      {canCancel && changed && <small className="muted">Para cancelar a encomenda, salve antes o que você mudou.</small>}
     </FormDrawer>
   );
 }

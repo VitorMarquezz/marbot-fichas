@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { IconX } from './Icons.jsx';
 
 /** Painel lateral com formulário. Só fecha pelos botões, para um toque fora não perder o que foi digitado. */
-export default function FormDrawer({ title, children, onSave, onRemove, removeText, onClose, saveText = 'Salvar', saveDisabled = false }) {
+export default function FormDrawer({ title, children, onSave, onRemove, removeText, onClose, saveText = 'Salvar', closeText = 'Cancelar', saveDisabled = false }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -39,7 +39,7 @@ export default function FormDrawer({ title, children, onSave, onRemove, removeTe
         </div>
         {error && <p className="warn-text form-error" role="alert">{error}</p>}
         <footer className="drawer-foot">
-          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>Cancelar</button>
+          <button type="button" className="btn ghost" onClick={onClose} disabled={busy}>{closeText}</button>
           <button className="btn primary" disabled={busy || saveDisabled}>{busy ? 'Salvando…' : saveText}</button>
         </footer>
       </form>

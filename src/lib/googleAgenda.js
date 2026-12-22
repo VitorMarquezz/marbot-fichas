@@ -1,5 +1,5 @@
 // Encomendas no Google Agenda, num calendário só do Fornada. O caminho é de mão única: Fornada → Google.
-import { isoDate, parseDate } from './crm.js';
+import { isLive, isoDate, parseDate } from './crm.js';
 
 export const CALENDAR_NAME = 'Fornada: encomendas';
 const KEEP_DAYS = 30; // encomendas mais antigas que isso não são enviadas; as que já estão lá ficam
@@ -50,11 +50,11 @@ export function fingerprint(event) {
   return (a >>> 0).toString(16) + (b >>> 0).toString(16);
 }
 
-/** Eventos que deveriam estar na agenda. */
+/** Eventos que deveriam estar na agenda. Orçamento e cancelada não vão. */
 export function wantedEvents({ orders, clients }, today = isoDate()) {
   const names = new Map(clients.map((c) => [c.id, c.name]));
   const from = shift(today, -KEEP_DAYS);
-  return orders.filter((o) => o.due_date >= from).map((o) => orderEvent(o, names.get(o.client_id)));
+  return orders.filter((o) => isLive(o) && o.due_date >= from).map((o) => orderEvent(o, names.get(o.client_id)));
 }
 
 /**
@@ -64,11 +64,11 @@ export function wantedEvents({ orders, clients }, today = isoDate()) {
 export function planSync(existing, data, today) {
   const wanted = wantedEvents(data, today);
   const there = new Map(existing.map((e) => [e.id, e.extendedProperties?.private?.version]));
-  const known = new Set(data.orders.map((o) => eventId(o.id)));
+  const known = new Set(data.orders.filter(isLive).map((o) => eventId(o.id)));
   return {
     insert: wanted.filter((e) => !there.has(e.id)),
     update: wanted.filter((e) => there.has(e.id) && there.get(e.id) !== fingerprint(e)),
-    remove: existing.map((e) => e.id).filter((id) => !known.has(id)), // a encomenda foi apagada no Fornada
+    remove: existing.map((e) => e.id).filter((id) => !known.has(id)), // a encomenda foi apagada ou cancelada no Fornada
   };
 }
 

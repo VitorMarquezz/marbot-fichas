@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { birthdaysOn, byDue, dayLoad, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
+import { birthdaysOn, byDue, dayLoad, isLive, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
 import { OrderCard } from './OrdersView.jsx';
 import GoogleAgenda, { useMyEvents } from './GoogleAgenda.jsx';
@@ -11,12 +11,12 @@ const monthName = (ym) => parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { mo
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const br = (n) => String(n).replace('.', ',');
 
-export default function AgendaView({ clients, orders, settings, readOnly, agenda, openOrder, patchOrder, saveSettings }) {
+export default function AgendaView({ clients, orders, settings, readOnly, agenda, openOrder, openCancel, patchOrder, saveSettings }) {
   const today = isoDate();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
   const byId = new Map(clients.map((c) => [c.id, c]));
-  const list = orders.filter((o) => o.due_date === day).sort(byDue);
+  const list = orders.filter((o) => isLive(o) && o.due_date === day).sort(byDue);
   const load = dayLoad(orders, day, settings);
   const birthdays = birthdaysOn(clients, day);
   const mine = useMyEvents(agenda, month);
@@ -74,7 +74,7 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
             </section>
           )}
           <Prepare orders={orders} day={day} />
-          {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} patchOrder={patchOrder} />)}
+          {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} patchOrder={patchOrder} />)}
           {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}
         </section>
       </div>

@@ -1,5 +1,5 @@
 // Financeiro do Fornada: recebimentos das encomendas + lançamentos feitos à mão (sem tela e sem banco).
-import { orderTotal, receivedOn } from './crm.js';
+import { CANCELED, orderTotal, receivedOn } from './crm.js';
 import { toNum } from './number.js';
 
 const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -15,9 +15,12 @@ export function cashFlow(orders, entries, clients = []) {
     const deposit = toNum(o.deposit);
     const rest = cents(orderTotal(o) - deposit);
     const on = receivedOn(o);
-    const add = (part, date, amount) => out.push({ id: `${o.id}:${part}`, date, kind: 'entrada', description: `${part} de ${name.get(o.client_id) || 'cliente'}`, category: 'Encomendas', amount, order: o });
+    const who = name.get(o.client_id) || 'cliente';
+    const canceled = o.status === CANCELED.id;
+    const add = (part, date, amount) => out.push({ id: `${o.id}:${part}`, date, kind: 'entrada', description: `${part} de ${who}${canceled ? ' (cancelada)' : ''}`, category: 'Encomendas', amount, order: o });
     if (deposit > 0) add('Sinal', on.deposit, deposit);
     if (o.balance_paid && rest > 0) add(deposit > 0 ? 'Saldo' : 'Pagamento', on.balance, rest);
+    if (canceled && toNum(o.refund) > 0) out.push({ id: `${o.id}:Devolução`, date: o.refund_on || o.canceled_on, kind: 'saida', description: `Devolução para ${who}`, category: 'Devoluções', amount: toNum(o.refund), order: o });
   });
   return out.sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
 }

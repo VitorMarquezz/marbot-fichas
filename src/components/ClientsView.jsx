@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { STATUS, clientHistory, clientProblem, dateBr, orderTotal, whatsappLink } from '../lib/crm.js';
+import { clientHistory, clientProblem, dateBr, orderTotal, statusOf, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import FormDrawer from './FormDrawer.jsx';
 import { IconPencil, IconPlus } from './Icons.jsx';
@@ -74,7 +74,7 @@ function ClientBody({ c, h, readOnly, openClient, openOrder }) {
             {h.list.map((o) => (
               <li key={o.id}>
                 <button className="hist-open" onClick={() => openOrder(o)} disabled={readOnly}>{o.items.map((i) => `${String(i.qty).replace('.', ',')} ${i.name}`).join(', ')}</button>
-                <span className="hist-meta">{dateBr(o.due_date)} · {STATUS.find((s) => s.id === o.status).label}</span>
+                <span className="hist-meta">{dateBr(o.due_date)} · {statusOf(o).label}</span>
                 <span className="hist-price">{money(orderTotal(o))}</span>
               </li>
             ))}

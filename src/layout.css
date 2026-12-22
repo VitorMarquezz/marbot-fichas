@@ -25,6 +25,7 @@
 /* ---------- etapa da encomenda ---------- */
 .pill { display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--warn-soft); color: var(--warn); }
 .pill.s-pronta { background: var(--brand-soft); color: var(--brand-dark); }
+.pill.s-orcamento, .pill.s-cancelada { background: var(--bg-2); color: var(--ink-2); }
 .pill.s-entregue { background: var(--ok-soft); color: var(--ok); }
 
 /* ---------- início ---------- */

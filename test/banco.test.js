@@ -201,3 +201,18 @@ test('a 005 tira a tabela da Pluggy, mas não apaga nada se houver conexão grav
   await cheio.db.exec(FILES[4]);
   assert.equal((await cheio.db.query("select to_regclass('public.bank_connections') as t")).rows[0].t, null);
 });
+
+test('a 006 aceita orçamento e cancelada sem mexer no que existe; devolução só em cancelada e com data', async () => {
+  const as = await database(async (db) => {
+    for (const sql of FILES.slice(0, 5)) await db.exec(sql);
+    await db.exec(`select set_config('request.uid', '${A}', false); insert into clients (id, name) values ('${A}', 'Ana'); insert into orders (client_id, due_date, deposit) values ('${A}', '2026-12-24', 40);`);
+    for (const sql of [FILES[5], FILES[5]]) await db.exec(sql);
+  });
+  assert.deepEqual(await as(A, 'select status, deposit::float, refund::float, canceled_on from orders'), [{ status: 'confirmada', deposit: 40, refund: 0, canceled_on: null }]);
+  await assert.rejects(as(A, "update orders set refund = 40, refund_on = '2026-12-22'"), /orders_refund_check/);
+  await assert.rejects(as(A, "update orders set status = 'cancelada', refund = 40"), /orders_refund_check/);
+  await assert.rejects(as(A, "update orders set status = 'cancelada', refund = -1, refund_on = '2026-12-22'"), /orders_refund_check/);
+  assert.equal((await as(B, "update orders set status = 'cancelada' returning id")).length, 0);
+  assert.equal((await as(A, "update orders set status = 'cancelada', canceled_on = '2026-12-22', refund = 40, refund_on = '2026-12-22' returning id")).length, 1);
+  await as(A, "update orders set status = 'orcamento', refund = 0, refund_on = null, canceled_on = null");
+});

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { STATUS, birthdaysSoon, byDue, chartBuckets, dateBr, isoDate, orderBalance, orderTotal, parseDate, salesBetween, shiftMonth, topProducts } from '../lib/crm.js';
+import { birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, orderBalance, orderTotal, parseDate, salesBetween, shiftMonth, statusOf, topProducts } from '../lib/crm.js';
 import { IconBag, IconCoins, IconPlus, IconUsers, IconWallet } from './Icons.jsx';
 
 const br = (n) => String(n).replace('.', ',');
@@ -12,7 +12,7 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
   const last = shiftMonth(ym, -1);
   const month = salesBetween(orders, `${ym}-01`, `${ym}-31`);
   const before = salesBetween(orders, `${last}-01`, `${last}-31`);
-  const open = orders.filter((o) => o.status !== 'entregue').sort(byDue);
+  const open = orders.filter((o) => isLive(o) && o.status !== 'entregue').sort(byDue);
   const dueToday = open.filter((o) => o.due_date === today).length;
   const late = open.filter((o) => o.due_date < today).length;
   const owing = orders.filter((o) => orderBalance(o) > 0);
@@ -106,7 +106,7 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
                     <td className={o.due_date < today ? 'warn-text' : ''}>{dateBr(o.due_date).slice(0, 5)}{o.due_time && ` ${o.due_time}`}</td>
                     <td className="num">{money(orderTotal(o))}</td>
                     <td className="num wide-only">{orderBalance(o) > 0 ? money(orderBalance(o)) : 'Pago'}</td>
-                    <td><span className={`pill s-${o.status}`}>{STATUS.find((s) => s.id === o.status).label}</span></td>
+                    <td><span className={`pill s-${o.status}`}>{statusOf(o).label}</span></td>
                   </tr>
                 ))}
               </tbody>

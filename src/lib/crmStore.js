@@ -19,7 +19,8 @@ export class CrmStore {
     if (isNetworkError(error)) throw Object.assign(new Error('Sem conexão com o servidor. Nada foi perdido: tente salvar de novo.'), { offline: true });
     if (error.code === 'PGRST116') throw new Error('Esse registro foi apagado em outro aparelho. Atualize a página.');
     if (error.code === '23503') throw new Error('Este cliente tem encomendas. Apague as encomendas dele antes.');
-    if (['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703'].includes(error.code)) throw Object.assign(new Error('O banco de dados precisa ser atualizado: no SQL Editor do Supabase, rode em ordem os arquivos da pasta supabase/migrations. Nenhum dado é apagado.'), { outdated: true });
+    const oldStatus = error.code === '23514' && /orders_status_check/.test(error.message); // banco sem a 006: não conhece orçamento nem cancelada
+    if (oldStatus || ['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703'].includes(error.code)) throw Object.assign(new Error('O banco de dados precisa ser atualizado: no SQL Editor do Supabase, rode em ordem os arquivos da pasta supabase/migrations. Nenhum dado é apagado.'), { outdated: true });
     throw new Error(`O banco recusou: ${error.message}`);
   }
 
@@ -123,6 +124,8 @@ export class DemoCrmStore {
         order('o3', 'c3', 3, 'confirmada', [['Bolo de aniversário', 1, 260]], { delivery: true, address: 'Avenida de Teste, 200', delivery_fee: 20, deposit: 140, notes: 'Vela de 7 anos' }),
         order('o4', 'c1', -20, 'entregue', [['Pistache com cereja', 30, 6]], { deposit: 90, balance_paid: true }),
         order('o5', 'c2', -4, 'entregue', [['Amanteigado', 40, 2]], { deposit: 40 }),
+        order('o11', 'c1', 9, 'orcamento', [['Bolo de aniversário', 1, 280], ['Brigadeiro tradicional', 50, 2.5]]),
+        order('o12', 'c3', 5, 'cancelada', [['Brownie clássico', 20, 8]], { deposit: 60, canceled_on: isoDate(day(-1)), refund: 60, refund_on: isoDate(day(-1)) }),
         ...[[-52, 'c3', 'Bolo de aniversário', 2, 240], [-60, 'c2', 'Brigadeiro tradicional', 80, 2.5], [-85, 'c1', 'Brownie clássico', 40, 8], [-115, 'c2', 'Bolo de aniversário', 1, 240], [-145, 'c1', 'Brigadeiro tradicional', 150, 2.5]]
           .map(([n, who, name, qty, price], i) => order(`o${i + 6}`, who, n, 'entregue', [[name, qty, price]], { balance_paid: true })),
       ],

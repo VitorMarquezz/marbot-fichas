@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { STATUS, byDue, dateBr, isoDate, nextStatus, orderBalance, orderMessage, orderTotal, repeatOrder, whatsappLink } from '../lib/crm.js';
+import { CANCELED, QUOTE, STATUS, byDue, dateBr, isLive, isoDate, nextStatus, orderBalance, orderMessage, orderReceived, orderTotal, repeatOrder, statusOf, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import { IconPencil, IconPlus } from './Icons.jsx';
 
+const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, readOnly, openOrder, patchOrder }) {
+export default function OrdersView({ clients, orders, readOnly, openOrder, openCancel, patchOrder }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
+  const [showCanceled, setShowCanceled] = useState(false);
   const [stage, setStage] = useState('confirmada'); // coluna aberta no celular
   const byId = new Map(clients.map((c) => [c.id, c]));
   const found = orders.filter((o) => !query.trim() || norm(`${byId.get(o.client_id)?.name} ${o.items.map((i) => i.name).join(' ')}`).includes(norm(query)));
   const owed = orders.reduce((a, o) => a + orderBalance(o), 0);
   const column = (id) => {
     const list = found.filter((o) => o.status === id).sort(byDue);
-    return id === 'entregue' ? list.reverse() : list;
+    return id === 'entregue' || id === CANCELED.id ? list.reverse() : list;
   };
+  const canceled = column(CANCELED.id);
+  const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} patchOrder={patchOrder} />;
 
   return (
     <div className="browser">
@@ -30,35 +34,43 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, patch
           <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Nova encomenda</button>
         </div>
       </div>
-      <div className="segmented three stage-tabs" role="radiogroup" aria-label="Etapa">
-        {STATUS.map((s) => (
+      <div className="segmented stage-tabs" role="radiogroup" aria-label="Etapa">
+        {COLUMNS.map((s) => (
           <button key={s.id} role="radio" aria-checked={stage === s.id} className={stage === s.id ? 'on' : ''} onClick={() => setStage(s.id)}>{s.plural} ({column(s.id).length})</button>
         ))}
       </div>
       <div className="board">
-        {STATUS.map((s) => {
+        {COLUMNS.map((s) => {
           const list = column(s.id);
           const cut = s.id === 'entregue' && !all ? list.slice(0, SHOWN) : list;
           return (
             <section key={s.id} className={`board-col ${stage === s.id ? 'current' : ''}`} aria-label={s.plural}>
               <h2>{s.plural} <span>{list.length}</span></h2>
-              {cut.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} patchOrder={patchOrder} />)}
-              {list.length === 0 && <p className="muted small board-empty">Nenhuma encomenda aqui.</p>}
+              {cut.map(card)}
+              {list.length === 0 && <p className="muted small board-empty">{s.id === QUOTE.id ? 'Nenhum orçamento esperando resposta.' : 'Nenhuma encomenda aqui.'}</p>}
               {cut.length < list.length && <button className="btn text" onClick={() => setAll(true)}>Ver todas as {list.length}</button>}
             </section>
           );
         })}
       </div>
+      {canceled.length > 0 && (
+        <section className="canceled-orders" aria-label="Canceladas">
+          <button className="btn text" aria-expanded={showCanceled} onClick={() => setShowCanceled(!showCanceled)}>{showCanceled ? 'Esconder canceladas' : `Ver canceladas (${canceled.length})`}</button>
+          {showCanceled && <div className="board">{canceled.map(card)}</div>}
+        </section>
+      )}
     </div>
   );
 }
 
-export function OrderCard({ o, client, readOnly, openOrder, patchOrder }) {
+export function OrderCard({ o, client, readOnly, openOrder, openCancel, patchOrder }) {
   const [busy, setBusy] = useState(false);
-  const status = STATUS.find((s) => s.id === o.status);
+  const status = statusOf(o);
+  const quote = o.status === QUOTE.id;
+  const canceled = o.status === CANCELED.id;
   const next = nextStatus(o.status);
   const balance = orderBalance(o);
-  const late = o.status !== 'entregue' && o.due_date < isoDate();
+  const late = isLive(o) && o.status !== 'entregue' && o.due_date < isoDate();
   const message = orderMessage(o, client?.name);
   const wa = whatsappLink(client?.whatsapp, message.text);
   const change = async (x) => { setBusy(true); await patchOrder(o.id, x); setBusy(false); };
@@ -67,7 +79,7 @@ export function OrderCard({ o, client, readOnly, openOrder, patchOrder }) {
       <header>
         <strong>{client?.name || 'Cliente'}</strong>
         <span className={`pill s-${o.status}`}>{status.label}</span>
-        <button className="icon-btn" aria-label={`Editar encomenda de ${client?.name || 'cliente'}`} onClick={() => openOrder(o)} disabled={readOnly}><IconPencil width={15} height={15} /></button>
+        <button className="icon-btn" aria-label={`${canceled ? 'Abrir' : 'Editar'} ${quote ? 'orçamento' : 'encomenda'} de ${client?.name || 'cliente'}`} onClick={() => openOrder(o)} disabled={readOnly}><IconPencil width={15} height={15} /></button>
       </header>
       <p className="small">
         {dateBr(o.due_date)}{o.due_time && ` às ${o.due_time}`} · {o.delivery ? 'Entrega' : 'Retirada'}
@@ -79,14 +91,17 @@ export function OrderCard({ o, client, readOnly, openOrder, patchOrder }) {
       {o.notes && <p className="muted small">{o.notes}</p>}
       <dl className="order-money">
         <div><dt>Total</dt><dd>{money(orderTotal(o))}</dd></div>
-        <div><dt>Sinal pago</dt><dd>{money(o.deposit)}</dd></div>
-        <div className={balance > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{balance > 0 ? money(balance) : 'Pago'}</dd></div>
+        {isLive(o) && <div><dt>Sinal pago</dt><dd>{money(o.deposit)}</dd></div>}
+        {isLive(o) && <div className={balance > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{balance > 0 ? money(balance) : 'Pago'}</dd></div>}
+        {canceled && orderReceived(o) > 0 && <div><dt>{Number(o.refund) > 0 ? 'Devolvido ao cliente' : 'Ficou com você'}</dt><dd>{money(Number(o.refund) || orderReceived(o))}</dd></div>}
       </dl>
       <div className="inline">
+        {quote && <button className="btn small primary" disabled={readOnly} onClick={() => openOrder({ ...o, status: 'confirmada', approved: true })}>{status.next}</button>}
         {next && <button className="btn small primary" disabled={busy || readOnly} onClick={() => change({ status: next })}>{status.next}</button>}
         {balance > 0 && <button className="btn small" disabled={busy || readOnly} onClick={() => change({ balance_paid: true, balance_on: isoDate() })}>Recebi o saldo</button>}
         {wa && <a className="btn small ghost" href={wa} target="_blank" rel="noreferrer" title={message.text ? 'Abre o WhatsApp com a mensagem pronta. Você confere e envia.' : undefined}>{message.label}</a>}
-        {o.status === 'entregue' && <button className="btn small ghost" disabled={readOnly} onClick={() => openOrder(repeatOrder(o))}>Pedir de novo</button>}
+        {(o.status === 'entregue' || canceled) && <button className="btn small ghost" disabled={readOnly} onClick={() => openOrder(repeatOrder(o))}>Pedir de novo</button>}
+        {(quote || next) && <button className="btn small text danger-text" disabled={busy || readOnly} onClick={() => openCancel(o)}>{quote ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
       </div>
     </article>
   );

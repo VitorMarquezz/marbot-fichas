@@ -7,7 +7,14 @@ export const STATUS = [
   { id: 'pronta', label: 'Pronta', plural: 'Prontas', next: 'Marcar como entregue' },
   { id: 'entregue', label: 'Entregue', plural: 'Entregues', next: '' },
 ];
-export const nextStatus = (id) => STATUS[STATUS.findIndex((s) => s.id === id) + 1]?.id || null;
+export const nextStatus = (id) => { const i = STATUS.findIndex((s) => s.id === id); return (i >= 0 && STATUS[i + 1]?.id) || null; };
+
+/** Antes e fora das três etapas: o orçamento ainda não é venda, e a cancelada deixou de ser. */
+export const QUOTE = { id: 'orcamento', label: 'Orçamento', plural: 'Orçamentos', next: 'Cliente aprovou' };
+export const CANCELED = { id: 'cancelada', label: 'Cancelada', plural: 'Canceladas', next: '' };
+export const statusOf = (o) => [QUOTE, ...STATUS, CANCELED].find((s) => s.id === o.status);
+/** Encomenda de verdade: ocupa a agenda, conta como venda e tem saldo a receber. */
+export const isLive = (o) => o.status !== QUOTE.id && o.status !== CANCELED.id;
 
 export const DEFAULT_CRM_SETTINGS = { limit_on: false, limit_kind: 'encomendas', limit_value: 5 };
 
@@ -16,7 +23,9 @@ const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 // ---------- dinheiro ----------
 
 export const orderTotal = (o) => cents((o.items || []).reduce((a, i) => a + cents(toNum(i.qty) * toNum(i.price)), 0) + (o.delivery ? toNum(o.delivery_fee) : 0));
-export const orderBalance = (o) => (o.balance_paid ? 0 : Math.max(0, cents(orderTotal(o) - toNum(o.deposit))));
+export const orderBalance = (o) => (o.balance_paid || !isLive(o) ? 0 : Math.max(0, cents(orderTotal(o) - toNum(o.deposit))));
+/** Quanto o cliente já pagou: o sinal e, se foi recebido, o saldo. */
+export const orderReceived = (o) => { const deposit = toNum(o.deposit); return cents(deposit + (o.balance_paid ? Math.max(0, orderTotal(o) - deposit) : 0)); };
 export const orderUnits = (o) => (o.items || []).reduce((a, i) => a + toNum(i.qty), 0);
 
 /** Quando o sinal e o saldo entraram. Encomendas sem essa data usam o dia do cadastro e o da entrega. */
@@ -51,7 +60,7 @@ export const byDue = (a, b) => a.due_date.localeCompare(b.due_date) || (a.due_ti
  * @returns {{ count:number, used:number, limit:number|null, full:boolean, over:boolean }}
  */
 export function dayLoad(orders, date, settings = DEFAULT_CRM_SETTINGS) {
-  const list = orders.filter((o) => o.due_date === date);
+  const list = orders.filter((o) => o.due_date === date && isLive(o));
   const used = settings.limit_kind === 'unidades' ? list.reduce((a, o) => a + orderUnits(o), 0) : list.length;
   const limit = settings.limit_on && settings.limit_value > 0 ? settings.limit_value : null;
   return { count: list.length, used, limit, full: limit != null && used >= limit, over: limit != null && used > limit };
@@ -93,7 +102,7 @@ export function clientHistory(orders, clientId) {
   const list = orders.filter((o) => o.client_id === clientId).sort((a, b) => byDue(b, a));
   return {
     list,
-    total: cents(list.reduce((a, o) => a + orderTotal(o), 0)),
+    total: cents(list.filter(isLive).reduce((a, o) => a + orderTotal(o), 0)),
     owed: cents(list.reduce((a, o) => a + orderBalance(o), 0)),
     last: list[0]?.due_date || '',
   };
@@ -119,20 +128,21 @@ const brl = (v) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, m
  * @returns {{ label:string, text:string }} text vazio = só abre a conversa
  */
 export function orderMessage(o, clientName = '') {
-  if (o.status === 'entregue') return { label: 'WhatsApp', text: '' };
+  if (o.status === 'entregue' || o.status === CANCELED.id) return { label: 'WhatsApp', text: '' };
+  const quote = o.status === QUOTE.id;
   const ready = o.status === 'pronta';
   const deposit = toNum(o.deposit);
   const balance = orderBalance(o);
   const when = `${dateBr(o.due_date)}${o.due_time ? ` às ${o.due_time}` : ''}`;
   const lines = [
-    `Olá${clientName ? `, ${clientName}` : ''}! ${ready ? 'Sua encomenda está pronta:' : 'Sua encomenda está confirmada:'}`,
+    `Olá${clientName ? `, ${clientName}` : ''}! ${quote ? 'Segue o seu orçamento:' : ready ? 'Sua encomenda está pronta:' : 'Sua encomenda está confirmada:'}`,
     ...o.items.map((i) => `• ${String(i.qty).replace('.', ',')} × ${i.name}`),
     `${o.delivery ? 'Entrega' : 'Retirada'}: ${when}`,
     `Total: ${brl(orderTotal(o))}`,
     ...(deposit > 0 && balance > 0 ? [`Sinal recebido: ${brl(deposit)}`] : []),
-    balance > 0 ? `Falta pagar: ${brl(balance)}` : 'Já está tudo pago.',
+    quote ? 'Posso confirmar a encomenda?' : balance > 0 ? `Falta pagar: ${brl(balance)}` : 'Já está tudo pago.',
   ];
-  return { label: ready ? 'Avisar que está pronta' : 'Enviar confirmação', text: lines.join('\n') };
+  return { label: quote ? 'Enviar orçamento' : ready ? 'Avisar que está pronta' : 'Enviar confirmação', text: lines.join('\n') };
 }
 
 /** Mensagem do que falta no cadastro, ou ''. */
@@ -147,7 +157,9 @@ export function clientProblem(c) {
 // ---------- encomendas ----------
 
 /** Deixa o formulário no formato do banco: números de verdade e sem linhas vazias. */
-export function cleanOrder(f) {
+export function cleanOrder(form) {
+  // orçamento ainda não tem pagamento: o sinal é anotado quando o cliente aprova
+  const f = form.status === QUOTE.id ? { ...form, deposit: 0, balance_paid: false } : form;
   return {
     ...f,
     due_time: f.due_time || null,
@@ -169,6 +181,20 @@ export function orderProblem(o) {
   if (o.deposit > orderTotal(o)) return 'O sinal está maior que o total da encomenda.';
   return '';
 }
+
+/**
+ * O que muda na encomenda ao cancelar. O que o cliente pagou continua como entrada no dia em que entrou;
+ * se for devolvido, vira uma saída no dia da devolução (veja cashFlow).
+ * @param {boolean|null} giveBack resposta de "vai devolver?"; null = ainda não respondeu
+ */
+export function cancelChanges(o, giveBack, refundOn, today = isoDate()) {
+  const received = orderReceived(o);
+  if (received > 0 && giveBack == null) throw new Error('Diga se você vai devolver o dinheiro.');
+  const refund = giveBack ? received : 0;
+  if (refund > 0 && !refundOn) throw new Error('Escolha o dia da devolução.');
+  return { status: CANCELED.id, canceled_on: today, refund, refund_on: refund > 0 ? refundOn : null };
+}
+export const UNDO_CANCEL = { status: 'confirmada', canceled_on: null, refund: 0, refund_on: null };
 
 /** Ponto de partida de "Pedir de novo": produtos, entrega e observações. Data, sinal e pagamento são da encomenda antiga e não vêm. */
 export const repeatOrder = (o) => ({
@@ -199,9 +225,9 @@ export function chartBuckets(kind, today = isoDate()) {
   });
 }
 
-/** Vendas entre duas datas, pela data de entrega ou retirada. */
+/** Vendas entre duas datas, pela data de entrega ou retirada. Orçamentos e canceladas não contam. */
 export function salesBetween(orders, from, to) {
-  const list = orders.filter((o) => o.due_date >= from && o.due_date <= to);
+  const list = orders.filter((o) => isLive(o) && o.due_date >= from && o.due_date <= to);
   const total = cents(list.reduce((a, o) => a + orderTotal(o), 0));
   return { list, count: list.length, total, average: list.length ? cents(total / list.length) : 0 };
 }
