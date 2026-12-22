@@ -2,21 +2,22 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
 import { CASH_SALE, cashCategory, cashFlow, cashOfMonth, cleanEntry, entryProblem, isCashExpense, plainCategory } from '../lib/cash.js';
 import { dateBr, isoDate, orderBalance, parseDate, shiftMonth } from '../lib/crm.js';
-import { active, categoryNames, groupsFor, missingCategories, newCategory } from '../lib/finance/base.js';
-import { friendly, joinBank, namesFor, quickCategories, readable, shortBank } from '../lib/finance/join.js';
+import { CARD_BILL, ORDERS, active, categoryFor, categoryNames, groupsFor, missingCategories, newCategory } from '../lib/finance/base.js';
+import { fitsOrders, friendly, inOrderChanges, isCardBill, isInOrder, joinBank, namesFor, quickCategories, readable, shortBank, twinOf } from '../lib/finance/join.js';
 import { norm } from '../lib/match.js';
-import { balanceDays, lastMonths, longMonth, monthTips, spendingShares } from '../lib/finance/insights.js';
+import { balanceDays, lastMonths, longMonth, monthTips, outsideNotes, spendingShares } from '../lib/finance/insights.js';
 import ImportForm from './finance/ImportForm.jsx';
 import { BalanceChart, MonthsChart, SharesChart, Tips } from './finance/MoneyCharts.jsx';
 import SetupView from './finance/SetupView.jsx';
 import FormDrawer from './FormDrawer.jsx';
-import { IconAlert, IconBag, IconCoins, IconWallet } from './Icons.jsx';
+import { IconAlert, IconBag, IconCoins, IconWallet, IconX } from './Icons.jsx';
 
 const monthOnly = (ym) => parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long' });
 const monthName = (ym) => `${monthOnly(ym).replace(/^./, (c) => c.toUpperCase())} ${ym.slice(0, 4)}`;
 const plusDays = (iso, n) => { const d = parseDate(iso); d.setDate(d.getDate() + n); return isoDate(d); };
 const shortDay = (iso) => (iso === isoDate() ? 'hoje' : iso === plusDays(isoDate(), -1) ? 'ontem' : dateBr(iso).slice(0, 5));
 const FEW = 8;
+const many = (n) => (n === 1 ? '1 pergunta' : `${n} perguntas`);
 /** Linhas do banco carregadas: seis meses para os gráficos, e alguns dias depois do mês para juntar com as anotações. */
 const rangeOf = (month) => ({ from: `${shiftMonth(month, -5)}-01`, to: plusDays(`${shiftMonth(month, 1)}-01`, 3) });
 
@@ -80,7 +81,7 @@ export default function CashView(props) {
   const org = organizations?.[0];
   const accs = active(accounts);
   const lines = bank.lines.filter((l) => accs.some((a) => a.id === l.account_id));
-  const { items, questions, moved } = joinBank(cashFlow(orders, entries, clients), lines, categories);
+  const { items, questions, moved, inOrder } = joinBank(cashFlow(orders, entries, clients), lines, categories);
   const list = cashOfMonth(items, month);
   const sum = (k) => list.filter((x) => x.kind === k).reduce((a, x) => a + x.amount, 0);
   const income = sum('entrada');
@@ -93,17 +94,24 @@ export default function CashView(props) {
   const balances = accs.map((a) => ({ a, days: balanceDays(a, lines, month, rangeOf(month)) })).filter(({ days }) => days?.length > 1);
   const q = norm(query);
   const shown = all ? list.filter((x) => !q || norm(`${x.description} ${friendly(x.category)}`).includes(q)) : list.slice(0, FEW);
-  const movedNow = all && !q ? moved.filter((l) => l.date.slice(0, 7) === month) : [];
+  const quiet = [...moved, ...inOrder].filter((l) => l.date.slice(0, 7) === month); // não contam, mas dá para ver e corrigir
+  const quietNow = all && !q ? quiet : [];
+  const outside = outsideNotes(items, month);
   const inBank = accs.map((a) => ({ a, b: bank.balances.find((x) => x.account_id === a.id) })).filter(({ a, b }) => b?.last_date || a.initial_cents);
   const lastFile = bank.balances.reduce((m, b) => (b.last_date && b.last_date > m ? b.last_date : m), '');
   const pickMonth = (m) => { setMonth(m); setNote(null); setFocus(null); top.current?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
 
-  const waiting = questions.filter((x) => x.line.date < `${shiftMonth(month, 1)}-01` && !later.includes(x.line.id));
+  // primeiro as perguntas do mês aberto, que mudam o "Sobrou"; depois as de meses anteriores
+  const inMonth = (x) => x.line.date.slice(0, 7) === month;
+  const open = questions.filter((x) => x.line.date < `${shiftMonth(month, 1)}-01`);
+  const pending = open.filter(inMonth).length;
+  const kept = open.filter((x) => later.includes(x.line.id)).length;
+  const waiting = open.filter((x) => !later.includes(x.line.id)).sort((a, b) => inMonth(b) - inMonth(a));
   const focused = focus && lines.find((l) => l.id === focus);
   const pairOf = focused && items.find((i) => i.bank?.id === focus);
   const question = focused ? (pairOf ? { type: 'same', line: focused, item: pairOf } : { type: 'what', line: focused }) : waiting[0];
   // ao abrir uma linha já respondida, a resposta de antes aparece marcada
-  const current = focused && !pairOf ? (focused.status === 'transferencia' ? 'moved' : active(categories).find((c) => c.id === focused.category_id)?.name || null) : null;
+  const current = focused && !pairOf ? (focused.status === 'transferencia' ? 'moved' : isInOrder(focused) ? 'order' : active(categories).find((c) => c.id === focused.category_id)?.name || null) : null;
 
   const putLine = (row) => setBank((d) => ({ ...d, lines: d.lines.map((x) => (x.id === row.id ? row : x)) }));
   async function change(line, changes, text) {
@@ -131,9 +139,27 @@ export default function CashView(props) {
     return '';
   }
 
+  /** Leva à pergunta e traz de volta as que ficaram para depois. */
+  function goAsk() {
+    if (!waiting.some(inMonth)) setLater([]);
+    setFocus(null);
+    setNote(null);
+    requestAnimationFrame(() => { ask.current?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); ask.current?.focus({ preventScroll: true }); });
+  }
+  /** Resposta que usa um tipo fixo do app; conta antiga pode ainda não ter esse tipo. */
+  async function withCategory(name, changes, text) {
+    const { line } = question;
+    const { category, isNew } = categoryFor(name, categories);
+    if (isNew) { try { await onSaveMany('categories', [category]); } catch (e) { setError(e.message); return; } }
+    await change(line, changes(category.id), text);
+  }
+
   function answer(value) {
     const { line, type } = question;
-    if (type === 'same') return value ? change(line, { status: 'conciliado', category_id: null }, 'Certo! Contei uma vez só.') : change(line, { status: 'classificado', category_id: null });
+    if (value === 'same') return change(line, { status: 'conciliado', category_id: null }, 'Certo! Contei uma vez só.');
+    if (type === 'same') return value ? change(line, { status: 'conciliado', category_id: null }, 'Certo! Contei uma vez só.') : change(line, { status: 'classificado', category_id: null }, 'Certo! Vou contar as duas.');
+    if (value === 'order') return withCategory(ORDERS, inOrderChanges, 'Certo! Já conta na encomenda, não somei de novo.');
+    if (value === CARD_BILL) return withCategory(CARD_BILL, (id) => ({ status: 'classificado', category_id: id }), `Anotado: ${CARD_BILL}.`);
     if (value === 'moved') return change(line, { status: 'transferencia', category_id: null }, 'Certo! Não contei como gasto nem venda.');
     return change(line, { status: 'classificado', category_id: active(categories).find((c) => c.name === value).id }, `Anotado: ${friendly(value)}.`);
   }
@@ -155,37 +181,43 @@ export default function CashView(props) {
           <div><span>Dinheiro que já entrou</span><strong className="pos">{money(income)}</strong></div>
           <div><span>Dinheiro que já saiu</span><strong className="neg">{money(spent)}</strong></div>
         </div>
+        {outside.length > 0 && <div className="money-outside">{outside.map((t) => <p key={t}>{t}</p>)}</div>}
+        {!readOnly && (pending > 0 || kept > 0) && (
+          <button className="money-pending" onClick={goAsk}>
+            <IconAlert />
+            <span>{waiting.some(inMonth) || !kept ? <>Ainda pode mudar. <u>Responder {many(pending)}</u></> : <>{many(kept)} {kept === 1 ? 'guardada' : 'guardadas'}. <u>Responder</u></>}</span>
+            <span aria-hidden="true">›</span>
+          </button>
+        )}
       </section>
 
-      <button className="money-bring" onClick={() => { setNote(null); setImporting(true); }} disabled={readOnly || !accounts}>
-        <span className="money-bring-icon"><IconCoins /></span>
-        <span><strong>Trazer do banco</strong><small>{lastFile ? `O último extrato vai até ${dateBr(lastFile).slice(0, 5)}` : 'Escolha o arquivo OFX ou CSV do seu banco'}</small></span>
-        <span className="money-bring-go" aria-hidden="true">›</span>
-      </button>
-
-      <button className="money-bring" onClick={() => { setNote(null); openEntry({ kind: 'entrada', category: CASH_SALE }); }} disabled={readOnly}>
-        <span className="money-bring-icon"><IconWallet /></span>
-        <span><strong>Anotar venda em dinheiro</strong><small>Feira, balcão: o que pagaram em notas e moedas</small></span>
-        <span className="money-bring-go" aria-hidden="true">›</span>
-      </button>
-
-      <button className="money-bring" onClick={() => { setNote(null); openEntry({ kind: 'saida', cash: true }); }} disabled={readOnly}>
-        <span className="money-bring-icon"><IconBag /></span>
-        <span><strong>Anotar gasto em dinheiro</strong><small>Mercado, feira: o que você pagou em notas e moedas</small></span>
-        <span className="money-bring-go" aria-hidden="true">›</span>
-      </button>
-
-      {note && <div className="money-note" role="status"><span>{note.text}</span>{note.undo && <button className="btn text small" onClick={() => undo(note.undo)}>Desfazer</button>}</div>}
-
       {question && !readOnly && (org?.onboarded_at || focused) && (
-        <div ref={ask}>
+        <div ref={ask} className="ask-spot" tabIndex={-1}>
           <Question
-            key={`${question.type}${question.line.id}`} cashSales={entries.some((e) => e.category === CASH_SALE)} cashSpent={entries.some(isCashExpense)} question={question} current={current} items={items} categories={categories} busy={busy} onAnswer={answer} onCreate={createAndAnswer}
-            left={focused ? 0 : waiting.length}
+            key={`${question.type}${question.line.id}`} question={question} current={current} items={items} categories={categories} busy={busy} onAnswer={answer} onCreate={createAndAnswer}
+            cashSales={entries.some((e) => e.category === CASH_SALE)} cashSpent={entries.some(isCashExpense)}
+            otherMonth={inMonth(question) ? '' : longMonth(question.line.date.slice(0, 7))}
+            canBeOrder={fitsOrders(question.line, items, lines)} owed={owed > 0} twin={twinOf(question.line, items)}
+            left={focused ? 0 : waiting.filter((x) => inMonth(x) === inMonth(question)).length}
             onLater={() => (focused ? setFocus(null) : setLater([...later, question.line.id]))}
           />
         </div>
       )}
+
+      <div className="money-actions">
+        <button className="money-bring" onClick={() => { setNote(null); setImporting(true); }} disabled={readOnly || !accounts}>
+          <span className="money-bring-icon"><IconCoins /></span><strong>Trazer do banco</strong>
+        </button>
+        <button className="money-bring" onClick={() => { setNote(null); openEntry({ kind: 'entrada', category: CASH_SALE }); }} disabled={readOnly}>
+          <span className="money-bring-icon"><IconWallet /></span><strong>Anotar venda em dinheiro</strong>
+        </button>
+        <button className="money-bring" onClick={() => { setNote(null); openEntry({ kind: 'saida', cash: true }); }} disabled={readOnly}>
+          <span className="money-bring-icon"><IconBag /></span><strong>Anotar gasto em dinheiro</strong>
+        </button>
+        <p className="muted small">{lastFile ? `O último extrato vai até ${dateBr(lastFile).slice(0, 5)}.` : 'Traga o arquivo OFX ou CSV do seu banco.'} “Em dinheiro” é o que foi pago em notas e moedas.</p>
+      </div>
+
+      {note && <div className="undo-note" role="status"><span>{note.text}</span>{note.undo && <button className="btn text small" onClick={() => undo(note.undo)}>Desfazer</button>}<button className="icon-btn" onClick={() => setNote(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button></div>}
 
       {tips.length > 0 && <Tips tips={tips} />}
 
@@ -206,10 +238,10 @@ export default function CashView(props) {
               <strong className={x.kind === 'entrada' ? 'pos' : 'neg'}>{x.kind === 'saida' && '−'}{money(x.amount)}</strong>
             </li>
           ))}
-          {movedNow.map((l) => (
+          {quietNow.map((l) => (
             <li key={l.id}>
               <span className="muted small">{shortDay(l.date)}</span>
-              <span><button className="hist-open" disabled={readOnly} title={readable(l.description)} onClick={() => setFocus(l.id)}>{shortBank(l.description)}</button><small className="muted">Entre minhas contas, não conta</small></span>
+              <span><button className="hist-open" disabled={readOnly} title={readable(l.description)} onClick={() => setFocus(l.id)}>{shortBank(l.description)}</button><small className="muted">{isInOrder(l) ? 'Já está numa encomenda, não soma de novo' : 'Entre minhas contas, não conta'}</small></span>
               <strong className="muted">{money(Math.abs(l.amount_cents) / 100)}</strong>
             </li>
           ))}
@@ -222,7 +254,7 @@ export default function CashView(props) {
             {!readOnly && accounts && <button className="btn small" onClick={() => { setNote(null); setImporting(true); }}>Trazer do banco</button>}
           </div>
         )}
-        {(list.length > FEW || moved.length > 0) && <button className="btn text" onClick={() => { setAll(!all); setQuery(''); }}>{all ? 'Mostrar menos' : `Ver tudo (${list.length + moved.filter((l) => l.date.slice(0, 7) === month).length})`}</button>}
+        {(list.length > FEW || quiet.length > 0) && <button className="btn text" onClick={() => { setAll(!all); setQuery(''); }}>{all ? 'Mostrar menos' : `Ver tudo (${list.length + quiet.length})`}</button>}
       </section>
 
       {months.some((m) => m.count > 0) && <MonthsChart months={months} current={month} onPick={pickMonth} />}
@@ -265,38 +297,47 @@ export default function CashView(props) {
 }
 
 /** Uma pergunta por vez, com a resposta em botões. */
-function Question({ cashSales, cashSpent, question, current, left, items, categories, busy, onAnswer, onCreate, onLater }) {
+function Question({ cashSales, cashSpent, otherMonth, canBeOrder, owed, twin, question, current, left, items, categories, busy, onAnswer, onCreate, onLater }) {
   const { type, line, item } = question;
   const [creating, setCreating] = useState(null); // { name, group } enquanto a pessoa cria um tipo novo
   const [problem, setProblem] = useState('');
   const value = money(Math.abs(line.amount_cents) / 100);
   const came = line.amount_cents > 0;
   const kind = came ? 'entrada' : 'saida';
-  const names = namesFor(categoryNames(categories, kind), kind);
+  const listed = namesFor(categoryNames(categories, kind), kind);
+  const names = came || listed.includes(CARD_BILL) ? listed : [...listed, CARD_BILL];
+  const movedText = came ? 'Depositei ou veio de outra conta minha' : 'Saquei ou passei para outra conta minha';
+  // aqui a encomenda que está no app tem resposta própria: "Encomendas" é só a que ficou de fora
+  const label = (n) => (n === ORDERS ? 'Encomenda que não está no app' : friendly(n));
   const quick = quickCategories(names, kind, items);
   const personal = came ? 'Aporte dos sócios' : 'Retirada dos sócios';
-  const picks = [...new Set([...(current && current !== 'moved' && names.includes(current) ? [current] : []), ...quick, ...(names.includes(personal) ? [personal] : [])])];
+  const picks = [...new Set([...(isCardBill(line) ? [CARD_BILL] : []), ...(current && names.includes(current) ? [current] : []), ...quick, ...(names.includes(personal) ? [personal] : [])])];
   const on = (v) => (current === v ? { className: 'on', 'aria-pressed': true } : {});
   return (
     <section className="panel ask" aria-label="Pergunta">
+      {otherMonth && <p className="ask-month">Isto é de {otherMonth}</p>}
       {type === 'same' ? (
         <>
           <h2>É o mesmo dinheiro?</h2>
           <p>Você tem <strong>{item.description}</strong> de {money(item.amount)} ({shortDay(item.date)}). No banco {came ? 'entrou' : 'saiu'} o mesmo valor: <strong>{readable(line.description)}</strong> ({shortDay(line.date)}).</p>
-          <div className="picks"><button onClick={() => onAnswer(true)} disabled={busy}>Sim, é o mesmo</button><button onClick={() => onAnswer(false)} disabled={busy}>Não, são dois</button></div>
+          <div className="picks"><button onClick={() => onAnswer(true)} disabled={busy}>Sim, contar uma vez</button><button onClick={() => onAnswer(false)} disabled={busy}>Não, contar as duas</button></div>
         </>
       ) : (
         <>
           <h2>{came ? `De onde vieram estes ${value}?` : `Com o que foram estes ${value}?`}</h2>
           <p className="muted">{readable(line.description)}, {shortDay(line.date)}</p>
-          {came && cashSales && <p className="muted small">Se é dinheiro de venda que você já anotou e depois depositou, toque em “Só mudei de conta”.</p>}
-          {!came && cashSpent && <p className="muted small">Se você sacou para pagar um gasto em dinheiro que já anotou, toque em “Só mudei de conta”.</p>}
+          {came && cashSales && <p className="muted small">Se é dinheiro de venda que você já anotou e depois depositou, toque em “{movedText}”.</p>}
+          {!came && cashSpent && <p className="muted small">Se você sacou para pagar um gasto em dinheiro que já anotou, toque em “{movedText}”.</p>}
+          {came && !canBeOrder && current !== 'order' && owed && <p className="muted small">É pagamento de uma encomenda daqui? Marque primeiro na encomenda que você recebeu.</p>}
+          {canBeOrder && <p className="muted small">“Já está numa encomenda” é para quando o valor todo é de encomendas marcadas como recebidas.</p>}
           <div className="picks">
-            {picks.map((n) => <button key={n} {...on(n)} onClick={() => onAnswer(n)} disabled={busy}>{friendly(n)}</button>)}
-            <button {...on('moved')} onClick={() => onAnswer('moved')} disabled={busy}>Só mudei de conta</button>
+            {twin && <button onClick={() => onAnswer('same')} disabled={busy}>É o mesmo que “{twin.description}”</button>}
+            {(canBeOrder || current === 'order') && <button {...on('order')} onClick={() => onAnswer('order')} disabled={busy}>Já está numa encomenda</button>}
+            {picks.map((n) => <button key={n} {...on(n)} onClick={() => onAnswer(n)} disabled={busy}>{label(n)}</button>)}
+            <button {...on('moved')} onClick={() => onAnswer('moved')} disabled={busy}>{movedText}</button>
             <select aria-label="Outra coisa" value="" disabled={busy} onChange={(e) => (e.target.value === 'new' ? setCreating({ name: '', group: came ? 'receita' : 'cmv' }) : onAnswer(e.target.value))}>
               <option value="">Outra coisa…</option>
-              {names.filter((n) => !picks.includes(n)).map((n) => <option key={n} value={n}>{friendly(n)}</option>)}
+              {names.filter((n) => !picks.includes(n)).map((n) => <option key={n} value={n}>{label(n)}</option>)}
               <option value="new">+ Criar um tipo novo</option>
             </select>
           </div>
@@ -314,7 +355,7 @@ function Question({ cashSales, cashSpent, question, current, left, items, catego
         </>
       )}
       <div className="ask-foot">
-        <span className="muted small">{left > 1 ? `Faltam ${left} perguntas` : ''}</span>
+        <span className="muted small">{left > 1 ? `Faltam ${left} perguntas${otherMonth ? ' de meses anteriores' : ''}` : ''}</span>
         <button className="btn text small" onClick={onLater}>{left ? 'Responder depois' : 'Deixar como está'}</button>
       </div>
     </section>

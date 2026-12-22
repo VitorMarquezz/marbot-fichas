@@ -226,9 +226,14 @@ Serve só para mostrar: a cliente abre o link, vê fotos e preços e chama você
 
 A tela mostra quanto **sobrou** no mês, o que entrou e o que saiu. Sinais e saldos das encomendas entram sozinhos.
 
-- **Anotar venda em dinheiro:** o que pagaram em notas e moedas, na feira ou no balcão. Escreva o valor e o dia. Pix, cartão e os gastos chegam pelo extrato do banco.
-- Se depois você depositar esse dinheiro, o depósito aparece no extrato. Quando o app perguntar de onde veio, toque em **Só mudei de conta**, para não contar duas vezes.
+- **"Ainda pode mudar. Responder 3 perguntas":** o "Sobrou" ainda depende de respostas suas. Toque no aviso para ir até a pergunta. As que você deixar para depois ficam guardadas ali.
+- **Anotar venda em dinheiro** e **Anotar gasto em dinheiro:** o que foi pago em notas e moedas. Pix, cartão e boleto chegam pelo extrato do banco.
+- Se depois você depositar esse dinheiro, toque em **Depositei ou veio de outra conta minha** quando o app perguntar. Para um saque, toque em **Saquei ou passei para outra conta minha**. Assim nada conta duas vezes.
 - **Trazer do banco:** no app ou site do banco, abra o extrato, salve em **OFX** (ou **CSV**) e escolha esse arquivo no Fornada. Excel e PDF não servem.
 - O que já está no app não entra de novo, e o mesmo dinheiro anotado e visto no banco conta uma vez só.
-- Se o app não souber o que foi alguma coisa, ele pergunta. A resposta vale para as próximas vezes.
+- Se o app não souber o que foi alguma coisa, ele pergunta. A resposta vale para as próximas vezes, menos nos depósitos de encomenda e quando você só mudou o dinheiro de conta.
+- **Já está numa encomenda:** use quando um depósito do banco (da maquininha, por exemplo) é de encomendas que você já marcou como recebidas. O app não soma de novo. O botão só aparece quando o valor cabe nas encomendas recebidas. Se o depósito mistura encomenda e balcão, ainda não dá para separar. A taxa da maquininha não aparece como gasto.
+- **Fatura do cartão:** responda **Cartão de crédito**. Ela conta como um gasto só.
+- **Supermercado:** o app pergunta na primeira compra em cada um, porque pode ser compra da casa.
+- **Empréstimo e retirada pessoal** entram no "Sobrou", com uma frase explicando logo abaixo.
 - Em **Ajustes**, no fim da tela, dá para mudar os tipos de gasto e tirar um arquivo que entrou errado.

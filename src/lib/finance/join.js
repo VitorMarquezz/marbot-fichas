@@ -1,7 +1,7 @@
 // Junta o que a pessoa anotou, o que veio das encomendas e o que veio do banco numa lista só, sem contar em dobro.
 // O que o app não consegue descobrir vira uma pergunta simples (sem tela e sem banco).
 import { norm } from '../match.js';
-import { active } from './base.js';
+import { ORDERS, active } from './base.js';
 
 const DAY = 86_400_000;
 const NEAR = 3; // dias de diferença aceitos entre a anotação e o banco
@@ -9,10 +9,16 @@ const gap = (a, b) => Math.abs(Date.parse(a) - Date.parse(b)) / DAY;
 
 // palavras que aparecem em qualquer extrato e não dizem quem é
 const GENERIC = new Set('pix ted doc tev enviado enviada recebido recebida recebimento transferencia transf compra debito credito cartao pagamento pagto pgto pago boleto qr code conta corrente saque deposito via internet mobile banco sinal saldo cliente encomenda restante valor ltda me sa eireli de da do das dos em no na para por com e a o'.split(' '));
+const SHOPS = new Set(['supermercado', 'supermercados', 'mercado', 'mercearia', 'hortifruti', 'acougue', 'padaria', 'loja']);
 const words = (s) => norm(s).split(' ').filter((w) => w.length > 2 && !/\d/.test(w) && !GENERIC.has(w));
 
 /** "ATACADAO 123 05/12" e "ATACADAO 456" são o mesmo lugar. Descrição genérica ("PIX ENVIADO") não ensina nada. */
-export const placeKey = (description) => words(description).join(' ');
+export const placeKey = (description) => {
+  const names = words(description);
+  // "SUPERMERCADO BH" e "SUPERMERCADO XY" são lugares diferentes: quando só sobra o tipo de loja, a sigla também conta
+  const shop = names.length > 0 && names.every((w) => SHOPS.has(w));
+  return (shop ? norm(description).split(' ').filter((w) => w.length > 1 && !/\d/.test(w) && !GENERIC.has(w)) : names).join(' ');
+};
 
 /** "PIX RECEBIDO ANA" → "Pix Recebido Ana" */
 export const readable = (s) => (s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s./-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase()) : s);
@@ -30,10 +36,36 @@ export function shortBank(s) {
   return parts.length ? parts.slice(0, 2).map(readable).join(' · ') : readable(text);
 }
 
+/** Depósito que a pessoa disse ser de encomendas já recebidas: o dinheiro já conta na encomenda. */
+export const isInOrder = (line) => line.status === 'conciliado' && !!line.category_id;
+/** O que gravar na linha do banco para "Já está numa encomenda". Usa colunas que já existem, sem migração. */
+export const inOrderChanges = (categoryId) => ({ status: 'conciliado', category_id: categoryId });
+
+const CARD_DAYS = 35; // a maquininha pode levar um mês para depositar
+
+/**
+ * O depósito cabe nos pagamentos de encomendas já marcados como recebidos e que ainda não foram vistos no banco?
+ * Sem isso, dizer "já está numa encomenda" faria a venda sumir da conta.
+ */
+export function fitsOrders(line, items, lines) {
+  if (line.amount_cents <= 0) return false;
+  const near = (date) => gap(date, line.date) <= CARD_DAYS;
+  const paid = items.filter((i) => i.order && i.kind === 'entrada' && !i.bank && near(i.date)).reduce((a, i) => a + Math.round(i.amount * 100), 0);
+  const used = lines.filter((l) => l.id !== line.id && isInOrder(l) && near(l.date)).reduce((a, l) => a + l.amount_cents, 0);
+  return paid - used >= line.amount_cents;
+}
+
+/** Anotação igual à linha que a pessoa disse ser outro dinheiro, para ela poder voltar atrás depois. */
+export const twinOf = (line, items) => (line.status !== 'classificado' ? undefined : items.find((i) => !i.line && !i.bank && !i.cash
+  && (i.kind === 'entrada') === (line.amount_cents > 0) && Math.round(i.amount * 100) === Math.abs(line.amount_cents) && gap(i.date, line.date) <= NEAR));
+
+/** A linha parece o pagamento da fatura do cartão? */
+export const isCardBill = (line) => line.amount_cents < 0 && /\b(fatura|(pagamento|pagto|pgto|pag) (de |do )?cartao)\b/.test(norm(line.description));
+
 /**
  * @param {object[]} flow anotações e encomendas, de cashFlow()
  * @param {object[]} lines linhas do banco
- * @returns {{ items: object[], questions: object[], moved: object[] }} moved = só mudou de conta, não é gasto nem venda
+ * @returns {{ items: object[], questions: object[], moved: object[], inOrder: object[] }} moved = só mudou de conta, não é gasto nem venda; inOrder = já conta na encomenda
  *   items: cada movimento uma vez só; { bank } = linha do banco que confirma, { line } = veio só do banco
  *   questions: { type:'same', line, item } ou { type:'what', line }
  */
@@ -45,7 +77,8 @@ export function joinBank(flow, lines, categories) {
   const learned = new Map();
   [...lines].sort((a, b) => a.date.localeCompare(b.date)).forEach((l) => {
     const k = placeKey(l.description);
-    if (k && live.has(l.category_id)) learned.set(`${Math.sign(l.amount_cents)}${k}`, l.category_id);
+    // "Encomendas" não se aprende: cada depósito da maquininha pode já estar numa encomenda e contaria duas vezes
+    if (k && live.has(l.category_id) && !isInOrder(l) && norm(cats.get(l.category_id)) !== norm(ORDERS)) learned.set(`${Math.sign(l.amount_cents)}${k}`, l.category_id);
   });
 
   // a mesma entrada (ou gasto), com o mesmo valor e em dias próximos, é provavelmente o mesmo dinheiro
@@ -68,17 +101,18 @@ export function joinBank(flow, lines, categories) {
   });
 
   const items = flow.map((i) => (byItem.has(i.id) ? { ...i, bank: byItem.get(i.id).line } : i));
-  const questions = []; const moved = [];
+  const questions = []; const moved = []; const inOrder = [];
   for (const line of lines) {
     const pair = byLine.get(line.id);
     if (pair) { if (!pair.sure) questions.push({ type: 'same', line, item: pair.item }); continue; }
     if (line.status === 'transferencia') { moved.push(line); continue; }
+    if (isInOrder(line)) { inOrder.push(line); continue; }
     const catId = line.category_id || learned.get(`${Math.sign(line.amount_cents)}${placeKey(line.description)}`) || guess(line, categories);
     if (!catId) questions.push({ type: 'what', line });
     items.push({ id: line.id, date: line.date, kind: line.amount_cents > 0 ? 'entrada' : 'saida', description: readable(line.description), category: cats.get(catId) || '', amount: Math.abs(line.amount_cents) / 100, line });
   }
   const newest = (a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description);
-  return { items: items.sort(newest), questions: questions.sort((a, b) => newest(a.line, b.line)), moved };
+  return { items: items.sort(newest), questions: questions.sort((a, b) => newest(a.line, b.line)), moved, inOrder };
 }
 
 // o que dá para reconhecer sem perguntar; só vale se a categoria existir
@@ -90,7 +124,7 @@ const KNOWN = [
   ['saida', /\b(ultragaz|liquigas|supergasbras|comgas|consigaz)\b/, ['Gás']],
   ['saida', /\baluguel\b/, ['Aluguel']],
   ['saida', /\b(simples nacional|das mei)\b/, ['Impostos sobre vendas (Simples)']],
-  ['saida', /\b(atacadao|assai|supermercado|hortifruti|acougue|laticinios)\b/, ['Ingredientes', 'Alimentos']],
+  ['saida', /\blaticinios\b/, ['Ingredientes', 'Alimentos']], // mercado não: pode ser compra da casa, então o app pergunta na primeira vez
   ['saida', /\bembalagens?\b/, ['Embalagens']],
   ['saida', /\b(facebk|facebook|google ads|meta ads)\b/, ['Anúncios']],
   ['entrada', /\bifood\b/, ['iFood']],

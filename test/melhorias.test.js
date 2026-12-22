@@ -77,7 +77,7 @@ test('venda em dinheiro conta uma vez e nunca se mistura com um Pix de mesmo val
   assert.deepEqual([total(sale), sale.questions.map((q) => q.type)], [100, ['what']]);
   const other = joinBank(cashFlow([], [entry('Venda avulsa')]), [pix], []); // as outras anotações continuam como antes
   assert.deepEqual([total(other), other.questions.map((q) => q.type)], [50, ['same']]);
-  // dinheiro depositado depois: "Só mudei de conta" não soma de novo
+  // dinheiro depositado depois: "Depositei ou veio de outra conta minha" não soma de novo
   const kept = joinBank(cashFlow([], [entry(CASH_SALE)]), [{ ...pix, status: 'transferencia' }], []);
   assert.equal(total(kept), 50);
 });

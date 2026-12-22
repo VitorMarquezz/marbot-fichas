@@ -19,12 +19,24 @@ const COMMON = {
   administrativas: ['Contabilidade', 'Sistemas e software', 'Internet e telefone', 'Material de limpeza', 'Entrega'],
   marketing: ['Anúncios', 'Material gráfico', 'Influenciadores'],
   manutencao: ['Conserto de equipamentos', 'Manutenção do imóvel'],
-  financeiras: ['Tarifas bancárias', 'Juros e multas', 'Antecipação de recebíveis'],
+  financeiras: ['Tarifas bancárias', 'Juros e multas', 'Antecipação de recebíveis', 'Cartão de crédito'],
   fora: ['Investimentos', 'Empréstimos', 'Aporte dos sócios', 'Retirada dos sócios', 'Transferências entre contas'],
 };
 export const CHART = {
   confeitaria: { receita: ['Encomendas', 'Balcão', 'Feiras e eventos', 'Delivery próprio', 'iFood', 'Outros apps'], cmv: ['Ingredientes', 'Embalagens', 'Descartáveis'], ...COMMON },
 };
+
+/** A fatura conta como um gasto só, sem separar o que foi comprado no cartão. */
+export const CARD_BILL = 'Cartão de crédito';
+/** Venda que tem encomenda no app. */
+export const ORDERS = 'Encomendas';
+/** Tipo com esse nome ou, em conta antiga que ainda não tem, um novo para gravar. @returns {{ category: object, isNew: boolean }} */
+export function categoryFor(name, categories, id = crypto.randomUUID()) {
+  const found = active(categories).find((c) => norm(c.name) === norm(name));
+  if (found) return { category: found, isNew: false };
+  const group = Object.entries(CHART.confeitaria).find(([, names]) => names.includes(name))?.[0] || 'fora';
+  return { category: { id, name, dre_group: group }, isNew: true };
+}
 
 export const active = (rows) => (rows || []).filter((x) => !x.deleted_at);
 

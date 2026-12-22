@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { balanceDays, lastMonths, monthTips, monthTotals, spendingShares } from '../src/lib/finance/insights.js';
+import { balanceDays, lastMonths, monthTips, monthTotals, outsideNotes, spendingShares } from '../src/lib/finance/insights.js';
 
 const item = (date, kind, amount, category = '', extra = {}) => ({ id: `${date}${kind}${amount}${category}`, date, kind, amount, category, description: extra.description || category || 'x', ...extra });
 const line = (date, cents, account = 'a1') => ({ id: `${date}${cents}`, account_id: account, date, amount_cents: cents });
@@ -51,14 +51,22 @@ test('saldo dia a dia sai do saldo do arquivo, para trás e para frente', () => 
   assert.equal(balanceDays(account, lines, '2026-11', { from: '2026-07-01', to: '2027-01-03' }), null);
 });
 
-test('frases: maior gasto, gasto sem tipo e mês incompleto', () => {
+test('frases: no mês em andamento, só o maior gasto', () => {
   const items = [item('2026-12-02', 'saida', 210.4, 'Ingredientes', { description: 'Atacadão' }), item('2026-12-03', 'saida', 15, '', { line: {}, description: 'Pix' })];
   const texts = monthTips(items, [line('2026-12-03', -1500)], '2026-12', '2026-12-21').map((t) => t.text);
   assert.deepEqual(texts, [
-    'Dezembro ainda não acabou: os números vão até o dia 21.',
     'Seu maior gasto foi Atacadão: R$ 210,40, no dia 2.',
-    'R$ 15,00 de gastos do banco ainda estão sem tipo. Responda as perguntas para o gráfico ficar certo.',
   ]);
+});
+
+test('explica empréstimo e dinheiro pessoal que entram no "Sobrou"', () => {
+  const items = [
+    item('2026-12-02', 'entrada', 5000, 'Empréstimos'), item('2026-12-03', 'saida', 600, 'Retirada dos sócios'), item('2026-12-09', 'saida', 400, 'Retirada dos sócios'),
+    item('2026-12-04', 'entrada', 250, 'Encomendas'), item('2026-11-03', 'entrada', 70, 'Aporte dos sócios'),
+  ];
+  assert.deepEqual(outsideNotes(items, '2026-12'), ['Entrou R$ 5.000,00 de empréstimo. Não é venda.', 'Saiu R$ 1.000,00 para uso pessoal.']);
+  assert.deepEqual(outsideNotes(items, '2026-11'), ['Entrou R$ 70,00 de dinheiro seu. Não é venda.']);
+  assert.deepEqual(outsideNotes(items, '2026-10'), []);
 });
 
 test('frases: compara só meses fechados e com extrato', () => {

@@ -92,8 +92,21 @@ export function balanceDays(account, lines, ym, { from, to }) {
 
 const fmt = (v) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+/** Dinheiro que mexe no "Sobrou" sem ser venda nem gasto da confeitaria. Os nomes curtos são de anotações antigas. */
+const OUTSIDE = [
+  ['entrada', ['Empréstimos'], (v) => `Entrou ${v} de empréstimo. Não é venda.`],
+  ['entrada', ['Aporte dos sócios', 'Aporte'], (v) => `Entrou ${v} de dinheiro seu. Não é venda.`],
+  ['saida', ['Empréstimos'], (v) => `Saiu ${v} para pagar empréstimo.`],
+  ['saida', ['Retirada dos sócios', 'Retirada pessoal'], (v) => `Saiu ${v} para uso pessoal.`],
+];
+/** Frases que explicam o "Sobrou" do mês quando há empréstimo ou dinheiro pessoal no meio. */
+export const outsideNotes = (items, ym) => OUTSIDE.flatMap(([kind, names, say]) => {
+  const total = r2(items.filter((x) => x.kind === kind && x.date.slice(0, 7) === ym && names.includes(x.category)).reduce((a, x) => a + x.amount, 0));
+  return total > 0 ? [say(fmt(total))] : [];
+});
+
 /**
- * Frases curtas sobre o mês. Cada uma: { text, tone: 'info' | 'good' | 'bad' }.
+ * Frases curtas sobre o mês: o maior gasto e a comparação com o mês anterior. Cada uma: { text, tone: 'info' | 'good' | 'bad' }.
  * @param friendly troca nomes de contador pelos do dia a dia
  */
 export function monthTips(items, lines, ym, today, friendly = (s) => s) {
@@ -101,14 +114,9 @@ export function monthTips(items, lines, ym, today, friendly = (s) => s) {
   const now = today.slice(0, 7);
   const months = lastMonths(items, lines, ym, today, 2);
   const [prev, cur] = months;
-  if (cur.partial) tips.push({ tone: 'info', text: `${cap(longMonth(ym))} ainda não acabou: os números vão até o dia ${cur.partial}.` });
-
   const spends = items.filter((x) => x.kind === 'saida' && x.date.slice(0, 7) === ym);
   const biggest = spends.reduce((a, x) => (!a || x.amount > a.amount ? x : a), null);
   if (biggest && spends.length > 1) tips.push({ tone: 'info', text: `Seu maior gasto foi ${biggest.description}: ${fmt(biggest.amount)}, no dia ${Number(biggest.date.slice(8, 10))}.` });
-
-  const unknown = r2(spends.filter((x) => x.line && !x.category).reduce((a, x) => a + x.amount, 0));
-  if (unknown > 0) tips.push({ tone: 'info', text: `${fmt(unknown)} de gastos do banco ainda estão sem tipo. Responda as perguntas para o gráfico ficar certo.` });
 
   // comparar só meses que já acabaram e têm extrato nos dois lados
   const closed = (m) => m.ym < now && m.hasBank && m.count > 0;
@@ -129,4 +137,3 @@ export function monthTips(items, lines, ym, today, friendly = (s) => s) {
   return tips;
 }
 
-const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
