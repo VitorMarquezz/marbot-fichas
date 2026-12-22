@@ -1,32 +1,20 @@
-// Ligação com o Google, vista pela tela. No app do Windows, quem cuida é o processo principal (electron/googleAuth.cjs);
-// no site, src/lib/googleWeb.js com uma função do Supabase. Os dois oferecem as mesmas funções.
-import { createWebGoogle } from './googleWeb.js';
+// Ligação com o Google, vista pela tela. O que muda entre o site e o Windows é só como a página do Google abre:
+// janela ou aba no site (googleWeb.js), navegador padrão no Windows (electron/googleAuth.cjs). O resto é googleAccount.js.
+import { AT_LOGIN, SCOPES, createGoogleAccount } from './googleAccount.js';
+import { createWebAuthorize } from './googleWeb.js';
 
+const MEMO = 'marbot.google'; // o que foi autorizado neste aparelho; nenhum token
 const desktop = typeof window !== 'undefined' ? window.marbotDesktop?.google : null;
 export const isDesktop = !!desktop;
 const webClientId = String(import.meta.env?.VITE_WEB_GOOGLE_CLIENT_ID || '').trim();
-export const webGoogleOn = !isDesktop && !!webClientId; // o site tem a identificação dele no Google
-let webCalendar = null;
-let web = null; // no site, só depois de haver ID do cliente e login do Fornada
+/** O app já tem a identificação dele no Google. */
+export const googleReady = isDesktop ? desktop.ready() : !!webClientId;
 
-/** Liga o Google no site. @param {(body:object)=>Promise<{data?:object, error?:string}>} server chama a função do Supabase */
-export function enableWebGoogle(server) {
-  if (!webGoogleOn) return;
-  const options = {
-    clientId: webClientId,
-    server,
-    // publicado, o endereço é /google: o Cloudflare Pages redireciona os .html, e o Google exige o endereço exato
-    redirectUri: new URL(import.meta.env?.DEV ? 'google.html' : 'google', window.location.origin + window.location.pathname).href,
-    storage: window.sessionStorage,
-    open: (url) => window.open(url, 'fornada-google', 'width=520,height=700'),
-    fetch: (url, init) => window.fetch(url, init),
-  };
-  web = createWebGoogle(options);
-  webCalendar = createWebGoogle({ ...options, kind: 'calendar' });
-}
+let account = null; // só depois de haver um servidor (contas ligadas)
+let web = null;
+let email = ''; // conta aberta, para já vir escolhida na página do Google
 
-/** Ligação com o Google Agenda: autorização separada da planilha, só no site. null quando não está disponível. */
-export const googleCalendar = () => webCalendar;
+const LOGIN_SCOPE = ['openid', 'email', ...AT_LOGIN.map((k) => SCOPES[k])].join(' ');
 
 // o app do Windows devolve { value } ou { error }, porque o código do erro se perde entre os processos
 async function ask(promise) {
@@ -35,27 +23,87 @@ async function ask(promise) {
   return value;
 }
 
-/** @returns {{connected:boolean, hasClient:boolean, builtIn:boolean}} hasClient=false: falta a identificação do app no Google */
-export const googleStatus = () => (desktop || web)?.status() || { connected: false, hasClient: false, builtIn: false };
+/**
+ * @param {(body:object)=>Promise<{data?:object, error?:string}>} server chama a função do Supabase
+ * @param {(session:object)=>Promise<void>} onSession a conta passou a usar outra sessão
+ */
+export function enableGoogle(server, onSession) {
+  if (!googleReady) return;
+  if (!isDesktop) {
+    web = createWebAuthorize({
+      clientId: webClientId,
+      // publicado, o endereço é /google: o Cloudflare Pages redireciona os .html, e o Google exige o endereço exato
+      redirectUri: new URL(import.meta.env?.DEV ? 'google.html' : 'google', window.location.origin + window.location.pathname).href,
+      storage: window.sessionStorage,
+      open: (url) => window.open(url, 'fornada-google', 'width=520,height=700'),
+      go: (url) => window.location.assign(url),
+    });
+  }
+  account = createGoogleAccount({
+    server,
+    onSession,
+    authorize: (req) => (desktop ? ask(desktop.authorize(req)) : web.authorize(req)),
+    cancel: () => { if (desktop) desktop.cancel(); else web.cancel(); },
+    memo: {
+      read: () => { try { return JSON.parse(localStorage.getItem(MEMO) || 'null'); } catch { return null; } },
+      write: (services) => localStorage.setItem(MEMO, JSON.stringify(services)),
+      clear: () => localStorage.removeItem(MEMO),
+    },
+    fetch: (url, init) => window.fetch(url, init),
+  });
+}
 
-/** Guarda a identificação do app no Google, criptografada pelo Windows. Não dá para ler de volta. */
-export const setGoogleClient = (clientId, clientSecret) => !!desktop?.setClient({ clientId, clientSecret });
+/**
+ * Entrar ou criar a conta. No site a aba vai ao Google e volta (finishLogin); no Windows, a resposta chega aqui mesmo.
+ * @returns {Promise<object|null>} o que o servidor respondeu, ou null se a aba está saindo
+ */
+export async function startLogin() {
+  const first = { scope: LOGIN_SCOPE, prompt: 'select_account' };
+  if (web) { await web.start(first); return null; }
+  const enter = async (req) => account.call({ action: 'login', ...await ask(desktop.authorize(req)) });
+  const data = await enter(first);
+  // o Google às vezes não manda o acesso permanente a quem já tinha autorizado: pede mais uma vez, e só uma
+  return data.google.consent ? enter({ scope: LOGIN_SCOPE, prompt: 'consent', hint: data.email }).catch(() => data) : data;
+}
 
-/** Abre o Google. Com `pick`, a pessoa escolhe a planilha lá. @returns {Promise<{fileId:string}>} */
-export const connectGoogle = (opts) => (desktop ? ask(desktop.connect(opts)) : web.connect(opts));
-export const cancelGoogle = () => (desktop || web)?.cancel();
+/** Volta do Google para o site. @returns {Promise<object>} o que o servidor respondeu; `again`: falta uma segunda ida (loginAgain) */
+export async function finishLogin(answer) {
+  const { again, ...reply } = web.finish(answer);
+  const data = await account.call({ action: 'login', ...reply });
+  return { ...data, again: !!data.google.consent && !again };
+}
+export const loginAgain = (hint) => web.start({ scope: LOGIN_SCOPE, prompt: 'consent', hint, again: true });
 
-// retirar a autorização no Google derruba também a da agenda, porque o Google trata o app como um só
+/** A conta abriu: passa a usar a autorização que veio junto. */
+export const acceptGoogle = (google) => account.apply(google);
+export const setGoogleEmail = (value) => { email = value || ''; };
+
+export const googleStatus = () => ({ connected: !!account?.services().sheet });
+/** Confere com o servidor, sem abrir o Google. @returns {Promise<{connected:boolean}>} */
+export const refreshGoogle = async () => { await account?.refresh(); return googleStatus(); };
+
+/** Abre o Google para autorizar de novo. @param {{want?:string[], link?:string}} [opts] */
+export const connectGoogle = (opts) => account.connect({ hint: opts?.link || email, ...opts });
+/** A pessoa escolhe uma planilha dela. @returns {Promise<{fileId:string}>} */
+export const pickGoogleSheet = () => account.pickSheet({ hint: email });
+export const cancelGoogle = () => account?.cancel();
 /** Desliga a conta. @returns {Promise<{revoked:boolean}>} revoked=false: o Google não foi avisado */
-export const signOutGoogle = () => (desktop ? ask(desktop.signOut()) : web ? (webCalendar.forget(), web.signOut()) : Promise.resolve({ revoked: true }));
+export const signOutGoogle = () => (account ? account.signOut() : Promise.resolve({ revoked: true }));
+/** Outra pessoa vai usar o aparelho: esquece aqui, sem retirar a autorização guardada no servidor. */
+export const forgetGoogle = () => account?.forget();
 
-/** Outra pessoa vai usar o aparelho. No site basta esquecer o acesso: retirar a autorização faria a pessoa escolher tudo de novo. */
-export const forgetGoogle = () => (desktop ? signOutGoogle() : (webCalendar?.forget(), web?.forget()));
+/** Google Agenda, com a mesma autorização da planilha. null quando não está disponível. */
+export const googleCalendar = () => calendar;
+const calendar = googleReady ? {
+  status: () => ({ connected: !!account?.services().calendar, read: !!account?.services().read }),
+  connect: ({ read } = {}) => connectGoogle({ want: read ? ['calendar', 'read'] : ['calendar'] }),
+  calendars: (req) => account.request('calendar', req),
+  cancel: cancelGoogle,
+} : null;
 
 /** Pedido à API do Google Sheets. @param {string} path o que vem depois de /v4/spreadsheets */
 export async function sheetsRequest(path, { method = 'GET', body } = {}) {
-  if (!desktop && !web) throw Object.assign(new Error('Conecte sua conta Google para continuar.'), { code: 'reconnect' });
-  const req = { path, method, body: body ? JSON.stringify(body) : undefined };
-  const r = desktop ? await ask(desktop.sheets(req)) : await web.sheets(req);
+  if (!account) throw Object.assign(new Error('Conecte sua conta Google para continuar.'), { code: 'reconnect' });
+  const r = await account.request('sheet', { path, method, body: body ? JSON.stringify(body) : undefined });
   return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => JSON.parse(r.body) };
 }

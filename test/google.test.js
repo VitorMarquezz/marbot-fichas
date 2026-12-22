@@ -2,136 +2,92 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createGoogleAccount } from '../src/lib/googleAccount.js';
 import { missingTabs, newSpreadsheet, prepareRequests } from '../src/lib/newSheet.js';
 import { parseFichas } from '../src/lib/browse.js';
+import { CALENDAR, DESKTOP, SHEET, world } from './helpers-google.js';
 
 const require = createRequire(import.meta.url);
-const { createGoogleAuth, SCOPE } = require('../electron/googleAuth.cjs');
-const { createVault } = require('../electron/vault.cjs');
-
-const box = (v = null) => ({ read: () => v, write: (x) => { v = x; }, clear: () => { v = null; } });
-const json = (body, status = 200) => new Response(JSON.stringify(body), { status });
+const { createGoogleAuth, removeOldVault } = require('../electron/googleAuth.cjs');
+const code = (c) => (e) => e.code === c;
+const BASE = `openid email ${SHEET} ${CALENDAR}`;
 
 /** @param {(q:URLSearchParams)=>object|null} o.browser o que a pessoa faz no Google; null = nada */
-function setup({ browser = () => ({ code: 'c1' }), token, api = () => json({ ok: 1 }), session = box(), client = box({ clientId: 'id', clientSecret: 'segredo' }), ...rest } = {}) {
-  const log = { opened: [], tokens: [], revoked: [], api: [], pages: [] };
+function setup({ browser = () => ({ code: 'c1' }), clientId = 'id-pc', timeout = 3000 } = {}) {
+  const log = { opened: [], pages: [] };
   const auth = createGoogleAuth({
-    session, client, timeout: 3000, ...rest,
+    clientId, timeout,
     openExternal: async (url) => {
       const q = new URL(url).searchParams;
       log.opened.push(q);
       const back = browser(q);
       if (back) fetch(`${q.get('redirect_uri')}/?${new URLSearchParams({ state: q.get('state'), ...back })}`).then(async (r) => log.pages.push([r.status, await r.text()]));
     },
-    fetch: async (url, init) => {
-      if (url.endsWith('/revoke')) { log.revoked.push(new URLSearchParams(init.body).get('token')); return json({}); }
-      if (url.endsWith('/token')) {
-        const p = Object.fromEntries(new URLSearchParams(init.body));
-        log.tokens.push(p);
-        return token?.(p, log.tokens.length) || json({ access_token: `a${log.tokens.length}`, refresh_token: p.grant_type === 'refresh_token' ? undefined : 'r1', expires_in: 3600, scope: SCOPE });
-      }
-      log.api.push([url, init]);
-      return api(url, init, log.api.length);
-    },
   });
-  return { auth, log, session };
+  return { auth, log };
 }
-const code = (c) => (e) => e.code === c;
 
-test('conectar: código com PKCE no navegador, só com o acesso aos arquivos escolhidos', async () => {
-  const { auth, log, session } = setup();
-  assert.deepEqual(await auth.connect(), { fileId: '' });
+test('Windows: código com PKCE no navegador, e o app só recebe o código', async () => {
+  const { auth, log } = setup();
+  const r = await auth.authorize({ scope: BASE, prompt: 'select_account' });
   const q = log.opened[0];
-  assert.deepEqual([q.get('response_type'), q.get('scope'), q.get('code_challenge_method'), q.get('trigger_onepick')], ['code', 'https://www.googleapis.com/auth/drive.file', 'S256', null]);
-  assert.match(q.get('redirect_uri'), /^http:\/\/127\.0\.0\.1:\d+$/);
-  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(log.tokens[0].code_verifier))).toString('base64url');
+  assert.deepEqual(['response_type', 'scope', 'code_challenge_method', 'access_type', 'prompt', 'trigger_onepick'].map((k) => q.get(k)), ['code', BASE, 'S256', 'offline', 'select_account', null]);
+  assert.match(r.redirectUri, /^http:\/\/127\.0\.0\.1:\d+$/);
+  const hash = Buffer.from(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(r.verifier))).toString('base64url');
   assert.equal(q.get('code_challenge'), hash);
-  assert.equal(session.read().refreshToken, 'r1');
-  assert.deepEqual(auth.status(), { connected: true, hasClient: true, builtIn: false }); // nada de chave ou token no que a tela vê
+  assert.deepEqual(Object.keys(r), ['code', 'verifier', 'redirectUri', 'fileId']);
 });
 
-test('escolher planilha: devolve a que a pessoa marcou; sem marcar, avisa', async () => {
-  const ok = setup({ browser: () => ({ code: 'c', picked_file_ids: 'planilha1' }) });
-  assert.deepEqual(await ok.auth.connect({ pick: true }), { fileId: 'planilha1' });
-  assert.deepEqual([ok.log.opened[0].get('trigger_onepick'), ok.log.opened[0].get('prompt'), ok.log.opened[0].get('mimetypes')], ['true', 'consent', 'application/vnd.google-apps.spreadsheet']);
-  await assert.rejects(setup().auth.connect({ pick: true }), code('nothing-picked'));
+test('Windows: entra, usa a planilha e a agenda e renova pelo servidor, sem guardar acesso', async () => {
+  const w = world();
+  const { auth, log } = setup({ browser: () => ({ code: w.authorize() }) });
+  let session = '';
+  let memo = null;
+  const google = createGoogleAccount({
+    authorize: auth.authorize, cancel: auth.cancel, fetch: async () => new Response('{}'),
+    server: async (body) => { const r = await w.call(body, { session, origin: DESKTOP }); return r.status === 200 ? { data: r.body } : r.body; },
+    memo: { read: () => memo, write: (v) => { memo = v; }, clear: () => { memo = null; } },
+  });
+  const data = await google.call({ action: 'login', ...await auth.authorize({ scope: BASE }) });
+  assert.equal(data.created, true);
+  session = data.session.access_token;
+  google.apply({ ...data.google, expiresIn: 0 }); // já venceu
+  assert.equal((await google.request('sheet')).status, 200);
+  assert.equal((await google.request('calendar')).status, 200);
+  assert.deepEqual([w.rows.get('conta-1').client, memo, log.opened.length], ['desktop', { sheet: true, calendar: true, read: false }, 1]);
 });
 
-test('conectar: recusa, cancelamento, resposta forjada, demora e app sem identificação', async () => {
-  await assert.rejects(setup({ browser: () => ({ error: 'access_denied' }) }).auth.connect(), code('denied'));
+test('Windows: escolher planilha devolve a que a pessoa marcou', async () => {
+  const { auth, log } = setup({ browser: () => ({ code: 'c', picked_file_ids: 'planilha1' }) });
+  assert.equal((await auth.authorize({ scope: SHEET, prompt: 'consent', pick: true })).fileId, 'planilha1');
+  assert.deepEqual(['trigger_onepick', 'prompt', 'mimetypes', 'access_type'].map((k) => log.opened[0].get(k)), ['true', 'consent', 'application/vnd.google-apps.spreadsheet', 'online']);
+});
+
+test('Windows: recusa, cancelamento, resposta forjada, demora, permissão estranha e app sem identificação', async () => {
+  await assert.rejects(setup({ browser: () => ({ error: 'access_denied' }) }).auth.authorize({ scope: BASE }), code('denied'));
   const c = setup({ browser: () => null });
-  const waiting = c.auth.connect();
+  const waiting = c.auth.authorize({ scope: BASE });
   setTimeout(() => c.auth.cancel(), 50);
   await assert.rejects(waiting, code('cancelled'));
   const forged = setup({ browser: () => ({ code: 'x', state: 'outro' }), timeout: 200 });
-  await assert.rejects(forged.auth.connect(), code('timeout'));
-  assert.equal(forged.log.tokens.length, 0);
+  await assert.rejects(forged.auth.authorize({ scope: BASE }), code('timeout'));
   assert.equal(forged.log.pages[0][0], 400);
-  await assert.rejects(setup({ client: box() }).auth.connect(), code('setup-client'));
+  for (const scope of ['', 'https://www.googleapis.com/auth/drive', `${BASE} https://mail.google.com/`]) await assert.rejects(setup().auth.authorize({ scope }), /não permitida/);
+  const none = setup({ clientId: '' });
+  assert.equal(none.auth.ready(), false);
+  await assert.rejects(none.auth.authorize({ scope: BASE }), code('not-configured'));
 });
 
-const live = () => box({ clientId: 'id', refreshToken: 'r0', scope: SCOPE });
-
-test('ler a planilha: renova o acesso uma vez só, mesmo com vários pedidos juntos', async () => {
-  const { auth, log } = setup({ session: live() });
-  const all = await Promise.all([1, 2, 3].map(() => auth.sheets({ path: '/p1?fields=x' })));
-  assert.deepEqual(all[0], { status: 200, body: '{"ok":1}' });
-  assert.equal(log.tokens.length, 1);
-  assert.equal(log.api[0][1].headers.Authorization, 'Bearer a1');
-});
-
-test('autorização retirada ou vencida: pede para conectar de novo, sem abrir o navegador sozinho', async () => {
-  const gone = setup({ session: live(), token: () => json({ error: 'invalid_grant' }, 400) });
-  await assert.rejects(gone.auth.sheets({ path: '/p1' }), code('reconnect'));
-  const denied = setup({ session: live(), api: () => json({}, 401) });
-  await assert.rejects(denied.auth.sheets({ path: '/p1' }), code('reconnect'));
-  for (const s of [gone, denied]) { assert.equal(s.auth.status().connected, false); assert.equal(s.log.opened.length, 0); }
-  // token de acesso vencido antes da hora: renova e segue
-  const late = setup({ session: live(), api: (_u, _i, n) => (n === 1 ? json({}, 401) : json({ ok: 2 })) });
-  assert.equal((await late.auth.sheets({ path: '/p1' })).body, '{"ok":2}');
-});
-
-test('sem internet: a ligação continua guardada', async () => {
-  const session = live();
-  const auth = createGoogleAuth({ session, client: box({ clientId: 'id' }), openExternal() {}, fetch: async () => { throw new Error('net::ERR_FAILED'); } });
-  await assert.rejects(auth.sheets({ path: '/p1' }), /Sem conexão/);
-  assert.equal(auth.status().connected, true);
-});
-
-test('só fala com a API de planilhas', async () => {
-  const { auth, log } = setup({ session: live() });
-  for (const path of ['/../../drive/v3/files', '.evil.com/', '@evil.com/', 'x/abc', '/%2e%2e/%2e%2e/v1']) await assert.rejects(auth.sheets({ path }), /não permitido/, path);
-  await assert.rejects(auth.sheets({ path: '/p1', method: 'DELETE' }), /não permitido/);
-  assert.equal(log.api.length, 0);
-});
-
-test('desconectar: esquece aqui e retira a autorização no Google', async () => {
-  const { auth, log, session } = setup({ session: live() });
-  assert.deepEqual(await auth.signOut(), { revoked: true });
-  assert.deepEqual([log.revoked, session.read(), auth.status().connected], [['r0'], null, false]);
-});
-
-test('ligação da versão antiga, com acesso a todas as planilhas, não vale mais e é retirada ao conectar', async () => {
-  const session = box({ clientId: 'id', refreshToken: 'antigo', scope: 'https://www.googleapis.com/auth/spreadsheets' });
-  const { auth, log } = setup({ session });
-  assert.equal(auth.status().connected, false);
-  await auth.connect();
-  assert.deepEqual([log.revoked, session.read().scope], [['antigo'], SCOPE]);
-});
-
-test('cofre: grava criptografado e, sem criptografia, não grava', () => {
+test('Windows: o acesso que a versão antiga guardava no computador é apagado', () => {
   const dir = mkdtempSync(join(tmpdir(), 'fornada-'));
-  const file = join(dir, 'x.bin');
-  const safe = (on) => ({ isEncryptionAvailable: () => on, encryptString: (s) => Buffer.from(s).map((b) => b ^ 1), decryptString: (b) => Buffer.from(b.map((x) => x ^ 1)).toString() });
+  const file = join(dir, 'google-session.bin');
   try {
-    createVault(file, safe(false)).write({ a: 'segredo' });
-    assert.throws(() => readFileSync(file));
-    createVault(file, safe(true)).write({ a: 'segredo' });
-    assert.ok(!readFileSync(file).includes('segredo'));
-    assert.deepEqual(createVault(file, safe(true)).read(), { a: 'segredo' });
+    writeFileSync(file, 'x');
+    removeOldVault([file, join(dir, 'nao-existe.bin')]);
+    assert.equal(existsSync(file), false);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
 

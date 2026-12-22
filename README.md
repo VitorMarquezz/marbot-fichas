@@ -35,7 +35,7 @@ Criei este app para a **Marbot Ateliê**, a confeitaria da minha namorada. Calcu
 
 **Clientes, encomendas e agenda**
 - Tela inicial com vendas do mês, valores a receber, próximas encomendas e produtos mais vendidos.
-- Login por e-mail e senha: a mesma conta no site (computador e celular) e no app do Windows.
+- Entrada só com o Google: a mesma conta no site (computador e celular) e no app do Windows.
 - Cadastro de clientes com WhatsApp, endereço, aniversário, alergias, preferências e histórico de compras.
 - Orçamentos e encomendas em três etapas (confirmada, pronta e entregue), com sinal pago e saldo a receber. Ao cancelar, o app pergunta se o dinheiro volta para o cliente.
 - Agenda mensal com aniversários e um limite por dia opcional, que avisa sem impedir.
@@ -65,11 +65,12 @@ flowchart LR
 
     subgraph APP[App de desktop · Electron + React]
         UI[Telas React] --> CORE[Regras de negócio<br/>conversão · custos · rendimento]
-        CORE --> PROXY[Processo principal<br/>login e chamadas ao Google]
+        CORE --> PROXY[Conta Google<br/>acesso temporário]
     end
 
     UI --> SUPA[(Supabase<br/>contas, encomendas e financeiro)]
-    PROXY --> SHEETS[(Google Sheets<br/>preços e fichas)]
+    PROXY --> SHEETS[(Google Sheets e Agenda)]
+    PROXY --> FN[Função no Supabase<br/>login e renovação do acesso]
 ```
 
 ## Decisões técnicas que valem destacar
@@ -77,9 +78,9 @@ flowchart LR
 - **Receita lida por código, não por IA.** Regras testáveis e uma tabela de densidades separam ingredientes e preparo e convertem as medidas. O resultado é previsível, funciona sem internet e nenhuma receita sai do aparelho.
 - **Nenhuma linha some.** O que o leitor não consegue classificar vira uma pergunta, em vez de ser descartado.
 - **A planilha continua sendo a fonte da verdade.** As fichas são escritas com fórmulas que apontam para as abas de ingredientes e parâmetros, então mudar um preço na planilha atualiza todas as fichas — sem depender do app.
-- **Segurança no Electron.** `contextIsolation` e `sandbox` ligados, sem `nodeIntegration`; as chamadas ao Google passam pelo processo principal, que só aceita os endereços da planilha.
+- **Segurança no Electron.** `contextIsolation` e `sandbox` ligados, sem `nodeIntegration`. O processo principal só abre a página do Google no navegador e entrega o código da resposta; o app não carrega chave secreta.
 - **Cada conta só vê o que é dela.** A separação é feita por regras no próprio banco (Row Level Security), não só na tela, e há testes que tentam ler e alterar dados de outra conta.
-- **Login do Google com acesso mínimo.** Código de autorização com PKCE no navegador padrão e o escopo `drive.file`: o app só vê a planilha que a pessoa escolheu no seletor do Google ou que ele criou. Tokens e chave do cliente ficam no processo principal, criptografados; a tela nunca os recebe. No site, uma função do Supabase guarda a chave e troca o código; o navegador recebe só um acesso de cerca de uma hora.
+- **Uma autorização, com acesso mínimo.** Código de autorização com PKCE e os escopos `drive.file` e `calendar.app.created`: o app só vê a planilha escolhida ou criada por ele e o calendário que criou. Uma função do Supabase troca o código, abre a conta e guarda o refresh token cifrado (AES-GCM, preso à conta) numa tabela que nenhum cliente alcança. Site e app recebem só um acesso de cerca de uma hora.
 - **Importação que pode ser repetida.** O extrato entra numa transação só e cada lançamento tem uma chave única no banco: importar o mesmo período duas vezes não duplica nada.
 - **Offline.** Respostas de leitura ficam em cache local; se a internet cair, o app fica em modo somente leitura e bloqueia gravações com uma mensagem clara. O site precisa de internet para abrir.
 
@@ -132,7 +133,7 @@ npm run app
 ```
 src/components/   telas: login, início, agenda, encomendas, clientes, receita, perguntas, revisão, planilha, financeiro
 src/lib/          regras: leitura da receita, conversões, custos, fórmulas, Sheets, financeiro
-electron/         janela, login com o Google e proxy HTTPS
+electron/         janela e página do Google no navegador
 supabase/         tabelas e regras de acesso do banco
 test/             testes automáticos
 site/             páginas de apresentação, política de privacidade e termos
@@ -143,7 +144,7 @@ Para quem for continuar o projeto, inclusive outras IAs: o contexto está em `AG
 
 ## Privacidade
 
-O app só lê e grava a planilha que a pessoa escolheu ou que ele criou na conta Google dela. Clientes, encomendas e financeiro ficam no Supabase, visíveis apenas para a conta que os cadastrou (quem administra o projeto do Supabase também tem acesso ao banco). Chaves e tokens ficam no computador de quem usa e nunca vão para este repositório.
+O app só lê e grava a planilha que a pessoa escolheu ou que ele criou na conta Google dela. Clientes, encomendas e financeiro ficam no Supabase, visíveis apenas para a conta que os cadastrou (quem administra o projeto do Supabase também tem acesso ao banco). O acesso ao Google fica cifrado no Supabase, e as chaves nunca vão para este repositório.
 
 ---
 

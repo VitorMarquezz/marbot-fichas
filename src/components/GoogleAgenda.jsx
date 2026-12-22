@@ -7,7 +7,7 @@ import { IconExternal, IconGoogle } from './Icons.jsx';
 
 /**
  * Liga as encomendas ao Google Agenda e, enquanto o acesso valer, leva as mudanças sozinho.
- * @returns {object|null} null onde a ligação não existe: demonstração, app do Windows ou site sem o Google configurado
+ * @returns {object|null} null onde a ligação não existe: demonstração ou app sem o Google configurado
  */
 export function useGoogleAgenda({ store, data, readOnly }) {
   const google = store.fresh ? googleCalendar() : null;
@@ -67,7 +67,7 @@ export function useGoogleAgenda({ store, data, readOnly }) {
     }),
     onRead: (value) => work(async () => {
       if (value) {
-        if (!google.status().read) { setBusy('browser'); await google.connect({ read: true }); }
+        if (!google.status().read) { setBusy('browser'); await google.connect({ read: true }); refresh((n) => n + 1); }
         setBusy('work');
         await readMyEvents(google.calendars, isoDate(), isoDate()); // confere se a pessoa marcou a permissão
       }
@@ -76,7 +76,7 @@ export function useGoogleAgenda({ store, data, readOnly }) {
       setRead(value);
     }),
     onCancel: () => google.cancel(),
-    onStop: () => work(async () => { setBusy('work'); await sync.stop(); google.forget(); sent.current = ''; setDoneAt(null); setOn(false); }),
+    onStop: () => work(async () => { setBusy('work'); await sync.stop(); sent.current = ''; setDoneAt(null); setOn(false); }),
   };
 }
 
@@ -117,7 +117,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, read,
       {error && <p className="limit-note small" role="alert">{error}</p>}
       {busy ? (
         <div className="inline" role="status">
-          <span><span className="spinner" aria-hidden="true" /> {busy === 'browser' ? 'Continue na janela do Google.' : 'Atualizando…'}</span>
+          <span><span className="spinner" aria-hidden="true" /> {busy === 'browser' ? 'Continue na página do Google.' : 'Atualizando…'}</span>
           {busy === 'browser' && <button className="btn small ghost" onClick={onCancel}>Cancelar</button>}
         </div>
       ) : leaving ? (
@@ -138,7 +138,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, read,
           <p className="muted small">
             {connected
               ? `Ligado: as mudanças vão sozinhas enquanto o Fornada estiver aberto.${doneAt ? ` Atualizado às ${doneAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` : ''}`
-              : 'Toque em Atualizar para levar as mudanças. O Google pede isso mais ou menos a cada hora.'}
+              : 'A ligação com o Google caiu. Toque em Atualizar para conectar de novo.'}
             {' '}O que você mudar no Google não muda aqui.
           </p>
           <div className="inline">

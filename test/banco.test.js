@@ -13,7 +13,7 @@ const FILES = fs.readdirSync(DIR).sort().map((f) => fs.readFileSync(new URL(f, D
 async function database(then) {
   const db = new PGlite();
   await db.exec(`
-    create role anon; create role authenticated;
+    create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; grant usage on schema auth to anon, authenticated;
     create table auth.users (id uuid primary key);
     insert into auth.users values ('${A}'), ('${B}');
@@ -261,4 +261,16 @@ test('cardápio: o link só mostra o que está no ar, e cada conta só mexe no s
   await assert.rejects(as(null, put, [path]), /row-level security/);
   assert.equal((await as(B, 'delete from storage.objects returning *')).length, 0);
   assert.equal((await as(A, 'delete from storage.objects returning *')).length, 1);
+});
+
+test('o acesso ao Google guardado não é lido nem gravado por ninguém além da função do servidor', async () => {
+  const as = await database();
+  const row = `insert into google_connections (user_id, google_sub, client, scopes, refresh_token) values ('${A}', 'g', 'web', '{x}', 'cifrado')`;
+  await as.db.exec(`set role service_role; ${row}; reset role;`);
+  for (const uid of [A, B, null]) {
+    for (const q of ['select * from google_connections', row, "update google_connections set refresh_token = 'x'", 'delete from google_connections']) await assert.rejects(as(uid, q), /permission denied/, q);
+  }
+  // apagar a conta leva o acesso junto
+  const link = "select confdeltype from pg_constraint where conrelid = 'google_connections'::regclass and contype = 'f'";
+  assert.deepEqual((await as.db.query(link)).rows, [{ confdeltype: 'c' }]);
 });

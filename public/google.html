@@ -10,11 +10,16 @@
   <body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f5fa;font-family:system-ui,sans-serif;color:#1d2033;text-align:center">
     <p style="font-size:18px">Pode fechar esta janela e voltar para o Fornada.</p>
     <script>
-      // volta do login do Google: entrega a resposta para a aba do Fornada (src/lib/googleWeb.js) e fecha
+      // volta do Google (src/lib/googleWeb.js): na entrada, leva a resposta para a página inicial; nas outras, entrega à aba do Fornada e fecha
       (function () {
         var answer = location.search.slice(1);
         history.replaceState(null, '', location.pathname);
         if (!answer) return;
+        if (/^login\./.test(new URLSearchParams(answer).get('state') || '')) {
+          document.querySelector('p').textContent = 'Abrindo o Fornada…';
+          location.replace('./?google=' + encodeURIComponent(answer));
+          return;
+        }
         var channel = new BroadcastChannel('marbot.google');
         channel.postMessage(answer);
         setTimeout(function () { channel.close(); window.close(); }, 300);

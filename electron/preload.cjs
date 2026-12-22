@@ -1,14 +1,11 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
-// Nenhuma chave ou token passa por aqui: a tela só pergunta o estado e pede leituras e gravações na planilha.
+// A tela só pede para abrir a página do Google e recebe o código da resposta. Nenhuma chave passa por aqui.
 contextBridge.exposeInMainWorld('marbotDesktop', {
   isDesktop: true,
   google: {
-    status: () => ipcRenderer.sendSync('google:status'),
-    setClient: (cfg) => ipcRenderer.sendSync('google:client', cfg),
-    connect: (opts) => ipcRenderer.invoke('google:connect', opts),
+    ready: () => ipcRenderer.sendSync('google:ready'),
+    authorize: (req) => ipcRenderer.invoke('google:authorize', req),
     cancel: () => ipcRenderer.invoke('google:cancel'),
-    sheets: (req) => ipcRenderer.invoke('google:sheets', req),
-    signOut: () => ipcRenderer.invoke('google:signout'),
   },
 });

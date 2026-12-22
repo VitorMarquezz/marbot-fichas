@@ -1,7 +1,6 @@
-// Conta do usuário: entrar, criar conta e trocar a senha (Supabase Auth).
+// Conta do usuário (Supabase Auth). Entrar e criar conta são a mesma coisa: "Continuar com Google".
 import { createClient } from '@supabase/supabase-js';
-import { enableWebGoogle, forgetGoogle, isDesktop, webGoogleOn } from './google.js';
-import { createGoogleLogin } from './googleLogin.js';
+import { acceptGoogle, connectGoogle, enableGoogle, finishLogin, forgetGoogle, googleReady, isDesktop, loginAgain, setGoogleEmail, startLogin } from './google.js';
 import { isNetworkError } from './net.js';
 
 const url = String(import.meta.env?.VITE_SUPABASE_URL || '').trim();
@@ -9,10 +8,9 @@ const key = String(import.meta.env?.VITE_SUPABASE_KEY || '').trim();
 const SESSION = 'marbot.session';
 const OWNER = 'marbot.account'; // de quem são os dados guardados neste aparelho
 
-// lido antes de o Supabase limpar o endereço: links de e-mail voltam com o resultado depois do #
+// lido antes de o Supabase limpar o endereço: links que o dono manda por e-mail voltam com o resultado depois do #
 const hash = new URLSearchParams(typeof window !== 'undefined' ? window.location.hash.slice(1) : '');
-export const openedRecovery = hash.get('type') === 'recovery';
-export const linkError = hash.get('error_code') ? 'Este link venceu ou já foi usado. Peça um novo.' : '';
+export const linkError = hash.get('error_code') ? 'Este link venceu ou já foi usado.' : '';
 
 export const accountsOn = !!(url && key);
 export const supabase = accountsOn
@@ -20,75 +18,73 @@ export const supabase = accountsOn
   : null;
 
 if (accountsOn) {
-  enableWebGoogle(async (body) => {
-    const { data, error } = await supabase.functions.invoke('google-login', { body });
+  enableGoogle(async (body) => {
+    const { data, error } = await supabase.functions.invoke('google-conta', { body });
     if (!error) return { data };
     if (error.name !== 'FunctionsHttpError') throw error; // sem resposta: internet ou função fora do ar
-    const { error: code } = await error.context.json().catch(() => ({}));
-    return { error: typeof code === 'string' ? code : 'google' };
-  });
+    const { error: code, email } = await error.context.json().catch(() => ({}));
+    return { error: typeof code === 'string' ? code : 'google', email };
+  }, async (session) => { check(await supabase.auth.setSession(session)); });
 }
-
-const MESSAGES = {
-  invalid_credentials: 'E-mail ou senha incorretos.',
-  email_not_confirmed: 'Confirme seu e-mail pelo link que enviamos e tente de novo.',
-  user_already_exists: 'Já existe uma conta com esse e-mail. Entre com a sua senha.',
-  email_exists: 'Já existe uma conta com esse e-mail. Entre com a sua senha.',
-  email_address_invalid: 'Esse e-mail não é válido.',
-  email_address_not_authorized: 'Não foi possível enviar o e-mail. Fale com quem cuida do sistema.',
-  validation_failed: 'Confira o e-mail digitado.',
-  weak_password: 'Essa senha é fraca. Use pelo menos 8 caracteres, misturando letras e números.',
-  same_password: 'A nova senha precisa ser diferente da atual.',
-  signup_disabled: 'O cadastro de novas contas está fechado. Peça acesso a quem cuida do sistema.',
-  over_email_send_rate_limit: 'Muitos e-mails em pouco tempo. Espere uma hora e tente de novo.',
-  over_request_rate_limit: 'Muitas tentativas. Espere alguns minutos e tente de novo.',
-};
 
 function check({ data, error }) {
   if (!error) return data;
   if (isNetworkError(error) || error.name === 'AuthRetryableFetchError') throw new Error('Não consegui falar com o servidor. Verifique sua internet.');
-  throw new Error(MESSAGES[error.code] || `Não deu certo: ${error.message}`);
+  throw new Error('Não consegui abrir a sua conta. Tente de novo.');
 }
 
 /** Endereço do site, para onde os links dos e-mails levam (o app do Windows não abre links). */
 export const siteUrl = () => (isDesktop ? String(import.meta.env?.VITE_APP_URL || '').trim() || undefined : window.location.origin + window.location.pathname);
 
-/** "Entrar com o Google": só no site, e só depois de ligado no Google e no Supabase. */
-export const googleLogin = accountsOn && webGoogleOn
-  ? createGoogleLogin({
-    main: supabase,
-    back: siteUrl(),
-    make: () => createClient(url, key, { auth: { flowType: 'pkce', storageKey: 'marbot.session-google', persistSession: true, autoRefreshToken: false, detectSessionInUrl: false } }),
-  })
-  : null;
+/** Esta conta está aberta neste aparelho. */
+export function openedAccount(user) {
+  claimDevice(user.id);
+  setGoogleEmail(user.identities?.find((i) => i.provider === 'google')?.identity_data?.email || user.email);
+}
 
-/** Termina uma volta do Google, se houver. @returns {Promise<string>} aviso para a tela de login, ou '' */
+/** Dá para entrar: há contas e o app tem a identificação dele no Google. */
+export const loginReady = accountsOn && googleReady;
+
+/** Abre no Fornada a conta que o servidor confirmou. @returns {Promise<{created:boolean, email:string}>} */
+async function open({ userId, email, created, session, google }) {
+  claimDevice(userId); // antes de guardar a autorização: apaga o que era de outra pessoa
+  acceptGoogle(google);
+  const { error } = await supabase.auth.setSession(session);
+  if (error) { forgetGoogle(); check({ error }); }
+  return { created, email };
+}
+
+/** Entrar ou criar a conta com o Google. No site a página sai e volta; no Windows, espera aqui. @returns {Promise<{created:boolean, email:string}|null>} */
+export async function continueWithGoogle() {
+  const data = await startLogin();
+  return data && open(data);
+}
+
+/** Termina uma volta do Google, se houver. @returns {Promise<{message?:string, created?:boolean, leaving?:boolean}>} */
 export async function finishGoogleLogin() {
-  const query = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '');
-  if (!googleLogin || !(query.has('code') || query.has('error'))) return '';
-  window.history.replaceState(null, '', window.location.pathname); // o código só vale uma vez
-  const message = await googleLogin.finish(query);
-  try { Object.keys(localStorage).filter((k) => k.startsWith('marbot.session-google')).forEach((k) => localStorage.removeItem(k)); } catch { /* ignore */ }
-  return message;
+  const answer = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('google');
+  if (!answer) return {};
+  window.history.replaceState(null, '', window.location.pathname);
+  if (!loginReady || isDesktop) return {};
+  try {
+    const { again, ...data } = await finishLogin(answer);
+    const opened = await open(data);
+    if (!again) return opened;
+    await loginAgain(data.email); // a conta já está aberta; falta só o acesso que dura
+    return { leaving: true };
+  } catch (e) {
+    return { message: e.message };
+  }
 }
 
-export async function signIn(email, password) {
-  check(await supabase.auth.signInWithPassword({ email: email.trim(), password }));
-}
+/** Conta antiga, de e-mail e senha, que ainda não tem o Google ligado. Sem essa informação, não pergunta nada. */
+export const needsGoogle = (user) => loginReady && Array.isArray(user?.identities) && !user.identities.some((i) => i.provider === 'google');
 
-/** @returns {Promise<'in'|'confirm'>} já entrou, ou falta confirmar o e-mail */
-export async function signUp(email, password) {
-  const { session } = check(await supabase.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: siteUrl() } }));
-  return session ? 'in' : 'confirm';
-}
-
-export async function sendReset(email) {
-  check(await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: siteUrl() }));
-}
-
-export async function changePassword(password) {
-  check(await supabase.auth.updateUser({ password }));
-}
+/**
+ * Liga o Google à conta que está aberta. O servidor confere as duas: a sessão do Fornada e a conta Google.
+ * @param {string} [email] e-mail Google que a pessoa confirmou, quando é diferente do e-mail da conta
+ */
+export const linkGoogle = (email) => connectGoogle({ want: [], ...(email ? { link: email } : {}) });
 
 export async function signOut() {
   await supabase.auth.signOut({ scope: 'local' }).catch(() => {});
@@ -113,7 +109,7 @@ export function savedUser() {
 
 /**
  * Planilha, chaves e cópias locais de uma pessoa não podem aparecer para outra no mesmo aparelho.
- * @param {string} userId conta aberta, ou 'guest' para o uso sem conta
+ * @param {string} userId conta aberta
  */
 export function claimDevice(userId) {
   try {

@@ -34,40 +34,41 @@ Para experimentar antes de configurar: abra o app e clique em **Experimentar com
 
 ## 2. Planilha de receitas no Google
 
-As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só vê a planilha que ela escolher ou que ele criar. Funciona no app do Windows e, depois de ligado o passo "No site" abaixo, também no site.
+As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só vê a planilha que ela escolher ou que ele criar. Funciona no site e no app do Windows.
 
 ### Para quem usa
 
-1. Na tela **Planilha**, clique em **Conectar com o Google**. O login abre no navegador, e a senha é digitada só na página do Google.
-2. De volta ao app, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
+1. Entre no Fornada com **Continuar com Google**. A mesma autorização já vale para a planilha e para a agenda. A senha é digitada só na página do Google.
+2. Na tela **Planilha**, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
 3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo de R$ 0,60 por unidade, que é só uma estimativa. Ajuste na aba **Parâmetros**, no botão **Editar parâmetros**. Se quiser, o botão **Quero detalhar meus gastos** ajuda a fazer a conta.
 
-No site, é preciso entrar na conta do Fornada antes, e o Google pede para conectar de novo mais ou menos a cada hora. No app do Windows, a ligação continua.
+A ligação continua entre um dia e outro, e em todos os aparelhos. O Google só aparece de novo se você retirar o acesso, ficar seis meses sem usar, escolher uma planilha que já tem ou pedir para ver seus compromissos, ou se o próprio Google exigir.
 
-Para trocar de planilha ou desconectar, vá até o fim da tela **Planilha**, em **Sua planilha**. Quem usava a versão antiga precisa conectar e escolher a planilha de novo, uma vez.
+Para trocar de planilha ou desconectar, vá até o fim da tela **Planilha**, em **Sua planilha**. Desconectar vale para todos os aparelhos e inclui a agenda. Quem usava a versão antiga conecta de novo uma vez.
 
-### Encomendas no Google Agenda (só no site)
+### Encomendas no Google Agenda
 
 Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu Google um calendário chamado **Fornada: encomendas** e coloca lá cada encomenda, com o cliente, os produtos, a hora e o endereço da entrega. Alergias, observações, telefone e valores não vão.
 
-- Com o Fornada aberto, as mudanças vão sozinhas. Mais ou menos a cada hora o Google pede para confirmar: clique em **Atualizar**.
+- Com o Fornada aberto, as mudanças vão sozinhas. Com o app fechado, nada é enviado.
 - As encomendas vão só do Fornada para o Google. Se você mudar uma encomenda no Google, ela não muda no app.
-- Para ver também os seus compromissos no Fornada, marque **Mostrar aqui os compromissos do meu Google Agenda**. É só leitura, da sua agenda principal, e nada fica guardado. O Google pede mais uma permissão.
+- Para ver também os seus compromissos no Fornada, marque **Mostrar aqui os compromissos do meu Google Agenda**. É só leitura, da sua agenda principal, e nada fica guardado. O Google pede mais uma permissão, uma vez.
 - Vão as encomendas dos últimos 30 dias em diante. Orçamentos não vão. Encomenda apagada ou cancelada no Fornada sai do Google na próxima atualização.
 - **Desligar** para o envio e deixa o que já está lá. Para tirar tudo, apague o calendário no Google Agenda.
-- Desconectar a planilha retira a autorização do Fornada no Google, e isso inclui a da agenda. Se acontecer, clique em **Atualizar** na Agenda.
+- Desconectar a planilha retira a autorização do Fornada no Google, e isso inclui a da agenda. Para voltar, clique em **Atualizar** na Agenda ou em **Conectar com o Google** na Planilha.
 
 ### Para quem cuida do app (uma vez só)
 
 1. Acesse **https://console.cloud.google.com**. No topo, clique no seletor de projeto → **Novo projeto** → nome "Fornada" → **Criar**. Confira que esse projeto está selecionado.
 2. Menu ☰ → **APIs e serviços → Biblioteca** → ative **Google Sheets API**, **Google Picker API** (é a tela de escolher a planilha) e **Google Calendar API** (a agenda).
 3. Menu ☰ → **Google Auth Platform** → **Começar**: nome do app `Fornada`, seu e-mail de suporte, público **Externo**, seu e-mail de contato → **Criar**.
-4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha), `.../auth/calendar.app.created` (só os calendários criados pelo app), `.../auth/calendar.events.owned.readonly` (ver os compromissos, só para quem pedir) e `openid`, `email` e `profile` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
+4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha), `.../auth/calendar.app.created` (só os calendários criados pelo app), `.../auth/calendar.events.owned.readonly` (ver os compromissos, só para quem pedir) e `openid` e `email` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
 5. Em **Público-alvo**, clique em **Publicar app**. Em "Teste", só entram até 100 pessoas cadastradas à mão, e o Google desliga cada uma depois de 7 dias.
-6. Em **Clientes → Criar cliente**: tipo **App para computador**. Copie o ID e a chave secreta.
-7. Escolha um lugar para colocar os dois:
-   - **Para distribuir o app:** em `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`, no arquivo `.env.local`, antes de gerar o app. Quem recebe o app não precisa configurar nada.
-   - **Só neste computador:** na tela **Planilha**, antes de conectar, em **Ajuste técnico, para quem cuida do app**. Fica guardado com a proteção do Windows.
+6. Em **Clientes → Criar cliente**, crie dois, no mesmo projeto:
+   - **App para computador**, para o Windows.
+   - **Aplicativo da Web**, para o site. Em **URIs de redirecionamento autorizados**, coloque o endereço do site seguido de `/google`, por exemplo `https://seusite.pages.dev/google`.
+
+As chaves secretas dos dois clientes ficam só no Supabase, nunca no app nem no site.
 
 ### Os três links em "Domínio do app" (Google Cloud → Marca)
 
@@ -81,24 +82,30 @@ As páginas saem da pasta `site/` e são publicadas junto com o site:
 
 Em **Domínios autorizados**, coloque só o domínio, sem `https://`. Para verificar a marca, confirme o domínio no Google Search Console com a mesma conta do Google Cloud. A página inicial não pode ser a tela de login, por isso o link termina em `/inicio`.
 
-### No site (uma vez só)
+### Ligar a entrada com o Google (uma vez só)
 
-O site usa uma pequena função no Supabase, que guarda a chave do Google e faz só o login. Ela não recebe nem guarda receitas.
+Uma função no Supabase, a `google-conta`, abre a conta da pessoa e guarda o acesso ao Google, cifrado. O site e o app recebem só um acesso de cerca de uma hora. **Siga a ordem: o site novo vem por último.**
 
-1. **Google Cloud:** em **Clientes → Criar cliente**, escolha **Aplicativo da Web**. Em **URIs de redirecionamento autorizados**, coloque dois endereços: o do site seguido de `/google`, por exemplo `https://seusite.pages.dev/google` (planilha), e `https://SEU-PROJETO.supabase.co/auth/v1/callback` (login). Copie o ID e a chave secreta. É outro cliente, diferente do usado no app do Windows.
-2. **Supabase → Edge Functions → Secrets:** crie três segredos:
-   - `GOOGLE_WEB_CLIENT_ID`: o ID que você copiou.
-   - `GOOGLE_WEB_CLIENT_SECRET`: a chave secreta. Ela só entra aqui.
+1. **Banco:** no **SQL Editor** do Supabase, rode `supabase/migrations/009_google.sql`.
+2. **Chave que cifra o acesso:** no PowerShell do Windows, rode a linha abaixo. Ela mostra um texto que termina em `=`. Cole esse texto só no passo 3, sem mandar a ninguém. Se a chave mudar depois, todos precisam conectar o Google de novo.
+
+   ```powershell
+   $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); [Convert]::ToBase64String($b)
+   ```
+3. **Supabase → Edge Functions → Secrets:** crie, ou confira se já existem:
+   - `GOOGLE_WEB_CLIENT_ID` e `GOOGLE_WEB_CLIENT_SECRET`: do cliente **Aplicativo da Web**.
+   - `GOOGLE_DESKTOP_CLIENT_ID` e `GOOGLE_DESKTOP_CLIENT_SECRET`: do cliente **App para computador**.
+   - `GOOGLE_TOKEN_KEY`: a chave do passo 2.
    - `SITE_ORIGIN`: o endereço do site, sem barra no fim, por exemplo `https://seusite.pages.dev`.
-3. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `google-login`, apague o exemplo, cole todo o arquivo `supabase/functions/google-login/index.ts` e clique em **Deploy function**. Depois, nas configurações da função, desligue **Verify JWT with legacy secret**: ela só aceita o método antigo de assinatura. A própria função confere se a pessoa está com a conta do Fornada aberta.
-4. **Supabase → Authentication → Sign In / Providers → Google:** ligue e cole o mesmo ID e a mesma chave secreta. É o que faz funcionar o botão **Entrar com o Google**. Ele só identifica a pessoa; a planilha pede outra autorização.
-5. **No Cloudflare** (e no `.env.local`, para testar no computador): preencha `VITE_WEB_GOOGLE_CLIENT_ID` com o mesmo ID (só o ID, nunca a chave secreta). Depois gere e publique o site de novo.
+4. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `google-conta`, apague o exemplo, cole todo o arquivo `supabase/functions/google-conta/index.ts` e clique em **Deploy function**. Nas configurações da função, desligue **Verify JWT with legacy secret**: quem está entrando ainda não tem conta aberta. A própria função confere cada pedido.
+5. **Supabase → Authentication → Sign In / Providers → Google:** ligue. Em **Client IDs**, coloque o ID do **Aplicativo da Web**, uma vírgula e o ID do **App para computador**. A chave secreta é a do **Aplicativo da Web**.
+6. **No mesmo lugar, confira:** novos cadastros permitidos (é o que cria a conta no primeiro acesso) e **Confirm email** ligado. Sem essa confirmação, alguém poderia criar uma conta com o e-mail de outra pessoa antes dela.
+7. **No Cloudflare** (e no `.env.local`, para testar no computador): preencha `VITE_WEB_GOOGLE_CLIENT_ID` com o ID do **Aplicativo da Web**. Para o Windows, deixe `GOOGLE_CLIENT_ID` no `.env.local` com o ID do **App para computador** e apague a linha `GOOGLE_CLIENT_SECRET`, que não é mais usada.
+8. Publique o site e gere o app do Windows de novo. Quando os dois estiverem em uso, apague a função antiga `google-login`.
 
-Se a função `google-login` já existia antes da ligação com o Google Agenda, cole o arquivo de novo e publique a função **antes** de publicar o site.
+Para testar no seu computador, acrescente `http://localhost:5173/google.html` nos endereços do cliente da Web e `,http://localhost:5173` no `SITE_ORIGIN`.
 
-Enquanto o passo 5 não for feito, o botão não aparece e o site avisa que a planilha só abre no app do Windows. Para testar no seu computador, acrescente `http://localhost:5173/google.html` no passo 1 e `,http://localhost:5173` no `SITE_ORIGIN`.
-
-**Verificação do Google:** o escopo `drive.file` é classificado pelo Google como não sensível, então não passa pela análise de acesso a dados. Para mostrar o nome e o logotipo do Fornada na tela de autorização, o Google pede a verificação da marca, com página inicial e política de privacidade num domínio seu, já verificado.
+**Verificação do Google:** em 22/12/2026, a tela **Acesso a dados** do projeto mostrava `drive.file` e `calendar.app.created` em "não confidenciais", então a entrada não depende da verificação de escopos confidenciais. Só o `calendar.events.owned.readonly` (ver os compromissos) está em "confidenciais" e exige aprovação. Até lá, quem marcar essa opção pode ver o aviso de app não verificado.
 
 ---
 
@@ -123,7 +130,7 @@ O app não usa IA em nenhuma tela. Os ingredientes são cadastrados e editados �
 ## Segurança
 
 - As receitas são lidas no aparelho; nenhum serviço de IA recebe o texto.
-- O login do Google fica guardado criptografado pelo Windows e nunca passa pela tela do app. O app só tem acesso à planilha escolhida.
+- O acesso permanente ao Google fica cifrado no servidor e nunca chega ao site nem ao app. O aparelho recebe um acesso de cerca de uma hora, guardado só na memória. O app só vê a planilha escolhida ou criada por ele e o calendário que ele criou.
 - Suas configurações ficam em `%APPDATA%\Marbot Fichas`, fora da pasta do app. Por isso, ao trocar a pasta por uma versão nova, nada se perde. Para zerar tudo, apague essa pasta.
 
 ---
@@ -168,15 +175,18 @@ O site está em **https://fornada-confeitaria.pages.dev**. O Cloudflare monta e 
 
 1. Em **https://dash.cloudflare.com**, abra **Workers & Pages**, crie um projeto **Pages** ligado ao repositório do GitHub. Comando: `npm run build:web`. Pasta de saída: `dist-web`.
 2. Em **Settings → Variables and Secrets** do projeto, na produção, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` (a chave **publicável**) e `VITE_WEB_GOOGLE_CLIENT_ID`. Sem elas, o site só abre a demonstração. Elas valem a partir da próxima publicação: em **Deployments**, use **Retry deployment**.
-3. No Supabase, em **Authentication → URL Configuration**, coloque `https://fornada-confeitaria.pages.dev` em **Site URL** e `https://fornada-confeitaria.pages.dev/` (com a barra no fim) em **Redirect URLs**. É para lá que os links dos e-mails e o login do Google levam.
+3. No Supabase, em **Authentication → URL Configuration**, coloque `https://fornada-confeitaria.pages.dev` em **Site URL** e `https://fornada-confeitaria.pages.dev/` (com a barra no fim) em **Redirect URLs**. É para lá que os links dos e-mails levam.
 
 No celular, abra o site e use **Adicionar à tela de início**: ele passa a abrir como um aplicativo.
 
-### 3. Criar as contas
+### 3. As contas
 
-- **O jeito mais simples:** no Supabase, em **Authentication → Users → Add user → Create new user**, coloque e-mail e senha e marque **Auto Confirm User**.
-- **Para as pessoas se cadastrarem sozinhas** ou usarem "Esqueci a senha", o Supabase precisa enviar e-mails. O envio que vem pronto só chega a quem é da equipe do projeto, e são poucos por hora. Para os demais, configure um serviço de e-mail em **Authentication → Emails → SMTP Settings**.
-- **Só você vai usar?** Desligue os novos cadastros em **Authentication → Sign In / Providers**.
+- **Conta nova:** nasce no primeiro **Continuar com Google**. Não há cadastro com senha.
+- **Quem já tinha conta com e-mail e senha:** entra com o Google que usa o mesmo e-mail e cai na mesma conta, desde que o e-mail esteja confirmado no Supabase. Os dados não mudam.
+- **O e-mail da conta não é do Google?** Enquanto a conta ainda está aberta num aparelho, o Fornada pergunta e liga a ela o Google que a pessoa escolher. Se ela já saiu, há dois jeitos: criar uma conta Google com esse mesmo e-mail (o Google aceita e-mails de outros provedores), ou o dono mandar um link de recuperação em **Authentication → Users**. O link abre a conta, e o Fornada pede para ligar o Google.
+- **Não desligue Email** em **Authentication → Sign In / Providers**. O link de recuperação e o painel administrativo dependem dele. Enquanto ele estiver ligado, as senhas antigas ainda valem no servidor, mesmo sem a tela de senha no app. O que fazer com isso está em aberto em `PENDENCIAS.md`.
+- **Perdeu o acesso?** A recuperação é a da própria conta Google.
+- **Só você vai usar?** Entre primeiro e depois desligue os novos cadastros.
 
 ### 4. Ligar o login no app do Windows
 

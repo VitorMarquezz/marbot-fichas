@@ -5,13 +5,11 @@
 .login-card { width: min(420px, 100%); display: grid; gap: 14px; }
 .login-card h1 { margin: 0; font-size: 26px; line-height: 1.1; }
 .login-card p { margin: 0; }
-.login-card form { display: grid; gap: 14px; margin-top: 4px; }
 .login-brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 19px; }
 .login-brand img { width: 40px; height: 40px; border-radius: 9px; }
-.login-links { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .login-google { justify-content: center; gap: 10px; }
-.login-or { display: flex; align-items: center; gap: 12px; color: var(--ink-3); font-size: 14px; }
-.login-or::before, .login-or::after { content: ''; flex: 1; border-top: 1px solid var(--line); }
+.login-wait { display: grid; gap: 12px; }
+.login-old summary { cursor: pointer; font-size: 14px; color: var(--ink-2); padding: 6px 0; }
 .login-demo { justify-self: center; }
 .btn.text.login-demo { color: var(--ink-2); }
 
@@ -176,3 +174,4 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
   .menu-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .menu-card-text { padding: 11px; }
 }
+.created-note { margin: 16px 16px 0; }

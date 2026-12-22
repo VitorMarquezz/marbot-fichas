@@ -1,13 +1,12 @@
 // Fornada — processo principal do app de desktop.
-const { app, BrowserWindow, ipcMain, protocol, shell, net, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, shell, net, Menu } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { createGoogleAuth } = require('./googleAuth.cjs');
-const { createVault } = require('./vault.cjs');
+const { createGoogleAuth, removeOldVault } = require('./googleAuth.cjs');
 
-// Identificação do app no Google, gravada na hora de gerar o app (ver vite.config.js). Fica fora da tela e do GitHub.
-let builtInClient = {};
-try { builtInClient = require('./google-client.json'); } catch { /* cada pessoa informa a sua na tela Planilha */ }
+// ID público do app no Google, gravado na hora de gerar o app (ver vite.config.js). A chave secreta fica só no servidor.
+let clientId = '';
+try { ({ clientId } = require('./google-client.json')); } catch { /* sem ele, o app abre só a demonstração */ }
 
 const SCHEME = 'app';
 const HOST = 'marbot';
@@ -82,25 +81,15 @@ app.whenReady().then(() => {
   });
 
   const file = (name) => path.join(app.getPath('userData'), name);
-  const google = createGoogleAuth({
-    openExternal: (url) => shell.openExternal(url),
-    fetch: (url, init) => net.fetch(url, init),
-    session: createVault(file('google-session.bin'), safeStorage),
-    client: createVault(file('google-client.bin'), safeStorage),
-    builtIn: builtInClient,
-  });
+  removeOldVault([file('google-session.bin'), file('google-client.bin')]);
+  const google = createGoogleAuth({ openExternal: (url) => shell.openExternal(url), clientId });
   // o código do erro se perde no caminho até a tela, então vai como resposta
   const reply = (fn) => async (_e, arg) => {
     try { return { value: await fn(arg) }; } catch (e) { return { error: { code: e.code || '', message: e.message } }; }
   };
-  ipcMain.on('google:status', (e) => { e.returnValue = google.status(); });
-  ipcMain.on('google:client', (e, cfg) => {
-    try { google.setClient(cfg); e.returnValue = true; } catch { e.returnValue = false; }
-  });
-  ipcMain.handle('google:connect', reply(google.connect));
+  ipcMain.on('google:ready', (e) => { e.returnValue = google.ready(); });
+  ipcMain.handle('google:authorize', reply(google.authorize));
   ipcMain.handle('google:cancel', reply(google.cancel));
-  ipcMain.handle('google:sheets', reply(google.sheets));
-  ipcMain.handle('google:signout', reply(google.signOut));
 
   createWindow();
 });

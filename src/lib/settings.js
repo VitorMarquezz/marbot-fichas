@@ -1,4 +1,3 @@
-import { isDesktop, setGoogleClient } from './google.js';
 
 const KEY = 'marbot.settings.v1';
 const HISTORY_KEY = 'marbot.history.v1';
@@ -37,8 +36,6 @@ export function loadSettings() {
     try {
       const saved = JSON.parse(raw);
       s = withoutRetired({ ...DEFAULT_SETTINGS, ...saved });
-      // a chave do Google morava aqui: passa para o cofre do app do Windows
-      if (isDesktop && saved.googleClientId) setGoogleClient(saved.googleClientId, saved.googleClientSecret);
       if (['notionToken', 'googleClientSecret', 'geminiKey', 'claudeKey'].some((k) => k in saved)) saveSettings(withoutRetired(saved)); // não deixa chaves antigas guardadas
     } catch { /* usa o padrão */ }
   }

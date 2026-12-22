@@ -10,7 +10,7 @@ import { PublishStep, ResultStep } from './components/PublishStep.jsx';
 import { IconAlert, IconMenu, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
-import { cancelGoogle, connectGoogle, googleStatus, isDesktop, signOutGoogle } from './lib/google.js';
+import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, refreshGoogle, signOutGoogle } from './lib/google.js';
 import { SheetsClient, createSpreadsheet, publishRecipe } from './lib/sheets.js';
 import { readIngredients } from './lib/localParser.js';
 import { buildQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
@@ -34,8 +34,10 @@ const STEP_LABELS = [
 /**
  * @param {object} props
  * @param {{id:string, email:string}} [props.account] conta aberta; sem ela, clientes e agenda só aparecem na demonstração
+ * @param {string} [props.created] e-mail da conta que acabou de ser criada
+ * @param {()=>void} [props.onLinkGoogle] conta antiga, que ainda precisa ligar o Google
  */
-export default function App({ account, onSignOut, onSignIn }) {
+export default function App({ account, created, onSeen, onLinkGoogle, onSignOut, onSignIn }) {
   const [settings, setSettings] = useState(loadSettings);
   const [googleOn, setGoogleOn] = useState(() => googleStatus().connected);
   const [sheetIssue, setSheetIssue] = useState(''); // 'no-access' | 'setup' | 'change' (a pessoa pediu para trocar)
@@ -80,8 +82,7 @@ export default function App({ account, onSignOut, onSignIn }) {
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step, view]);
 
   function connectStage() {
-    if (!googleOn && !isDesktop) return !googleStatus().hasClient ? 'web' : account ? 'login' : 'account'; // no site, só com conta do Fornada
-    if (!googleOn) return googleStatus().hasClient ? 'login' : 'client';
+    if (!googleOn) return googleReady ? 'login' : 'off';
     if (sheetIssue === 'setup') return 'setup';
     return sheetIssue || !settings.spreadsheetId ? 'choose' : '';
   }
@@ -96,6 +97,14 @@ export default function App({ account, onSignOut, onSignIn }) {
   }, [catalog, offline]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- ligação com o Google ----------
+
+  // ao abrir, e quando a internet volta: o servidor renova o acesso, sem abrir o Google
+  useEffect(() => {
+    if (!account || demo || offline) return undefined;
+    let closed = false;
+    refreshGoogle().then(({ connected }) => { if (!closed) setGoogleOn(connected); });
+    return () => { closed = true; };
+  }, [account, demo, offline]);
 
   async function link(kind, fn) {
     setError('');
@@ -130,17 +139,13 @@ export default function App({ account, onSignOut, onSignIn }) {
     if (next !== settings) setDataVersion((v) => v + 1);
   }
 
-  const connect = () => link('browser', async () => {
+  const connect = () => (onLinkGoogle ? onLinkGoogle() : link('browser', async () => {
     await connectGoogle();
     setGoogleOn(true);
     if (settings.spreadsheetId) await openSheet(settings.spreadsheetId);
-  });
+  }));
   const pickSheet = () => link('browser', async () => {
-    try {
-      await openSheet((await connectGoogle({ pick: true })).fileId);
-    } finally {
-      setGoogleOn(googleStatus().connected);
-    }
+    await openSheet((await pickGoogleSheet()).fileId);
   });
   const createSheet = () => link('work', async () => openSheet(await createSpreadsheet(settings), true));
   const prepareSheet = () => link('work', async () => { await client.prepare(); await openSheet(settings.spreadsheetId); });
@@ -252,7 +257,7 @@ export default function App({ account, onSignOut, onSignIn }) {
 
   /** Sai dos dados de exemplo. Quem entrou sem conta volta para a tela de entrada. */
   function leaveDemo() {
-    if (!account && !settings.spreadsheetId) { onSignIn(); return; }
+    if (!account) { onSignIn(); return; }
     reset(); // uma receita de exemplo pela metade não pode ir para a planilha de verdade
     setError('');
     save({ ...settings, demo: false });
@@ -264,7 +269,6 @@ export default function App({ account, onSignOut, onSignIn }) {
     <ConnectSheet
       stage={stage}
       desktop={isDesktop}
-      onSignIn={onSignIn}
       busy={linking}
       lost={!!settings.spreadsheetId && sheetIssue !== 'change'}
       onConnect={connect}
@@ -314,6 +318,12 @@ export default function App({ account, onSignOut, onSignIn }) {
         </div>
       </header>
 
+      {created && !demo && (
+        <div className="callout good created-note" role="status">
+          <p><strong>Sua conta foi criada com {created}.</strong> Já usava o Fornada com outro e-mail? Saia e entre com o Google desse e-mail.</p>
+          <button className="icon-btn" onClick={onSeen} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
+        </div>
+      )}
       {readOnly && (
         <div className="offline-bar" role="status">
           Sem internet: você está vendo a cópia salva neste computador. Dá para consultar tudo, mas as mudanças ficam bloqueadas até a conexão voltar.

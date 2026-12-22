@@ -6,14 +6,14 @@ import react from '@vitejs/plugin-react';
 // no Windows, as variáveis que começam assim:
 const PUBLIC = ['VITE_SUPABASE_', 'VITE_APP_URL', 'VITE_WEB_'];
 
-/** Identificação do app no Google: vai só para o processo principal do Electron, nunca para a tela. */
+/** ID público do app do Windows no Google. A chave secreta não entra no app: fica só nos segredos do Supabase. */
 function googleClient(mode) {
-  const env = loadEnv(mode, process.cwd(), ['GOOGLE_CLIENT_', 'VITE_DEFAULT_GOOGLE_CLIENT_']); // o segundo é o nome antigo
-  const pick = (k) => (env[`GOOGLE_CLIENT_${k}`] || env[`VITE_DEFAULT_GOOGLE_CLIENT_${k}`] || '').trim();
+  const env = loadEnv(mode, process.cwd(), ['GOOGLE_CLIENT_ID', 'VITE_DEFAULT_GOOGLE_CLIENT_ID']); // o segundo é o nome antigo
+  const clientId = (env.GOOGLE_CLIENT_ID || env.VITE_DEFAULT_GOOGLE_CLIENT_ID || '').trim();
   return {
     name: 'google-client',
     apply: 'build',
-    closeBundle: () => writeFileSync('electron/google-client.json', JSON.stringify({ clientId: pick('ID'), clientSecret: pick('SECRET') })),
+    closeBundle: () => writeFileSync('electron/google-client.json', JSON.stringify({ clientId })),
   };
 }
 
