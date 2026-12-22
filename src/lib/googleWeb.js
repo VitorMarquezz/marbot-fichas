@@ -8,7 +8,9 @@ const CALENDARS = 'https://www.googleapis.com/calendar/v3/calendars';
 const KINDS = {
   sheet: { scope: 'https://www.googleapis.com/auth/drive.file', key: 'marbot.gsession', missing: 'Faltou marcar a permissão da planilha na página do Google. Conecte de novo.' },
   // só os calendários que o próprio app criar: ele não vê a agenda pessoal
-  calendar: { scope: 'https://www.googleapis.com/auth/calendar.app.created', key: 'marbot.gcalendar', missing: 'Faltou marcar a permissão da agenda na página do Google. Tente de novo.' },
+  calendar: { scope: 'https://www.googleapis.com/auth/calendar.app.created', key: 'marbot.gcalendar', missing: 'O Google não liberou a permissão da agenda. Tente de novo. Se continuar, avise quem cuida do app.',
+    // opcional, só se a pessoa pedir para ver os compromissos dela no Fornada: leitura, sem alterar nada
+    read: 'https://www.googleapis.com/auth/calendar.events.owned.readonly' },
 };
 export const CHANNEL = 'marbot.google';
 
@@ -33,7 +35,7 @@ const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
  * @param {(url:string)=>Window|null} o.open abre a janela, na hora do clique
  */
 export function createWebGoogle({ kind = 'sheet', clientId, server, redirectUri, storage, open, fetch, timeout = 5 * 60_000 }) {
-  const { scope: SCOPE, key: KEY, missing } = KINDS[kind];
+  const { scope: SCOPE, key: KEY, missing, read: READ } = KINDS[kind];
   let login = null;
 
   const read = () => {
@@ -69,7 +71,7 @@ export function createWebGoogle({ kind = 'sheet', clientId, server, redirectUri,
     });
   }
 
-  async function connect({ pick = false } = {}) {
+  async function connect({ pick = false, read: wantsRead = false } = {}) {
     login?.cancel();
     const popup = open('about:blank'); // antes de qualquer espera, senão o navegador bloqueia
     if (!popup) throw fail('popup', 'O navegador bloqueou a janela do Google. Libere pop-ups para este site e tente de novo.');
@@ -82,7 +84,7 @@ export function createWebGoogle({ kind = 'sheet', clientId, server, redirectUri,
       client_id: clientId,
       redirect_uri: redirectUri,
       response_type: 'code',
-      scope: SCOPE,
+      scope: wantsRead && READ ? `${SCOPE} ${READ}` : SCOPE,
       code_challenge: challenge,
       code_challenge_method: 'S256',
       access_type: 'online',
@@ -91,7 +93,7 @@ export function createWebGoogle({ kind = 'sheet', clientId, server, redirectUri,
     })}`;
     const q = await back;
     const { accessToken, expiresIn } = await call({ action: 'token', kind, code: q.get('code'), verifier, redirectUri });
-    storage.setItem(KEY, JSON.stringify({ token: accessToken, expiresAt: Date.now() + expiresIn * 1000 }));
+    storage.setItem(KEY, JSON.stringify({ token: accessToken, expiresAt: Date.now() + expiresIn * 1000, ...(wantsRead && READ ? { read: true } : {}) }));
     const fileId = (q.get('picked_file_ids') || '').split(',')[0].trim();
     if (pick && !fileId) throw fail('nothing-picked', 'Nenhuma planilha foi escolhida. Tente de novo ou crie uma nova.');
     return { fileId };
@@ -120,5 +122,5 @@ export function createWebGoogle({ kind = 'sheet', clientId, server, redirectUri,
     return call({ action: 'revoke', token: s.token }).then(({ revoked }) => ({ revoked }), () => ({ revoked: false }));
   }
 
-  return { status: () => ({ connected: !!read(), hasClient: true, builtIn: true }), connect, cancel: () => login?.cancel(), signOut, forget, ...(kind === 'calendar' ? { calendars: (req) => request(CALENDARS, req) } : { sheets: (req) => request(SHEETS, req) }) };
+  return { status: () => ({ connected: !!read(), hasClient: true, builtIn: true, ...(READ ? { read: !!read()?.read } : {}) }), connect, cancel: () => login?.cancel(), signOut, forget, ...(kind === 'calendar' ? { calendars: (req) => request(CALENDARS, req) } : { sheets: (req) => request(SHEETS, req) }) };
 }

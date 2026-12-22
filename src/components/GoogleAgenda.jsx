@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { isoDate, monthDays } from '../lib/crm.js';
 import { calendarLink } from '../lib/account.js';
 import { googleCalendar } from '../lib/google.js';
-import { createAgendaSync, wantedEvents } from '../lib/googleAgenda.js';
+import { createAgendaSync, readMyEvents, wantedEvents } from '../lib/googleAgenda.js';
 import { IconExternal, IconGoogle } from './Icons.jsx';
 
 /**
@@ -11,6 +12,7 @@ import { IconExternal, IconGoogle } from './Icons.jsx';
 export function useGoogleAgenda({ store, data, readOnly }) {
   const google = store.fresh ? googleCalendar() : null;
   const [on, setOn] = useState(null); // null = ainda não sei
+  const [read, setRead] = useState(false); // mostrar também os compromissos da pessoa
   const [busy, setBusy] = useState(''); // 'browser' (esperando a pessoa no Google) | 'work'
   const [error, setError] = useState('');
   const [doneAt, setDoneAt] = useState(null);
@@ -21,7 +23,7 @@ export function useGoogleAgenda({ store, data, readOnly }) {
   useEffect(() => {
     if (!google) return undefined;
     let closed = false;
-    calendarLink.read().then((l) => { if (!closed) setOn((v) => v ?? !!l?.on); }, () => { if (!closed) setOn((v) => v ?? false); });
+    calendarLink.read().then((l) => { if (!closed) { setOn((v) => v ?? !!l?.on); setRead(!!l?.read); } }, () => { if (!closed) setOn((v) => v ?? false); });
     return () => { closed = true; };
   }, [google]);
 
@@ -56,18 +58,57 @@ export function useGoogleAgenda({ store, data, readOnly }) {
 
   if (!google) return null;
   return {
-    on, connected, busy, error, doneAt,
+    on, connected, busy, error, doneAt, read,
+    canRead: !!(on && read && google.status().read && !readOnly),
+    calendars: google.calendars,
     onSend: () => work(async () => {
-      if (!google.status().connected) { setBusy('browser'); await google.connect(); }
+      if (!google.status().connected || (read && !google.status().read)) { setBusy('browser'); await google.connect({ read }); }
       await send();
+    }),
+    onRead: (value) => work(async () => {
+      if (value) {
+        if (!google.status().read) { setBusy('browser'); await google.connect({ read: true }); }
+        setBusy('work');
+        await readMyEvents(google.calendars, isoDate(), isoDate()); // confere se a pessoa marcou a permissão
+      }
+      setBusy('work');
+      await sync.showMine(value);
+      setRead(value);
     }),
     onCancel: () => google.cancel(),
     onStop: () => work(async () => { setBusy('work'); await sync.stop(); google.forget(); sent.current = ''; setDoneAt(null); setOn(false); }),
   };
 }
 
+/**
+ * Compromissos da pessoa no mês que está na tela. Ficam só na memória e somem ao fechar.
+ * @param {object|null} agenda o que useGoogleAgenda devolveu
+ */
+export function useMyEvents(agenda, month) {
+  const [state, setState] = useState({ month: '', events: [], error: '' });
+  const [turn, setTurn] = useState(0);
+  const canRead = !!agenda?.canRead;
+  const calendars = agenda?.calendars;
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible') setTurn((n) => n + 1); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+  useEffect(() => {
+    if (!canRead) { setState({ month: '', events: [], error: '' }); return undefined; }
+    let closed = false;
+    const days = monthDays(month);
+    readMyEvents(calendars, days[0], days.at(-1)).then(
+      (events) => { if (!closed) setState({ month, events, error: '' }); },
+      (e) => { if (!closed) setState((s) => ({ month, events: s.month === month ? s.events : [], error: e.message })); },
+    );
+    return () => { closed = true; };
+  }, [canRead, calendars, month, turn, agenda?.doneAt]);
+  return state.month === month ? state : { events: [], error: '' };
+}
+
 /** Cartão da Agenda: ligar, atualizar e desligar o Google Agenda. */
-export default function GoogleAgenda({ on, connected, busy, error, doneAt, readOnly, onSend, onCancel, onStop }) {
+export default function GoogleAgenda({ on, connected, busy, error, doneAt, read, canRead, readOnly, onSend, onRead, onCancel, onStop }) {
   const [leaving, setLeaving] = useState(false);
   if (on === null) return null;
   return (
@@ -89,7 +130,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, readO
         </>
       ) : !on ? (
         <>
-          <p className="muted small">Veja suas encomendas também no Google Agenda, com o nome do cliente, os produtos e o endereço da entrega. O app não vê seus outros compromissos.</p>
+          <p className="muted small">Veja suas encomendas também no Google Agenda, com o nome do cliente, os produtos e o endereço da entrega. O app só vê seus outros compromissos se você pedir.</p>
           <div className="inline"><button className="btn small" onClick={onSend} disabled={readOnly}><IconGoogle /> Conectar ao Google Agenda</button></div>
         </>
       ) : (
@@ -105,6 +146,8 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, readO
             <a className="btn small ghost" href="https://calendar.google.com/calendar/r" target="_blank" rel="noreferrer"><IconExternal width={16} height={16} /> Abrir</a>
             <button className="btn small ghost" onClick={() => setLeaving(true)} disabled={readOnly}>Desligar</button>
           </div>
+          <label className="toggle"><input type="checkbox" checked={read} disabled={readOnly} onChange={(e) => onRead(e.target.checked)} /><span>Mostrar aqui os compromissos do meu Google Agenda</span></label>
+          {read && <small className="muted">{canRead ? 'Só para ver: o Fornada não muda nem guarda esses compromissos.' : 'Toque em Atualizar para ver seus compromissos.'}</small>}
         </>
       )}
     </section>
