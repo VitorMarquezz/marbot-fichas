@@ -51,7 +51,7 @@ function check({ data, error }) {
 }
 
 /** Endereço do site, para onde os links dos e-mails levam (o app do Windows não abre links). */
-const siteUrl = () => (isDesktop ? String(import.meta.env?.VITE_APP_URL || '').trim() || undefined : window.location.origin + window.location.pathname);
+export const siteUrl = () => (isDesktop ? String(import.meta.env?.VITE_APP_URL || '').trim() || undefined : window.location.origin + window.location.pathname);
 
 /** "Entrar com o Google": só no site, e só depois de ligado no Google e no Supabase. */
 export const googleLogin = accountsOn && webGoogleOn

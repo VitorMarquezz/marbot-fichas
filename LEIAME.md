@@ -196,6 +196,20 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 - Na ficha da receita, **½, 1x, 2x e 3x** mostram as medidas para fazer mais ou menos. A planilha não muda.
 - O limite da agenda é opcional e começa desligado. Ligado, ele só avisa: a encomenda pode ser salva do mesmo jeito.
 
+## Cardápio
+
+Serve só para mostrar: a cliente abre o link, vê fotos e preços e chama você no WhatsApp. Ninguém faz pedido por ele.
+
+1. No menu, abra **Cardápio** e clique em **Montar meu cardápio**. Escreva o nome da confeitaria e o WhatsApp.
+2. Em **Novo produto**, coloque foto, nome e preço. Sem preço, aparece "Preço a combinar".
+3. Clique em **Colocar no ar** e depois em **Copiar link**. O link é sempre o mesmo, e o que você mudar aparece nele.
+
+- **Esconder** tira um produto do link sem apagar. **Tirar do ar** fecha o cardápio inteiro.
+- Para não mostrar nenhum preço, use **Nome, WhatsApp e preços**.
+- Quem tem o link vê o nome da confeitaria, o recado, o WhatsApp e os produtos à mostra. Clientes, encomendas e dinheiro nunca aparecem.
+- As fotos são diminuídas no aparelho antes de enviar. Não use foto com o rosto ou os dados de outra pessoa sem ela deixar.
+- Precisa do arquivo `007_cardapio.sql` no banco. Se o Supabase pausar por falta de uso, o link para de abrir até você reativar.
+
 ## Dinheiro
 
 A tela mostra quanto **sobrou** no mês, o que entrou e o que saiu. Sinais e saldos das encomendas entram sozinhos.

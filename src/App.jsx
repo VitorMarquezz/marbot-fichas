@@ -20,7 +20,7 @@ import { supabase } from './lib/account.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 
-const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'finance'];
+const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance'];
 
 const SHEET_VIEWS = ['sheet', 'ingredients', 'params']; // telas que leem a planilha
 

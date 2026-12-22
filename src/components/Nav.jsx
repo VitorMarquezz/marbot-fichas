@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
 import logo from '../assets/logo.svg';
-import { IconBag, IconBook, IconCalendar, IconCoins, IconExit, IconHome, IconJar, IconMenu, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
+import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconExit, IconHome, IconJar, IconMenu, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
 
 const CRM = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers]];
+const SERVICE = [...CRM, ['menu', 'Cardápio', IconCake]]; // no celular, o cardápio fica só no Menu: a barra de baixo já está cheia
 const COSTS = [['sheet', 'Planilha', IconSheet], ['ingredients', 'Ingredientes', IconJar], ['params', 'Parâmetros', IconCoins], ['new', 'Nova receita', IconBook], ['finance', 'Dinheiro', IconWallet]];
 const GUEST = COSTS.filter(([k]) => k !== 'finance'); // sem conta não há Dinheiro
 const GUEST_SHORTCUTS = COSTS.filter(([k]) => k === 'sheet' || k === 'new');
@@ -30,7 +31,7 @@ export function Sidebar({ view, crm, open, account, onGo, onClose, onSignOut, on
           <button className="icon-btn side-close" onClick={onClose} aria-label="Fechar menu"><IconX /></button>
         </div>
         <nav className="side-nav" aria-label="Seções">
-          {crm && <><p>Atendimento</p><Items items={CRM} view={view} onGo={onGo} /></>}
+          {crm && <><p>Atendimento</p><Items items={SERVICE} view={view} onGo={onGo} /></>}
           <p>{crm ? 'Custos e dinheiro' : 'Custos'}</p><Items items={crm ? COSTS : GUEST} view={view} onGo={onGo} />
           <p>Conta</p>
           {account

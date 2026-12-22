@@ -38,13 +38,13 @@ export class CrmStore {
     // banco de uma versão anterior, ainda sem a tabela: só o Financeiro avisa, o resto continua funcionando
     const newer = (table) => this.all(table).catch((e) => { if (e.outdated) return null; throw e; });
     try {
-      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories] = await Promise.all([
+      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items] = await Promise.all([
         this.all('clients'),
         this.all('orders'),
         this.run(this.db.from('crm_settings').select('*').maybeSingle()),
-        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories'].map(newer),
+        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items'].map(newer),
       ]);
-      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
+      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
       cacheSet(this.cacheKey, data);
       return data;
     } catch (e) {
@@ -82,6 +82,21 @@ export class CrmStore {
     await this.run(this.db.from(table).delete().eq('id', id));
   }
 
+  // ---------- fotos do cardápio (pasta pública "cardapio", migração 007) ----------
+  get photoBase() { return new URL(this.db.storage.from('cardapio').getPublicUrl('x').data.publicUrl).origin; }
+
+  /** Envia a foto já diminuída. @returns {Promise<string>} caminho para guardar no produto */
+  async savePhoto(blob) {
+    assertOnline();
+    const path = `${await this.run(this.db.rpc('default_org'))}/${crypto.randomUUID()}.jpg`;
+    const { error } = await this.db.storage.from('cardapio').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) throw new Error(isNetworkError(error) ? 'A foto não foi enviada por falta de conexão. Tente salvar de novo.' : `Não consegui guardar a foto: ${error.message}`);
+    return path;
+  }
+
+  /** Apagar a foto velha é só limpeza: se falhar, não atrapalha quem está usando. */
+  async removePhoto(path) { try { await this.db.storage.from('cardapio').remove([path]); } catch { /* fica sobrando, sem aparecer */ } }
+
   // ---------- extrato: lido só quando a tela abre, porque cresce todo mês ----------
   lines({ from, to, account }) {
     return this.all('bank_lines', (q) => { const r = q.is('deleted_at', null).gte('date', from).lte('date', to); return account ? r.eq('account_id', account) : r; });
@@ -103,6 +118,8 @@ const fromDb = (row) => (row.due_time ? { ...row, due_time: row.due_time.slice(0
 
 /** Dados de exemplo: ficam só na memória e somem ao fechar. */
 export class DemoCrmStore {
+  demo = true;
+  photoBase = '';
   constructor() {
     const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
     const order = (id, client, n, status, items, x = {}) => ({
@@ -136,6 +153,9 @@ export class DemoCrmStore {
       accounts: [['a1', 'banco', 'Conta PJ', 184050], ['a2', 'caixa', 'Dinheiro em caixa', 12000]].map(([id, type, name, initial_cents]) => ({ id, type, name, initial_cents, initial_date: isoDate(day(-60)) })),
       categories: missingCategories('confeitaria', []).map((c, i) => ({ id: `k${i}`, ...c })),
       csv_templates: [],
+      menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Encomendas com 3 dias de antecedência.', whatsapp: '(31) 90000-0000', show_prices: true, published: false }],
+      menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, ''], ['Brownie clássico', '', 800, 'unidade']]
+        .map(([name, description, price_cents, price_per], position) => ({ id: `p${position}`, name, description, price_cents, price_per, photo: '', visible: true, position })),
       statement_imports: [{ id: 'i1', account_id: 'a1', file_name: 'extrato-exemplo.ofx', date_from: isoDate(day(-38)), date_to: isoDate(day(-1)), new_count: bank.length, duplicate_count: 0, balance_cents: null }],
       bank_lines: markDuplicates(bank.map(([n, description, v]) => ({ date: isoDate(day(n)), description, cents: Math.round(v * 100), fitid: null })), [], 'ofx')
         .map(({ cents, duplicate, ...l }, i) => ({ id: `b${i}`, account_id: 'a1', import_id: 'i1', source: 'ofx', amount_cents: cents, category_id: null, status: bank[i][3] === 'igual' ? 'conciliado' : bank[i][3] ? 'classificado' : 'pendente', demo: bank[i][3], ...l })),
@@ -170,7 +190,9 @@ export class DemoCrmStore {
   }
   async load() { return structuredClone(this.data); }
   async save(table, row) { this.data[table] = [...this.data[table].filter((x) => x.id !== row.id), row]; return row; }
-  async saveMany(table, rows) { this.data[table] = [...this.data[table], ...rows]; return rows; }
+  async saveMany(table, rows) { this.data[table] = [...this.data[table].filter((x) => !rows.some((r) => r.id === x.id)), ...rows]; return rows; }
+  async savePhoto(blob) { return URL.createObjectURL(blob); }
+  async removePhoto(url) { URL.revokeObjectURL(url); }
   async patch(table, id, changes) { const row = { ...this.data[table].find((x) => x.id === id), ...changes }; return this.save(table, row); }
   async remove(table, id) { this.data[table] = this.data[table].filter((x) => x.id !== id); }
   async saveSettings(s) { this.data.settings = s; }

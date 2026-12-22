@@ -5,6 +5,7 @@ import CashView, { EntryForm } from './CashView.jsx';
 import { AccountForm, CategoryForm, SetupForm } from './finance/SetupView.jsx';
 import ClientsView, { ClientForm } from './ClientsView.jsx';
 import HomeView from './HomeView.jsx';
+import MenuView, { MenuForm, MenuItemForm } from './MenuView.jsx';
 import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
@@ -15,7 +16,7 @@ import { CANCELED } from '../lib/crm.js';
 export default function CrmSection({ store, view, readOnly, onGo }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category', row }
+  const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_item', row }
   const loadedAt = useRef(0);
   const writes = useRef(0); // uma leitura iniciada antes de uma gravação não pode apagar o resultado dela
 
@@ -67,7 +68,7 @@ export default function CrmSection({ store, view, readOnly, onGo }) {
   const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
   const openDrawer = (kind, row) => setDrawer({ kind, row });
   const shared = { ...data, readOnly, openOrder, openCancel, openClient, patchOrder };
-  const form = { ...data, row: drawer?.row, onSave: save, onSaveMany: saveMany, onPatch: patch, onArchive: archive, onRemove: remove, onClose: () => setDrawer(null) };
+  const form = { ...data, store, row: drawer?.row, onSave: save, onSaveMany: saveMany, onPatch: patch, onArchive: archive, onRemove: remove, onClose: () => setDrawer(null) };
 
   return (
     <main className="main">
@@ -85,12 +86,15 @@ export default function CrmSection({ store, view, readOnly, onGo }) {
           {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView {...shared} />}
           {view === 'clients' && <ClientsView {...shared} />}
+          {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {drawer?.kind === 'order' && <OrderForm {...form} onCancelOrder={openCancel} />}
           {drawer?.kind === 'cancel' && <CancelForm {...form} />}
           {drawer?.kind === 'canceled' && <CanceledForm {...form} />}
           {drawer?.kind === 'client' && <ClientForm {...form} />}
           {drawer?.kind === 'entry' && <EntryForm {...form} />}
+          {drawer?.kind === 'menu' && <MenuForm {...form} />}
+          {drawer?.kind === 'menu_item' && <MenuItemForm {...form} />}
           {drawer?.kind === 'setup' && <SetupForm {...form} />}
           {drawer?.kind === 'account' && <AccountForm {...form} />}
           {drawer?.kind === 'category' && <CategoryForm {...form} />}

@@ -127,3 +127,52 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
   /* campos menores que 16px fazem o iPhone dar zoom na página */
   .field input, .field select, textarea, .crm-item input, .search input, .limit select, .limit .limit-value { font-size: 16px; }
 }
+
+/* ---------- cardápio ---------- */
+.menu-start { display: grid; gap: 14px; justify-items: start; max-width: 620px; }
+.menu-start p, .menu-start h1, .menu-status p { margin: 0; }
+.menu-start > svg { color: var(--brand); }
+.menu-status { display: grid; gap: 12px; padding: 18px 20px; }
+.menu-status-text { display: flex; gap: 8px 12px; align-items: center; flex-wrap: wrap; }
+.menu-status > p:empty { display: none; }
+.menu-link { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: var(--r-sm); padding: 9px 12px; font-size: 16px; text-overflow: ellipsis; }
+.menu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.menu-list li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); }
+.menu-list li.off .menu-thumb, .menu-list li.off strong { opacity: 0.55; }
+.menu-list-text { flex: 1 1 160px; min-width: 0; display: grid; overflow-wrap: anywhere; }
+.menu-list .inline { flex-wrap: nowrap; gap: 4px; }
+.menu-thumb, .menu-photo { display: grid; place-items: center; overflow: hidden; background: var(--brand-soft); color: var(--brand); }
+.menu-thumb { flex: none; width: 52px; height: 52px; border-radius: var(--r-sm); }
+.menu-thumb img, .menu-photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.crm-form .grid-2:has(small) { align-items: start; }
+.menu-pick { display: flex; gap: 14px; align-items: center; }
+.menu-pick .menu-photo { flex: none; width: 112px; height: 112px; border-radius: var(--r-md); }
+.menu-pick-actions { display: grid; justify-items: start; }
+.menu-pick .btn:focus-within { box-shadow: var(--focus); }
+
+/* como a cliente vê */
+.menu-page { max-width: 980px; margin: 0 auto; padding: 32px 16px 56px; }
+.menu-page-note { display: grid; gap: 12px; justify-items: center; text-align: center; }
+.menu-page-note h1, .menu-page-note p { margin: 0; }
+.menu-show { display: grid; gap: 26px; }
+.menu-show-head { display: grid; gap: 12px; justify-items: center; text-align: center; overflow-wrap: anywhere; }
+.menu-show-head h1 { margin: 0; font-size: clamp(26px, 6vw, 36px); line-height: 1.15; }
+.menu-show-head p { margin: 0; max-width: 52ch; white-space: pre-line; color: var(--ink-2); }
+.menu-show-empty { text-align: center; }
+.menu-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
+.menu-card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+.menu-card .menu-photo { aspect-ratio: 1; }
+.menu-card-text { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; overflow-wrap: anywhere; }
+.menu-card-text h2, .menu-card-text p { margin: 0; }
+.menu-card-text h2 { font-size: 16px; line-height: 1.3; }
+.menu-price { font-weight: 700; }
+.menu-card-text .btn { margin-top: auto; }
+.menu-preview { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); }
+.menu-preview-bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; background: var(--ink); color: #fff; }
+
+@media (max-width: 600px) {
+  .menu-list li { flex-wrap: wrap; }
+  .menu-list .inline { flex-basis: 100%; justify-content: flex-end; }
+  .menu-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .menu-card-text { padding: 11px; }
+}
