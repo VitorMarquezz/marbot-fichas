@@ -17,6 +17,7 @@ const BOX = [
   ['recipePrice', ['preco de venda final da receita']],
   ['card', ['taxa do cartao', 'taxa cartao']],
   ['profit', ['lucro da receita']],
+  ['unitProfit', ['lucro por unidade']],
 ];
 
 const num = (v) => {
@@ -40,6 +41,30 @@ export function readBox(rows, from = 0, to = rows.length) {
     }
   }
   return box;
+}
+
+/** Receitas gravadas antes de existir a linha "Lucro por unidade": têm o lucro da receita, mas não o de cada unidade. */
+export const lacksUnitProfit = (f) => f.totals.profit != null && f.totals.unitProfit === undefined;
+
+/**
+ * Onde pôr a linha "Lucro por unidade" nas receitas que não a têm, de baixo para cima (assim uma linha nova não muda as de cima).
+ * insert: a linha de baixo já tem dono (outra receita, a linha em branco que separa ou algo escrito à mão), então entra uma linha nova.
+ * @returns {{profitRow:number, yieldRow:number, insert:boolean}[]} números de linha da planilha
+ */
+export function unitProfitPlan(rows) {
+  const plan = [];
+  for (const f of parseFichas(rows).filter(lacksUnitProfit)) {
+    const find = (label) => {
+      for (let r = f.row; r <= f.lastRow; r++) if (norm((rows[r - 1] || [])[H]).startsWith(label)) return r;
+      return 0;
+    };
+    const profitRow = find('lucro da receita');
+    const yieldRow = find('rendimento');
+    if (!profitRow || !yieldRow) continue;
+    const below = rows[profitRow] || [];
+    plan.push({ profitRow, yieldRow, insert: profitRow >= f.lastRow || !!(txt(below[H]) || txt(below[I])) });
+  }
+  return plan.reverse();
 }
 
 /** @param {any[][]} rows valores de B1:I (linha 1 = índice 0) */

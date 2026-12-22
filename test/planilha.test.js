@@ -61,7 +61,7 @@ class FakeSheet extends SheetsClient {
         const t = this.byId(a.range.sheetId);
         for (let y = a.range.startRowIndex; y < Math.min(a.range.endRowIndex ?? Infinity, t.rows.length); y++) if ((a.range.startColumnIndex ?? 0) <= 1) t.rows[y].note = a.cell.note || '';
       }
-      if (k === 'updateCells') this.byId(a.start.sheetId).rows[a.start.rowIndex][a.start.columnIndex] = a.rows[0].values[0].userEnteredValue.stringValue;
+      if (k === 'updateCells') a.rows[0].values.forEach(({ userEnteredValue: v }, i) => { this.byId(a.start.sheetId).rows[a.start.rowIndex][a.start.columnIndex + i] = v.stringValue ?? v.formulaValue; });
     }));
   }
   async loadTabNotes(title) {
@@ -230,4 +230,53 @@ test('embalagens: cadastrar, editar e remover sem mexer nos ingredientes', async
   await s.removePackaging(6, 'Caixa 4 doces');
   assert.deepEqual(rows[5].slice(6), ['Fita de cetim', 10, 8.5]);
   assert.deepEqual(rows[5].slice(1, 5), ['Açúcar', 1000, 'g', 5]);
+});
+
+/** Tira a linha "Lucro por unidade", como nas receitas gravadas antes dela existir. */
+function oldSheet(s) {
+  const { rows } = s.tabs[0];
+  for (let y = rows.length - 1; y >= 0; y--) {
+    if (rows[y][7] !== 'LUCRO POR UNIDADE') continue;
+    if (rows[y].slice(1, 7).some(Boolean)) { rows[y][7] = ''; rows[y][8] = ''; } else rows.splice(y, 1);
+  }
+  // os valores calculados pela planilha: aqui basta o lucro ter um número
+  rows.forEach((r) => { if (r[7] === 'LUCRO DA RECEITA') r[8] = 24; });
+}
+
+test('receita nova já sai com o lucro por unidade: lucro da receita ÷ rendimento', async () => {
+  const s = await sheet();
+  for (const f of s.fichas('BISCOITOS')) {
+    const row = s.tabs[0].rows[f.row - 1 + 14];
+    assert.deepEqual([row[7], row[8]], ['LUCRO POR UNIDADE', `=IFERROR(I${f.row + 13}/I${f.row + 5})`]);
+  }
+});
+
+test('receitas antigas ganham o lucro por unidade, sem perder nada e sem repetir', async () => {
+  const s = await sheet();
+  oldSheet(s);
+  const before = s.fichas('BISCOITOS');
+  assert.ok(before.every((f) => f.totals.unitProfit === undefined));
+  assert.equal(await s.addUnitProfit('BISCOITOS', 1), 3);
+  const now = s.fichas('BISCOITOS');
+  assert.deepEqual(now.map((f) => [f.name, f.ingredients.length]), before.map((f) => [f.name, f.ingredients.length]));
+  for (const f of now) {
+    const at = (k) => s.tabs[0].rows[f.row - 1 + k];
+    assert.equal(at(13)[7], 'LUCRO DA RECEITA');
+    assert.deepEqual([at(14)[7], at(14)[8]], ['LUCRO POR UNIDADE', `=IFERROR(I${f.row + 13}/I${f.row + 5})`]);
+  }
+  // continua uma linha em branco entre uma receita e a outra
+  assert.ok(now.slice(1).every((f) => s.tabs[0].rows[f.row - 2].slice(1, 9).every((v) => !v)));
+  s.calls = 0;
+  assert.equal(await s.addUnitProfit('BISCOITOS', 1), 0);
+  assert.equal(s.calls, 0);
+});
+
+test('receita antiga editada no app também ganha a linha, sem encostar na próxima', async () => {
+  const s = await sheet();
+  oldSheet(s);
+  await s.rewriteFicha('BISCOITOS', 1, s.fichas('BISCOITOS')[1], { ...recipe('Meio', 2), packaging: [] }, 'ptbr');
+  const now = s.fichas('BISCOITOS');
+  assert.deepEqual(now.map((f) => f.name), ['Antes', 'Meio', 'Depois']);
+  assert.equal(s.tabs[0].rows[now[1].row - 1 + 14][7], 'LUCRO POR UNIDADE');
+  assert.ok(s.tabs[0].rows[now[2].row - 2].slice(1, 9).every((v) => !v));
 });

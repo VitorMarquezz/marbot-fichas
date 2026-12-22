@@ -118,7 +118,7 @@ export class DemoClient {
     const rows = values.map((r) => r.map((v) => (typeof v === 'string' && v.startsWith('=') ? '' : v)));
     c.lines.forEach((l, i) => { const r = rows[layout.firstIng - layout.R + i]; r[2] = l.price ?? ''; r[3] = l.pack ?? ''; r[4] = l.cost; });
     c.packLines.forEach((l, i) => { const r = rows[layout.firstPack - layout.R + i]; r[2] = l.price ?? ''; r[3] = l.pack ?? ''; r[4] = l.cost; });
-    const box = { 1: c.ingCost, 2: c.loss, 3: c.fixed, 4: c.packaging, 5: f.yieldUnits, 7: c.total, 8: c.unit, 9: c.margin, 10: c.sale, 11: c.recipe, 12: c.cardFee, 13: c.profit };
+    const box = { 1: c.ingCost, 2: c.loss, 3: c.fixed, 4: c.packaging, 5: f.yieldUnits, 7: c.total, 8: c.unit, 9: c.margin, 10: c.sale, 11: c.recipe, 12: c.cardFee, 13: c.profit, 14: c.unitProfit };
     Object.entries(box).forEach(([k, v]) => { rows[Number(k)][7] = v; });
     return rows;
   }

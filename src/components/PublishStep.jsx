@@ -65,6 +65,7 @@ export function ResultStep({ result, draft, spreadsheetUrl, onNew, onSeeTab }) {
         <div><dt>Custo dos ingredientes</dt><dd>{money(t.ingredients)}</dd></div>
         <div className="hero-num"><dt>Preço de venda por unidade</dt><dd>{money(t.unitPrice)}</dd></div>
         <div><dt>Preço da receita</dt><dd>{money(t.recipePrice)}</dd></div>
+        <div><dt>Lucro por unidade</dt><dd>{money(t.yieldUnits ? t.profit / t.yieldUnits : 0)}</dd></div>
         <div><dt>Lucro total</dt><dd>{money(t.profit)}</dd></div>
       </dl>
 

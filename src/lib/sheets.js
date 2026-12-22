@@ -1,7 +1,7 @@
 import { sheetsRequest } from './google.js';
 import { missingTabs, newSpreadsheet, prepareRequests, recipeTabRequests } from './newSheet.js';
-import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, methodFromNote, noteWithMethod, quoteTab } from './formulas.js';
-import { parseFichas, readBox } from './browse.js';
+import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, methodFromNote, noteWithMethod, quoteTab, UNIT_PROFIT, unitProfitFormula } from './formulas.js';
+import { parseFichas, readBox, unitProfitPlan } from './browse.js';
 import { assertOnline, cacheGet, cacheSet, isNetworkError, setOffline } from './net.js';
 
 // Linhas fixas da aba PARÂMETROS
@@ -307,6 +307,20 @@ export class SheetsClient {
     if (diff < 0) before.push({ deleteDimension: { range: { sheetId, dimension: 'ROWS', startIndex: L.end, endIndex: oldLast } } });
     await this.formatFicha({ sheetId, layout, before, note });
     return { layout, syntax: usedSyntax };
+  }
+
+  /** Acrescenta a linha "Lucro por unidade" nas receitas da aba que não a têm, num pedido só. Repetir não duplica. @returns {Promise<number>} quantas receitas mudaram */
+  async addUnitProfit(tab, sheetId) {
+    assertOnline();
+    const plan = unitProfitPlan(await this.loadTabRows(tab));
+    const cells = (row) => ({ sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: 7, endColumnIndex: 9 });
+    const reqs = plan.flatMap(({ profitRow, yieldRow, insert }) => [
+      ...(insert ? [{ insertDimension: { range: { sheetId, dimension: 'ROWS', startIndex: profitRow, endIndex: profitRow + 1 }, inheritFromBefore: true } }] : []),
+      { copyPaste: { source: cells(profitRow), destination: cells(profitRow + 1), pasteType: 'PASTE_FORMAT' } },
+      { updateCells: { start: { sheetId, rowIndex: profitRow, columnIndex: 7 }, rows: [{ values: [{ userEnteredValue: { stringValue: UNIT_PROFIT } }, { userEnteredValue: { formulaValue: unitProfitFormula(profitRow, yieldRow) } }] }], fields: 'userEnteredValue' } },
+    ]);
+    if (reqs.length) await this.batch(reqs);
+    return plan.length;
   }
 
   // ---------- aba de ingredientes ----------

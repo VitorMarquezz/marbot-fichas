@@ -4,7 +4,7 @@ App da confeitaria, no Windows (**Electron.js**, versão portátil) e no navegad
 
 Ele também cadastra receitas na planilha de precificação **Claude Marbot** (Google Sheets), com leitura da receita sem IA.
 
-Na seção **Planilha**, cada aba vira um botão no topo e as receitas aparecem em cartões que abrem com a ficha completa (ingredientes, custo, venda e lucro de cada unidade e lucro total da receita).
+Na seção **Planilha**, cada aba vira um botão no topo e as receitas aparecem em cartões que abrem com a ficha completa (ingredientes, custo, venda e lucro de cada unidade e lucro total da receita). A lista já mostra o preço e o lucro de 1 unidade. Na planilha do Google, a ficha tem a linha **LUCRO POR UNIDADE**; se as receitas antigas ainda não a tiverem, o app oferece o botão **Colocar em todas as receitas**.
 
 No menu, **Ingredientes** mostra preços e embalagens, e **Parâmetros** mostra os valores que entram no preço.
 

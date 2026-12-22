@@ -9,9 +9,14 @@
 //  R+4  Embalagens                   R+11 PREÇO DE VENDA FINAL DA RECEITA
 //  R+5  Rendimento                   R+12 Taxa do cartão
 //  R+6  Contas Finais                R+13 LUCRO DA RECEITA
+//                               R+14 LUCRO POR UNIDADE
 
 const COL = { B: 0, C: 1, D: 2, E: 3, F: 4, G: 5, H: 6, I: 7 };
-export const BOX_ROWS = { ingredients: 1, loss: 2, fixed: 3, packaging: 4, yieldUnits: 5, total: 7, unitCost: 8, margin: 9, unitPrice: 10, recipePrice: 11, card: 12, profit: 13 };
+export const BOX_ROWS = { ingredients: 1, loss: 2, fixed: 3, packaging: 4, yieldUnits: 5, total: 7, unitCost: 8, margin: 9, unitPrice: 10, recipePrice: 11, card: 12, profit: 13, unitProfit: 14 };
+
+export const UNIT_PROFIT = 'LUCRO POR UNIDADE';
+/** Sem separador de argumentos, para valer em planilha de qualquer idioma. Sem rendimento, fica em branco. */
+export const unitProfitFormula = (profitRow, yieldRow) => `=IFERROR(I${profitRow}/I${yieldRow})`;
 
 /** @param {number} nPack linhas de embalagem (no mínimo 1) */
 export function fichaLayout(startRow, nIngredients, nPack = 3) {
@@ -23,7 +28,7 @@ export function fichaLayout(startRow, nIngredients, nPack = 3) {
   const M = R + 2 + n; // linha "Embalagem"
   const firstPack = M + 1;
   const lastPack = M + p;
-  const end = Math.max(lastPack, R + 13);
+  const end = Math.max(lastPack, R + BOX_ROWS.unitProfit);
   return { R, n, p, firstIng, lastIng, M, firstPack, lastPack, end };
 }
 
@@ -97,6 +102,7 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
     ['PREÇO DE VENDA FINAL DA RECEITA', `=${I(10)}*${I(5)}`],
     ['Taxa do cartão', `=${I(11)}*${P}!$C$6`],
     ['LUCRO DA RECEITA', `=${I(11)}-${I(7)}-${I(12)}`],
+    [UNIT_PROFIT, unitProfitFormula(R + BOX_ROWS.profit, R + BOX_ROWS.yieldUnits)],
   ];
   box.forEach(([label, val], k) => {
     set(R + k, 'H', label);
@@ -153,7 +159,7 @@ export function buildFichaRequests({ sheetId, layout, ingredientsTab = 'INGREDIE
   for (const [a, b] of [[firstIng, lastIng], [firstPack, lastPack]]) {
     reqs.push(fmt(a, b, D, money), fmt(a, b, E, int), fmt(a, b, F, money));
   }
-  reqs.push(fmt(R + 1, R + 4, I, money), fmt(R + 5, R + 5, I, int), fmt(R + 7, R + 8, I, money), fmt(R + 9, R + 9, I, pct), fmt(R + 10, R + 13, I, money));
+  reqs.push(fmt(R + 1, R + 4, I, money), fmt(R + 5, R + 5, I, int), fmt(R + 7, R + 8, I, money), fmt(R + 9, R + 9, I, pct), fmt(R + 10, R + 14, I, money));
   if (note != null) reqs.push({ repeatCell: { range: rowRange(R, R, B, B + 1), cell: { note }, fields: 'note' } });
   return reqs;
 }

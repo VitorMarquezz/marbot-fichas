@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { costParts, money, qtyFmt, unitSummary } from '../lib/costs.js';
+import { lacksUnitProfit } from '../lib/browse.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
 import FichaEditor from './FichaEditor.jsx';
@@ -78,6 +79,22 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
     await load(true);
   }
 
+  const [adding, setAdding] = useState(false);
+  /** Põe a linha "Lucro por unidade" nas receitas antigas de todas as abas da planilha do Google. */
+  async function addUnitProfit() {
+    setAdding(true);
+    try {
+      for (const t of catalog.tabs) await client.addUnitProfit(t.title, t.sheetId);
+    } catch (e) {
+      onError(e.message);
+    } finally {
+      setOpen(new Set()); // as linhas mudaram de lugar
+      setCache({});
+      await load(true);
+      setAdding(false);
+    }
+  }
+
   if (!catalog) {
     return <section className="panel browser-empty"><span className="spinner" aria-hidden="true" /> Lendo a planilha…</section>;
   }
@@ -126,7 +143,13 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
         <ParamsView params={catalog.params} tabs={catalog.tabs} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} storageKey={settings.demo ? 'demo' : settings.spreadsheetId} />
       ) : tab?.isIngredients ? (
         <IngredientsView catalog={catalog} query={query} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
-      ) : (
+      ) : (<>
+        {!readOnly && fichas.some(lacksUnitProfit) && (
+          <div className="unit-profit-add">
+            <p>Na planilha do Google, algumas receitas ainda não mostram o lucro de 1 unidade.</p>
+            <button className="btn small" onClick={addUnitProfit} disabled={adding || loading}>{adding ? 'Colocando…' : 'Colocar em todas as receitas'}</button>
+          </div>
+        )}
         <ul className="fichas">
           {filtered.map((f) => {
             const key = `${active}:${f.row}`;
@@ -136,7 +159,10 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
                 <button className="ficha-head" aria-expanded={isOpen} onClick={() => toggle(key)}>
                   <span className="ficha-name">{f.name}</span>
                   {f.hasErrors && <span className="tag bad">com erro</span>}
-                  <span className="ficha-price">{f.totals.unitPrice != null ? <>{money(f.totals.unitPrice)}<small>/un.</small></> : null}</span>
+                  <span className="ficha-price">
+                    {f.totals.unitPrice != null && <>{money(f.totals.unitPrice)}<small>/un.</small></>}
+                    <UnitProfit v={unitSummary(f.totals).profit} />
+                  </span>
                   <span className="ficha-toggle" aria-hidden="true" />
                 </button>
                 {isOpen && <FichaBody f={f} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />}
@@ -150,7 +176,7 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
           )}
           {loading && !cache[active] && <li className="browser-empty"><span className="spinner" aria-hidden="true" /> Carregando receitas…</li>}
         </ul>
-      )}
+      </>)}
     </div>
   );
 }
@@ -263,6 +289,9 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
     </div>
   );
 }
+
+/** Lucro de 1 unidade no cartão fechado da receita. */
+const UnitProfit = ({ v }) => (v == null ? null : <span className={`ficha-gain ${v < 0 ? 'loss' : ''}`}>{v < 0 ? 'Prejuízo' : 'Lucro'} {money(Math.abs(v))}<small>/un.</small></span>);
 
 const shown = (v) => (v == null ? '—' : money(v));
 

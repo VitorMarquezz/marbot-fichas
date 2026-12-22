@@ -100,7 +100,8 @@ export function computeCosts(ingredients, catalog, yieldUnits, opts = {}) {
   const recipe = sale * y;
   const cardFee = recipe * card;
   const profit = recipe - total - cardFee;
-  return { lines, packLines, ingCost, loss, fixed, packaging, total, unit, sale, recipe, cardFee, profit, lossPct, fixedPer, margin, card };
+  const unitProfit = y ? profit / y : 0;
+  return { lines, packLines, ingCost, loss, fixed, packaging, total, unit, sale, recipe, cardFee, profit, unitProfit, lossPct, fixedPer, margin, card };
 }
 
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
