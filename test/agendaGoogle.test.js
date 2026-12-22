@@ -1,7 +1,7 @@
 // Encomendas no Google Agenda, com um Google Agenda de mentira.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAgendaSync, eventId, orderEvent, planSync, wantedEvents } from '../src/lib/googleAgenda.js';
+import { createAgendaSync, eventId, myEventsOn, orderEvent, planSync, readMyEvents, wantedEvents } from '../src/lib/googleAgenda.js';
 
 const TODAY = '2026-12-22';
 const id = (n) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -144,4 +144,41 @@ test('se a leitura das encomendas falhar, nada é apagado', async () => {
   await g.sync.sync();
   const broken = createAgendaSync({ link: { read: async () => g.state.saved }, load: async () => { throw new Error('sem internet'); }, request: async ({ method }) => { assert.equal(method, 'GET'); return { status: 200, body: '{"items":[{"id":"x"}]}' }; } });
   await assert.rejects(broken.sync(), /sem internet/);
+});
+
+test('compromissos: hora local, dia todo, vários dias, páginas, e sem recusados nem cancelados', async () => {
+  const local = (d, h) => new Date(2026, 11, d, h).toISOString();
+  const items = [
+    { id: 'a', summary: 'Dentista', start: { dateTime: local(22, 14) }, end: { dateTime: local(22, 15) }, htmlLink: 'https://www.google.com/calendar/event?eid=a' },
+    { id: 'b', start: { date: '2026-12-24' }, end: { date: '2026-12-26' }, htmlLink: 'javascript:alert(1)' },
+    { id: 'c', summary: 'Festa', start: { dateTime: local(27, 20) }, end: { dateTime: local(28, 0) } },
+    { id: 'd', summary: 'Recusado', start: { date: '2026-12-22' }, end: { date: '2026-12-23' }, attendees: [{ self: true, responseStatus: 'declined' }] },
+    { id: 'e', summary: 'Cancelado', status: 'cancelled', start: { date: '2026-12-22' }, end: { date: '2026-12-23' } },
+  ];
+  const seen = [];
+  const events = await readMyEvents(async ({ method, path }) => {
+    const u = new URL(`https://x${path}`);
+    seen.push([method, u.pathname]);
+    const second = u.searchParams.get('pageToken');
+    return { status: 200, body: JSON.stringify(second ? { items: items.slice(2) } : { items: items.slice(0, 2), nextPageToken: 'p2' }) };
+  }, '2026-12-01', '2026-12-31');
+  assert.deepEqual(seen, [['GET', '/primary/events'], ['GET', '/primary/events']]);
+  assert.deepEqual(events.map((e) => [e.id, e.title, e.from, e.to, e.time]), [
+    ['a', 'Dentista', '2026-12-22', '2026-12-22', '14:00'], ['b', 'Compromisso sem título', '2026-12-24', '2026-12-25', ''], ['c', 'Festa', '2026-12-27', '2026-12-27', '20:00'],
+  ]);
+  assert.equal(events[1].link, '');
+  assert.deepEqual(myEventsOn(events, '2026-12-25').map((e) => e.id), ['b']);
+});
+
+test('compromissos: sem a permissão de leitura, o aviso explica', async () => {
+  await assert.rejects(readMyEvents(async () => ({ status: 403, body: '{"error":{"errors":[{"reason":"insufficientPermissions"}]}}' }), TODAY, TODAY), (e) => e.code === 'read-denied');
+});
+
+test('a escolha de ver os compromissos continua guardada depois de atualizar', async () => {
+  const g = fake({ orders: [order(1)] });
+  await g.sync.sync();
+  await g.sync.showMine(true);
+  g.calendars.clear();
+  await g.sync.sync();
+  assert.deepEqual([g.state.saved.on, g.state.saved.read], [true, true]);
 });

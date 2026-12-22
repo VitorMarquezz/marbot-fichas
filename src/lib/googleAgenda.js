@@ -79,6 +79,49 @@ const REASONS = {
   quotaExceeded: 'O Google pediu para ir mais devagar. Tente de novo mais tarde.',
 };
 
+const asker = (request) => async (method, path, body, accept = []) => {
+  const res = await request({ method, path, body: body && JSON.stringify(body) });
+  let data = {};
+  try { data = JSON.parse(res.body || '{}'); } catch { /* resposta sem conteúdo */ }
+  if ((res.status >= 200 && res.status < 300) || accept.includes(res.status)) return { status: res.status, data };
+  throw fail('google', REASONS[data.error?.errors?.[0]?.reason] || `O Google Agenda não aceitou (erro ${res.status}). Tente de novo.`);
+};
+
+/**
+ * Compromissos da agenda principal da pessoa entre dois dias, só para mostrar. Nada disto é guardado.
+ * @returns {Promise<object[]>} [{ id, title, from, to, time, link }] com dias como "2026-12-22"; `to` entra na conta; time vazio = dia inteiro
+ */
+export async function readMyEvents(request, from, to) {
+  const ask = asker(request);
+  const out = [];
+  let page = '';
+  do {
+    const q = new URLSearchParams({
+      timeMin: parseDate(from).toISOString(), timeMax: parseDate(shift(to, 1)).toISOString(), singleEvents: 'true', orderBy: 'startTime', maxResults: '250',
+      fields: 'nextPageToken,items(id,summary,status,eventType,start,end,htmlLink,attendees(self,responseStatus))', ...(page ? { pageToken: page } : {}),
+    });
+    const { status, data } = await ask('GET', `/primary/events?${q}`, undefined, [403]);
+    if (status === 403 && data.error?.errors?.[0]?.reason in REASONS) throw fail('google', REASONS[data.error.errors[0].reason]);
+    if (status === 403) throw fail('read-denied', 'O Google não liberou a leitura dos seus compromissos. Marque essa permissão na página do Google e tente de novo.');
+    out.push(...(data.items || []));
+    page = data.nextPageToken || '';
+  } while (page);
+  return out
+    .filter((e) => e.status !== 'cancelled' && e.eventType !== 'workingLocation' && !e.attendees?.some((a) => a.self && a.responseStatus === 'declined'))
+    .map(myEvent);
+}
+
+function myEvent({ id, summary, start, end, htmlLink = '' }) {
+  const base = { id, title: summary || 'Compromisso sem título', link: htmlLink.startsWith('https://') ? htmlLink : '' };
+  if (start.date) return { ...base, from: start.date, to: end.date > start.date ? shift(end.date, -1) : start.date, time: '' }; // o Google conta o fim como o dia seguinte
+  const a = new Date(start.dateTime);
+  const b = new Date(end.dateTime);
+  const last = b > a ? new Date(b - 1) : a; // terminar à meia-noite não ocupa o outro dia
+  return { ...base, from: isoDate(a), to: isoDate(last), time: `${pad(a.getHours())}:${pad(a.getMinutes())}` };
+}
+
+export const myEventsOn = (events, day) => events.filter((e) => e.from <= day && e.to >= day);
+
 /**
  * @param {object} o
  * @param {(req:{path?:string, method?:string, body?:string})=>Promise<{status:number, body:string}>} o.request pedido a /calendar/v3/calendars
@@ -87,14 +130,7 @@ const REASONS = {
  */
 export function createAgendaSync({ request, link, load, timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone, today }) {
   let queue = Promise.resolve();
-
-  async function ask(method, path, body, accept = []) {
-    const res = await request({ method, path, body: body && JSON.stringify(body) });
-    let data = {};
-    try { data = JSON.parse(res.body || '{}'); } catch { /* resposta sem conteúdo */ }
-    if ((res.status >= 200 && res.status < 300) || accept.includes(res.status)) return { status: res.status, data };
-    throw fail('google', REASONS[data.error?.errors?.[0]?.reason] || `O Google Agenda não aceitou (erro ${res.status}). Tente de novo.`);
-  }
+  const ask = asker(request);
 
   /** Eventos do Fornada no calendário, ou null se o calendário não existe mais (ou é de outra conta Google). */
   async function list(calendar) {
@@ -118,7 +154,7 @@ export function createAgendaSync({ request, link, load, timeZone = Intl.DateTime
       id = (await ask('POST', '', { summary: CALENDAR_NAME, timeZone })).data.id;
       existing = [];
     }
-    if (id !== saved?.id || !saved.on) await link.write({ id, on: true });
+    if (id !== saved?.id || !saved.on) await link.write({ ...saved, id, on: true });
     const base = `/${encodeURIComponent(id)}/events`;
 
     // As encomendas são lidas depois da agenda: assim, um evento sem encomenda é mesmo de uma encomenda apagada,
@@ -142,6 +178,8 @@ export function createAgendaSync({ request, link, load, timeZone = Intl.DateTime
   return {
     /** Leva as encomendas para o Google. Uma vez de cada: duas ao mesmo tempo poderiam criar dois calendários. */
     sync: () => { const next = queue.then(run); queue = next.catch(() => {}); return next; },
+    /** Lembra, na conta, se a pessoa quer ver os compromissos dela no Fornada. */
+    async showMine(read) { await link.write({ ...await link.read(), read }); },
     /** Para de enviar. O calendário e o que já está nele ficam no Google. */
     async stop() {
       const saved = await link.read();

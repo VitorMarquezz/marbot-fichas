@@ -51,7 +51,8 @@ Para trocar de planilha ou desconectar, vá até o fim da tela **Planilha**, em 
 Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu Google um calendário chamado **Fornada: encomendas** e coloca lá cada encomenda, com o cliente, os produtos, a hora e o endereço da entrega. Alergias, observações, telefone e valores não vão.
 
 - Com o Fornada aberto, as mudanças vão sozinhas. Mais ou menos a cada hora o Google pede para confirmar: clique em **Atualizar**.
-- O caminho é só do Fornada para o Google. O que você mudar no Google não muda no app.
+- As encomendas vão só do Fornada para o Google. Se você mudar uma encomenda no Google, ela não muda no app.
+- Para ver também os seus compromissos no Fornada, marque **Mostrar aqui os compromissos do meu Google Agenda**. É só leitura, da sua agenda principal, e nada fica guardado. O Google pede mais uma permissão.
 - Vão as encomendas dos últimos 30 dias em diante. Encomenda apagada no Fornada sai do Google na próxima atualização.
 - **Desligar** para o envio e deixa o que já está lá. Para tirar tudo, apague o calendário no Google Agenda.
 - Desconectar a planilha retira a autorização do Fornada no Google, e isso inclui a da agenda. Se acontecer, clique em **Atualizar** na Agenda.
@@ -61,7 +62,7 @@ Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu G
 1. Acesse **https://console.cloud.google.com**. No topo, clique no seletor de projeto → **Novo projeto** → nome "Fornada" → **Criar**. Confira que esse projeto está selecionado.
 2. Menu ☰ → **APIs e serviços → Biblioteca** → ative **Google Sheets API**, **Google Picker API** (é a tela de escolher a planilha) e **Google Calendar API** (a agenda).
 3. Menu ☰ → **Google Auth Platform** → **Começar**: nome do app `Fornada`, seu e-mail de suporte, público **Externo**, seu e-mail de contato → **Criar**.
-4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha), `.../auth/calendar.app.created` (só os calendários criados pelo app) e `openid`, `email` e `profile` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
+4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha), `.../auth/calendar.app.created` (só os calendários criados pelo app), `.../auth/calendar.events.owned.readonly` (ver os compromissos, só para quem pedir) e `openid`, `email` e `profile` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
 5. Em **Público-alvo**, clique em **Publicar app**. Em "Teste", só entram até 100 pessoas cadastradas à mão, e o Google desliga cada uma depois de 7 dias.
 6. Em **Clientes → Criar cliente**: tipo **App para computador**. Copie o ID e a chave secreta.
 7. Escolha um lugar para colocar os dois:

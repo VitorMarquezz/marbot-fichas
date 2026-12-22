@@ -103,6 +103,10 @@ test('site: a agenda usa permissão e acesso separados da planilha, e só fala c
   assert.equal(s.log.api[0][0], 'https://www.googleapis.com/calendar/v3/calendars/x/events');
   for (const path of ['/../users/me/calendarList', 'X/events', '/../../../drive/v3/files']) await assert.rejects(s.google.calendars({ path }), /não permitido/);
   await assert.rejects(site({ kind: 'calendar' }).google.connect(), /permissão da agenda/);
+  assert.equal(s.google.status().read, false); // ver os compromissos é um pedido à parte
+  await s.google.connect({ read: true });
+  assert.equal(s.log.opened[1].get('scope'), `${AGENDA} https://www.googleapis.com/auth/calendar.events.owned.readonly`);
+  assert.equal(s.google.status().read, true);
 });
 
 test('função: retira a autorização, mesmo que ela já não valha', async () => {

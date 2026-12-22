@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { birthdaysOn, byDue, dayLoad, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
 import { OrderCard } from './OrdersView.jsx';
-import GoogleAgenda from './GoogleAgenda.jsx';
+import GoogleAgenda, { useMyEvents } from './GoogleAgenda.jsx';
+import { myEventsOn } from '../lib/googleAgenda.js';
 
 const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const long = (iso) => parseDate(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -18,6 +19,8 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
   const list = orders.filter((o) => o.due_date === day).sort(byDue);
   const load = dayLoad(orders, day, settings);
   const birthdays = birthdaysOn(clients, day);
+  const mine = useMyEvents(agenda, month);
+  const mineToday = myEventsOn(mine.events, day);
   const go = (ym) => { setMonth(ym); setDay(ym === today.slice(0, 7) ? today : `${ym}-01`); };
 
   return (
@@ -43,17 +46,18 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
             {monthDays(month).map((d) => {
               const l = dayLoad(orders, d, settings);
               const bday = birthdaysOn(clients, d).length > 0;
+              const busyDay = myEventsOn(mine.events, d).length > 0;
               const state = l.over ? 'over' : l.full ? 'full' : '';
-              const spoken = `${long(d)}, ${l.count} ${l.count === 1 ? 'encomenda' : 'encomendas'}${l.over ? ', passou do limite' : l.full ? ', no limite' : ''}${bday ? ', aniversário de cliente' : ''}`;
+              const spoken = `${long(d)}, ${l.count} ${l.count === 1 ? 'encomenda' : 'encomendas'}${l.over ? ', passou do limite' : l.full ? ', no limite' : ''}${bday ? ', aniversário de cliente' : ''}${busyDay ? ', compromisso no Google Agenda' : ''}`;
               return (
                 <button key={d} className={`cal-day ${d.slice(0, 7) !== month ? 'out' : ''} ${d === today ? 'today' : ''} ${d === day ? 'on' : ''} ${state}`} aria-pressed={d === day} aria-label={spoken} onClick={() => setDay(d)}>
-                  <span>{Number(d.slice(8))}{bday && <i className="cal-bday" />}</span>
+                  <span>{Number(d.slice(8))}{bday && <i className="cal-bday" />}{busyDay && <i className="cal-bday mine" />}</span>
                   {l.count > 0 && <b>{l.limit != null ? `${br(l.used)}/${l.limit}` : l.count}</b>}
                 </button>
               );
             })}
           </div>
-          <p className="muted small cal-key"><i className="cal-bday" /> aniversário de cliente</p>
+          <p className="muted small cal-key"><i className="cal-bday" /> aniversário de cliente{agenda?.canRead && <> <i className="cal-bday mine" /> compromisso no Google</>}</p>
           <LimitSettings settings={settings} onSave={saveSettings} readOnly={readOnly} />
           {agenda && <GoogleAgenda {...agenda} readOnly={readOnly} />}
         </section>
@@ -62,6 +66,13 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
           <h2 className="section-title">{cap(long(day))}</h2>
           {load.limit != null && <p className={load.full ? 'limit-note small' : 'muted small'}>{br(load.used)} de {load.limit} {settings.limit_kind}{load.over ? ': passou do seu limite.' : load.full ? ': chegou no seu limite.' : '.'}</p>}
           {birthdays.length > 0 && <p className="bday-note small">Aniversário de {birthdays.map((c) => c.name).join(' e ')}.</p>}
+          {mine.error && <p className="muted small">Não consegui ler seus compromissos do Google. {mine.error}</p>}
+          {mineToday.length > 0 && (
+            <section className="panel my-events" aria-label="Seu Google Agenda">
+              <h3 className="section-title">No seu Google Agenda</h3>
+              <ul>{mineToday.map((e) => <li key={e.id}><strong>{e.from === day && e.time ? e.time : e.time ? 'continua' : 'dia todo'}</strong> {e.link ? <a href={e.link} target="_blank" rel="noreferrer">{e.title}</a> : e.title}</li>)}</ul>
+            </section>
+          )}
           <Prepare orders={orders} day={day} />
           {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} patchOrder={patchOrder} />)}
           {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}
