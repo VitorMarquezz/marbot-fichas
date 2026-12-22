@@ -94,6 +94,8 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .cal-key { margin: 0; }
 .cal-key .cal-bday { margin: 0 4px 0 0; }
 .limit { display: grid; gap: 8px; padding-top: 14px; border-top: 1px solid var(--line); }
+.gcal { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.gcal h3, .gcal p { margin: 0; }
 .limit .limit-value, .limit select { border: 1px solid var(--line); background: #fff; border-radius: var(--r-sm); padding: 8px 10px; }
 .limit .limit-value { width: 80px; }
 

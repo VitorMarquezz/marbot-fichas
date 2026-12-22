@@ -46,12 +46,22 @@ No site, é preciso entrar na conta do Fornada antes, e o Google pede para conec
 
 Para trocar de planilha ou desconectar, abra **Configurações → Planilha de receitas**. Quem usava a versão antiga precisa conectar e escolher a planilha de novo, uma vez.
 
+### Encomendas no Google Agenda (só no site)
+
+Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu Google um calendário chamado **Fornada: encomendas** e coloca lá cada encomenda, com o cliente, os produtos, a hora e o endereço da entrega. Alergias, observações, telefone e valores não vão.
+
+- Com o Fornada aberto, as mudanças vão sozinhas. Mais ou menos a cada hora o Google pede para confirmar: clique em **Atualizar**.
+- O caminho é só do Fornada para o Google. O que você mudar no Google não muda no app.
+- Vão as encomendas dos últimos 30 dias em diante. Encomenda apagada no Fornada sai do Google na próxima atualização.
+- **Desligar** para o envio e deixa o que já está lá. Para tirar tudo, apague o calendário no Google Agenda.
+- Desconectar a planilha retira a autorização do Fornada no Google, e isso inclui a da agenda. Se acontecer, clique em **Atualizar** na Agenda.
+
 ### Para quem cuida do app (uma vez só)
 
 1. Acesse **https://console.cloud.google.com**. No topo, clique no seletor de projeto → **Novo projeto** → nome "Fornada" → **Criar**. Confira que esse projeto está selecionado.
-2. Menu ☰ → **APIs e serviços → Biblioteca** → ative **Google Sheets API** e **Google Picker API** (é a tela de escolher a planilha).
+2. Menu ☰ → **APIs e serviços → Biblioteca** → ative **Google Sheets API**, **Google Picker API** (é a tela de escolher a planilha) e **Google Calendar API** (a agenda).
 3. Menu ☰ → **Google Auth Platform** → **Começar**: nome do app `Fornada`, seu e-mail de suporte, público **Externo**, seu e-mail de contato → **Criar**.
-4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha) e `openid`, `email` e `profile` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
+4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha), `.../auth/calendar.app.created` (só os calendários criados pelo app) e `openid`, `email` e `profile` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
 5. Em **Público-alvo**, clique em **Publicar app**. Em "Teste", só entram até 100 pessoas cadastradas à mão, e o Google desliga cada uma depois de 7 dias.
 6. Em **Clientes → Criar cliente**: tipo **App para computador**. Copie o ID e a chave secreta.
 7. Escolha um lugar para colocar os dois:
@@ -82,6 +92,8 @@ O site usa uma pequena função no Supabase, que guarda a chave do Google e faz 
 3. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `google-login`, apague o exemplo, cole todo o arquivo `supabase/functions/google-login/index.ts` e clique em **Deploy function**. Depois, nas configurações da função, desligue **Verify JWT with legacy secret**: ela só aceita o método antigo de assinatura. A própria função confere se a pessoa está com a conta do Fornada aberta.
 4. **Supabase → Authentication → Sign In / Providers → Google:** ligue e cole o mesmo ID e a mesma chave secreta. É o que faz funcionar o botão **Entrar com o Google**. Ele só identifica a pessoa; a planilha pede outra autorização.
 5. **No Cloudflare** (e no `.env.local`, para testar no computador): preencha `VITE_WEB_GOOGLE_CLIENT_ID` com o mesmo ID (só o ID, nunca a chave secreta). Depois gere e publique o site de novo.
+
+Se a função `google-login` já existia antes da ligação com o Google Agenda, cole o arquivo de novo e publique a função **antes** de publicar o site.
 
 Enquanto o passo 5 não for feito, o botão não aparece e o site avisa que a planilha só abre no app do Windows. Para testar no seu computador, acrescente `http://localhost:5173/google.html` no passo 1 e `,http://localhost:5173` no `SITE_ORIGIN`.
 
@@ -174,7 +186,7 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 - No plano grátis, o Supabase **pausa o projeto depois de 1 semana sem uso**. Os dados continuam lá: basta reativar no painel.
 - Se a internet cair com o app aberto, dá para consultar a última cópia guardada no aparelho, mas não para gravar. No site, a página precisa de internet para abrir.
 - **Sair** pelo site apaga os dados guardados naquele navegador. No app do Windows, eles são apagados quando outra conta entra.
-- **O Dinheiro funciona sem Google:** veja a seção abaixo. A conta Google só é usada na **Planilha** e na **Nova receita**.
+- **O Dinheiro funciona sem Google:** veja a seção abaixo. A conta Google só é usada na **Planilha**, na **Nova receita** e, se você quiser, na **Agenda**.
 - **WhatsApp:** nas encomendas, **Enviar confirmação** e **Avisar que está pronta** abrem a conversa com a mensagem escrita. Nada é enviado sozinho: confira e envie. Alergias, observações e endereço não vão na mensagem.
 - **O que preparar**, na Agenda, soma os produtos das encomendas confirmadas do dia ou da semana.
 - **Pedir de novo**, numa encomenda entregue, copia os produtos para uma encomenda nova, sem a data, o sinal e o pagamento.

@@ -1,9 +1,12 @@
-// Login do Google no site: guarda a chave do cliente e troca o código de login pelo acesso à planilha.
+// Login do Google no site: guarda a chave do cliente e troca o código de login pelo acesso à planilha ou à agenda.
 // Só atende quem está logado no Fornada, a partir do endereço do site. Não guarda nem registra códigos, tokens ou receitas.
 // Segredos (Edge Functions → Secrets): GOOGLE_WEB_CLIENT_ID, GOOGLE_WEB_CLIENT_SECRET e SITE_ORIGIN (ex.: https://meusite.com).
 // O arquivo não usa tipos, para os testes do projeto rodarem o mesmo código (test/googleSite.test.js).
 
-const SCOPE = 'https://www.googleapis.com/auth/drive.file';
+const SCOPES = {
+  sheet: 'https://www.googleapis.com/auth/drive.file',
+  calendar: 'https://www.googleapis.com/auth/calendar.app.created',
+};
 const isText = (v) => typeof v === 'string' && v.length > 0 && v.length < 4096;
 
 /**
@@ -56,6 +59,8 @@ export async function handle(req, env, fetch) {
     }
 
     if (body?.action !== 'token' || ![body.code, body.verifier, body.redirectUri].every(isText)) return refuse(400, 'bad-request');
+    const kind = body.kind ?? 'sheet'; // o site antigo não manda o tipo
+    if (!Object.hasOwn(SCOPES, kind)) return refuse(400, 'bad-request');
     if (!URL.canParse(body.redirectUri) || new URL(body.redirectUri).origin !== origin) return refuse(400, 'bad-request');
 
     const res = await google('token', {
@@ -68,7 +73,7 @@ export async function handle(req, env, fetch) {
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) return refuse(502, data.error === 'invalid_client' ? 'not-configured' : 'google');
-    if (!String(data.scope || '').split(' ').includes(SCOPE)) return refuse(403, 'scope');
+    if (!String(data.scope || '').split(' ').includes(SCOPES[kind])) return refuse(403, 'scope');
     // só o acesso de curta duração volta para o site; um refresh token nunca sai daqui
     return reply(200, { accessToken: data.access_token, expiresIn: Number(data.expires_in) || 0 });
   } catch {

@@ -7,6 +7,7 @@ import HomeView from './HomeView.jsx';
 import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
+import { useGoogleAgenda } from './GoogleAgenda.jsx';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
 export default function CrmSection({ store, view, readOnly, onGo }) {
@@ -42,6 +43,8 @@ export default function CrmSection({ store, view, readOnly, onGo }) {
     };
   }, [load]);
 
+  const agenda = useGoogleAgenda({ store, data, readOnly });
+
   const put = (table, row) => { writes.current++; setData((d) => ({ ...d, [table]: [...d[table].filter((x) => x.id !== row.id), row] })); };
   const save = async (table, row) => { const r = await store.save(table, row); put(table, r); return r; };
   const saveMany = async (table, rows) => (await store.saveMany(table, rows)).forEach((r) => put(table, r));
@@ -76,7 +79,7 @@ export default function CrmSection({ store, view, readOnly, onGo }) {
       {data && (
         <>
           {view === 'home' && <HomeView {...shared} onGo={onGo} />}
-          {view === 'agenda' && <AgendaView {...shared} saveSettings={saveSettings} />}
+          {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView {...shared} />}
           {view === 'clients' && <ClientsView {...shared} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}

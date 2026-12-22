@@ -54,6 +54,12 @@ export class CrmStore {
     }
   }
 
+  /** Clientes e encomendas direto do banco. Sem internet dá erro: a cópia do aparelho pode estar velha e apagaria coisas da agenda. */
+  async fresh() {
+    const [clients, orders] = await Promise.all([this.all('clients'), this.all('orders')]);
+    return { clients, orders: orders.map(fromDb) };
+  }
+
   /** Cria ou substitui. O id nasce no formulário: salvar duas vezes por causa da conexão não duplica. */
   async save(table, row) {
     assertOnline();

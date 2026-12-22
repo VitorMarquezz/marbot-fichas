@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { birthdaysOn, byDue, dayLoad, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
 import { OrderCard } from './OrdersView.jsx';
+import GoogleAgenda from './GoogleAgenda.jsx';
 
 const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const long = (iso) => parseDate(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -9,7 +10,7 @@ const monthName = (ym) => parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { mo
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const br = (n) => String(n).replace('.', ',');
 
-export default function AgendaView({ clients, orders, settings, readOnly, openOrder, patchOrder, saveSettings }) {
+export default function AgendaView({ clients, orders, settings, readOnly, agenda, openOrder, patchOrder, saveSettings }) {
   const today = isoDate();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
@@ -54,6 +55,7 @@ export default function AgendaView({ clients, orders, settings, readOnly, openOr
           </div>
           <p className="muted small cal-key"><i className="cal-bday" /> aniversário de cliente</p>
           <LimitSettings settings={settings} onSave={saveSettings} readOnly={readOnly} />
+          {agenda && <GoogleAgenda {...agenda} readOnly={readOnly} />}
         </section>
 
         <section className="agenda-day" aria-label="Encomendas do dia">

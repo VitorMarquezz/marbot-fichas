@@ -2,16 +2,20 @@
 // O login abre numa janela do Google (código de autorização com PKCE) e volta por google.html. Quem guarda a chave e troca
 // o código pelo acesso é a função do Supabase (supabase/functions/google-login). O acesso dura cerca de uma hora e fica
 // só nesta aba; nenhum refresh token chega ao navegador.
-const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const SHEETS = 'https://sheets.googleapis.com/v4/spreadsheets';
-const KEY = 'marbot.gsession';
+const CALENDARS = 'https://www.googleapis.com/calendar/v3/calendars';
+// Cada ligação pede só a própria permissão e guarda o próprio acesso.
+const KINDS = {
+  sheet: { scope: 'https://www.googleapis.com/auth/drive.file', key: 'marbot.gsession', missing: 'Faltou marcar a permissão da planilha na página do Google. Conecte de novo.' },
+  // só os calendários que o próprio app criar: ele não vê a agenda pessoal
+  calendar: { scope: 'https://www.googleapis.com/auth/calendar.app.created', key: 'marbot.gcalendar', missing: 'Faltou marcar a permissão da agenda na página do Google. Tente de novo.' },
+};
 export const CHANNEL = 'marbot.google';
 
 const fail = (code, message) => Object.assign(new Error(message), { code });
 const RECONNECT = 'A ligação com o Google venceu. Conecte de novo para continuar.';
 const SERVER = {
   'signed-out': 'Entre de novo na sua conta do Fornada e tente outra vez.',
-  scope: 'Faltou marcar a permissão da planilha na página do Google. Conecte de novo.',
   'not-configured': 'Falta um ajuste no login do Google do site. Avise quem cuida do app.',
   origin: 'Falta um ajuste no login do Google do site. Avise quem cuida do app.',
 };
@@ -21,13 +25,15 @@ const random = () => base64url(crypto.getRandomValues(new Uint8Array(32)));
 
 /**
  * @param {object} o
+ * @param {'sheet'|'calendar'} [o.kind] planilha ou agenda
  * @param {string} o.clientId ID público do cliente "Aplicativo da Web"
  * @param {(body:object)=>Promise<{data?:object, error?:string}>} o.server chama a função do Supabase
  * @param {string} o.redirectUri endereço de google.html neste site
  * @param {Storage} o.storage sessionStorage: some ao fechar a aba
  * @param {(url:string)=>Window|null} o.open abre a janela, na hora do clique
  */
-export function createWebGoogle({ clientId, server, redirectUri, storage, open, fetch, timeout = 5 * 60_000 }) {
+export function createWebGoogle({ kind = 'sheet', clientId, server, redirectUri, storage, open, fetch, timeout = 5 * 60_000 }) {
+  const { scope: SCOPE, key: KEY, missing } = KINDS[kind];
   let login = null;
 
   const read = () => {
@@ -41,7 +47,7 @@ export function createWebGoogle({ clientId, server, redirectUri, storage, open, 
   async function call(body) {
     let r;
     try { r = await server(body); } catch { throw fail('offline', 'Sem conexão com o servidor. Verifique a internet.'); }
-    if (r.error) throw fail(r.error, SERVER[r.error] || 'O Google não concluiu a ligação. Tente de novo.');
+    if (r.error) throw fail(r.error, (r.error === 'scope' ? missing : SERVER[r.error]) || 'O Google não concluiu a ligação. Tente de novo.');
     return r.data;
   }
 
@@ -84,16 +90,18 @@ export function createWebGoogle({ clientId, server, redirectUri, storage, open, 
       ...(pick ? { prompt: 'consent', trigger_onepick: 'true', mimetypes: 'application/vnd.google-apps.spreadsheet' } : {}),
     })}`;
     const q = await back;
-    const { accessToken, expiresIn } = await call({ action: 'token', code: q.get('code'), verifier, redirectUri });
+    const { accessToken, expiresIn } = await call({ action: 'token', kind, code: q.get('code'), verifier, redirectUri });
     storage.setItem(KEY, JSON.stringify({ token: accessToken, expiresAt: Date.now() + expiresIn * 1000 }));
     const fileId = (q.get('picked_file_ids') || '').split(',')[0].trim();
     if (pick && !fileId) throw fail('nothing-picked', 'Nenhuma planilha foi escolhida. Tente de novo ou crie uma nova.');
     return { fileId };
   }
 
-  async function sheets({ path = '', method = 'GET', body } = {}) {
-    const url = new URL(SHEETS + path);
-    if (url.origin !== 'https://sheets.googleapis.com' || !/^\/v4\/spreadsheets(\/|$)/.test(url.pathname)) throw new Error('Endereço não permitido.');
+  /** Pedido a uma API do Google, sem deixar o caminho sair do endereço dela. */
+  async function request(base, { path = '', method = 'GET', body } = {}) {
+    const root = new URL(base);
+    const url = new URL(base + path);
+    if (url.origin !== root.origin || (url.pathname !== root.pathname && !url.pathname.startsWith(`${root.pathname}/`))) throw new Error('Endereço não permitido.');
     const s = read();
     if (!s) throw fail('reconnect', RECONNECT);
     let res;
@@ -112,5 +120,5 @@ export function createWebGoogle({ clientId, server, redirectUri, storage, open, 
     return call({ action: 'revoke', token: s.token }).then(({ revoked }) => ({ revoked }), () => ({ revoked: false }));
   }
 
-  return { status: () => ({ connected: !!read(), hasClient: true, builtIn: true }), connect, cancel: () => login?.cancel(), sheets, signOut, forget };
+  return { status: () => ({ connected: !!read(), hasClient: true, builtIn: true }), connect, cancel: () => login?.cancel(), signOut, forget, ...(kind === 'calendar' ? { calendars: (req) => request(CALENDARS, req) } : { sheets: (req) => request(SHEETS, req) }) };
 }

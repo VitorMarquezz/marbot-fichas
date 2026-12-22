@@ -6,12 +6,13 @@ const desktop = typeof window !== 'undefined' ? window.marbotDesktop?.google : n
 export const isDesktop = !!desktop;
 const webClientId = String(import.meta.env?.VITE_WEB_GOOGLE_CLIENT_ID || '').trim();
 export const webGoogleOn = !isDesktop && !!webClientId; // o site tem a identificação dele no Google
+let webCalendar = null;
 let web = null; // no site, só depois de haver ID do cliente e login do Fornada
 
 /** Liga o Google no site. @param {(body:object)=>Promise<{data?:object, error?:string}>} server chama a função do Supabase */
 export function enableWebGoogle(server) {
   if (!webGoogleOn) return;
-  web = createWebGoogle({
+  const options = {
     clientId: webClientId,
     server,
     // publicado, o endereço é /google: o Cloudflare Pages redireciona os .html, e o Google exige o endereço exato
@@ -19,8 +20,13 @@ export function enableWebGoogle(server) {
     storage: window.sessionStorage,
     open: (url) => window.open(url, 'fornada-google', 'width=520,height=700'),
     fetch: (url, init) => window.fetch(url, init),
-  });
+  };
+  web = createWebGoogle(options);
+  webCalendar = createWebGoogle({ ...options, kind: 'calendar' });
 }
+
+/** Ligação com o Google Agenda: autorização separada da planilha, só no site. null quando não está disponível. */
+export const googleCalendar = () => webCalendar;
 
 // o app do Windows devolve { value } ou { error }, porque o código do erro se perde entre os processos
 async function ask(promise) {
@@ -39,11 +45,12 @@ export const setGoogleClient = (clientId, clientSecret) => !!desktop?.setClient(
 export const connectGoogle = (opts) => (desktop ? ask(desktop.connect(opts)) : web.connect(opts));
 export const cancelGoogle = () => (desktop || web)?.cancel();
 
+// retirar a autorização no Google derruba também a da agenda, porque o Google trata o app como um só
 /** Desliga a conta. @returns {Promise<{revoked:boolean}>} revoked=false: o Google não foi avisado */
-export const signOutGoogle = () => (desktop ? ask(desktop.signOut()) : web ? web.signOut() : Promise.resolve({ revoked: true }));
+export const signOutGoogle = () => (desktop ? ask(desktop.signOut()) : web ? (webCalendar.forget(), web.signOut()) : Promise.resolve({ revoked: true }));
 
 /** Outra pessoa vai usar o aparelho. No site basta esquecer o acesso: retirar a autorização faria a pessoa escolher tudo de novo. */
-export const forgetGoogle = () => (desktop ? signOutGoogle() : web?.forget());
+export const forgetGoogle = () => (desktop ? signOutGoogle() : (webCalendar?.forget(), web?.forget()));
 
 /** Pedido à API do Google Sheets. @param {string} path o que vem depois de /v4/spreadsheets */
 export async function sheetsRequest(path, { method = 'GET', body } = {}) {

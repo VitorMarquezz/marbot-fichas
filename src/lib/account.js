@@ -97,6 +97,15 @@ export async function signOut() {
   if (!isDesktop) wipeLocal();
 }
 
+/**
+ * Calendário do Fornada no Google Agenda desta conta: { id, on }. Fica junto do cadastro da conta, para o
+ * celular e o computador usarem o mesmo calendário em vez de criar um cada.
+ */
+export const calendarLink = {
+  read: async () => check(await supabase.auth.getUser()).user?.user_metadata?.google_calendar || null,
+  write: async (link) => { check(await supabase.auth.updateUser({ data: { google_calendar: link } })); },
+};
+
 /** Sem internet, a conta que já estava aberta neste aparelho continua valendo (só para consulta). */
 export function savedUser() {
   try { return JSON.parse(localStorage.getItem(SESSION) || 'null')?.user || null; } catch { return null; }

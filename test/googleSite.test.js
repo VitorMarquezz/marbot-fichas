@@ -83,6 +83,28 @@ test('função: falta de ajuste, recusa do Google e permissão desmarcada têm c
   assert.equal(await error({ token: () => { throw new Error('rede'); } }), 'google');
 });
 
+test('função: a agenda pede a própria permissão, e tipo desconhecido é recusado', async () => {
+  const AGENDA = 'https://www.googleapis.com/auth/calendar.app.created';
+  const ok = server({ token: () => json({ access_token: 'a', expires_in: 9, scope: AGENDA }) });
+  assert.equal((await ok.call({ ...good, kind: 'calendar' })).status, 200);
+  assert.deepEqual(await (await ok.call(good)).json(), { error: 'scope' });
+  assert.deepEqual(await (await server().call({ ...good, kind: 'calendar' })).json(), { error: 'scope' });
+  for (const kind of ['toString', 'mail', '']) assert.equal((await ok.call({ ...good, kind })).status, 400);
+});
+
+test('site: a agenda usa permissão e acesso separados da planilha, e só fala com os calendários', async () => {
+  const AGENDA = 'https://www.googleapis.com/auth/calendar.app.created';
+  const s = site({ kind: 'calendar', back: server({ token: () => json({ access_token: 'a', expires_in: 3599, scope: AGENDA }) }) });
+  await s.google.connect();
+  assert.equal(s.log.opened[0].get('scope'), AGENDA);
+  assert.deepEqual([...s.kept.keys()], ['marbot.gcalendar']);
+  assert.equal(s.google.sheets, undefined);
+  await s.google.calendars({ path: '/x/events' });
+  assert.equal(s.log.api[0][0], 'https://www.googleapis.com/calendar/v3/calendars/x/events');
+  for (const path of ['/../users/me/calendarList', 'X/events', '/../../../drive/v3/files']) await assert.rejects(s.google.calendars({ path }), /não permitido/);
+  await assert.rejects(site({ kind: 'calendar' }).google.connect(), /permissão da agenda/);
+});
+
 test('função: retira a autorização, mesmo que ela já não valha', async () => {
   for (const [status, revoked] of [[200, true], [400, true], [500, false]]) {
     const { call, log } = server({ revoke: status });
