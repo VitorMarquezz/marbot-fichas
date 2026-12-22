@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { costParts, money, qtyFmt } from '../lib/costs.js';
+import { costParts, money, qtyFmt, unitSummary } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
 import FichaEditor from './FichaEditor.jsx';
@@ -233,14 +233,7 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
             </tbody>
           </table>
         </div>
-        <dl className="ficha-sum">
-          {costParts(t).map(([label, v]) => <div key={label}><dt>{label}</dt><dd>{money(x(v))}</dd></div>)}
-          <div className="total"><dt>Custo total</dt><dd>{money(x(t.total))}</dd></div>
-          <div><dt>Rendimento</dt><dd>{t.yieldUnits != null ? `${qtyFmt(x(t.yieldUnits))} un.` : '—'}</dd></div>
-          <div className="big"><dt>Preço por unidade</dt><dd>{money(t.unitPrice)}</dd></div>
-          <div><dt>Preço da receita</dt><dd>{money(x(t.recipePrice))}</dd></div>
-          <div className="profit"><dt>Sobra estimada</dt><dd>{money(x(t.profit))}</dd></div>
-        </dl>
+        <FichaSum t={t} times={times} />
       </div>
       {f.method && (
         <details className="method">
@@ -267,6 +260,40 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
           )}
         </div>
       </div>
+    </div>
+  );
+}
+
+const shown = (v) => (v == null ? '—' : money(v));
+
+/** Quadro de valores da receita: cada unidade, o lucro total e, só para quem abrir, de onde vem o custo. */
+function FichaSum({ t, times }) {
+  const u = unitSummary(t);
+  const x = (v) => (v == null ? v : v * times);
+  const gain = (label, v, big) => (
+    <div className={`gain ${big ? 'big' : ''} ${v < 0 ? 'loss' : ''}`}><dt>{v < 0 ? label.replace('Lucro', 'Prejuízo') : label}</dt><dd>{shown(v == null ? v : Math.abs(v))}</dd></div>
+  );
+  return (
+    <div className="ficha-sum">
+      <h3>Cada unidade</h3>
+      <dl>
+        <div><dt>Custo</dt><dd>{shown(u.cost)}</dd></div>
+        <div><dt>Venda</dt><dd>{shown(u.price)}</dd></div>
+        {u.cardFee != null && <div><dt>Taxa do cartão</dt><dd>{money(u.cardFee)}</dd></div>}
+        {gain('Lucro', u.profit)}
+      </dl>
+      <h3>Receita inteira{t.yieldUnits != null && ` (${qtyFmt(x(t.yieldUnits))} un.)`}</h3>
+      <dl>{gain('Lucro total', x(t.profit), true)}</dl>
+      <details>
+        <summary>Ver a conta completa</summary>
+        <dl>
+          {costParts(t).filter(([, v]) => v).map(([label, v]) => <div key={label}><dt>{label}</dt><dd>{money(x(v))}</dd></div>)}
+          <div className="total"><dt>Custo total</dt><dd>{shown(x(t.total))}</dd></div>
+          <div className="total"><dt>Venda da receita</dt><dd>{shown(x(t.recipePrice))}</dd></div>
+          {u.cardFee != null && <div><dt>Taxa do cartão</dt><dd>{money(x(t.card))}</dd></div>}
+        </dl>
+      </details>
+      <p>Lucro estimado: não desconta seu tempo de trabalho, impostos, entrega nem taxa de aplicativo.</p>
     </div>
   );
 }
