@@ -173,7 +173,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
           <div><dt>Custo por unidade</dt><dd>{money(c.unit)}</dd></div>
           <div className="sum"><dt>Preço da receita</dt><dd>{money(c.recipe)}</dd></div>
           {c.card > 0 && <div><dt>Taxa do cartão</dt><dd>{money(c.cardFee)}</dd></div>}
-          <div className="profit"><dt>Sobra estimada</dt><dd>{money(c.profit)}</dd></div>
+          <div className="profit"><dt>Lucro total</dt><dd>{money(c.profit)}</dd></div>
         </dl>
         {draft.yieldNote && <p className="tag-note">{draft.yieldNote}</p>}
         <p className="tag-note">Margem de {pctFmt(c.margin)} sobre o preço de venda{c.card ? ` e taxa do cartão de ${pctFmt(c.card)}` : ''}, como na aba PARÂMETROS.</p>

@@ -33,6 +33,22 @@ export function costParts(t) {
   return Math.abs(rest) < 0.02 ? base : [...base, ['Outros custos da ficha', rest]];
 }
 
+/**
+ * Custo, venda e lucro de uma unidade, a partir da ficha lida da planilha. O que não der para calcular fica null.
+ * cardFee só aparece quando há taxa do cartão: é o que falta para custo + lucro dar o preço de venda.
+ */
+export function unitSummary(t) {
+  const y = t.yieldUnits > 0 ? t.yieldUnits : null;
+  const each = (v) => (v == null || !y ? null : v / y);
+  const cost = each(t.total) ?? t.unitCost ?? null;
+  const price = t.unitPrice ?? null;
+  const profit = each(t.profit);
+  const card = each(t.card);
+  // ficha antiga pode trazer a taxa como porcentagem: só vale se a conta fechar
+  const cardFee = card > 0 && [cost, price, profit].every((v) => v != null) && Math.abs(price - cost - profit - card) < 0.01 ? card : null;
+  return { cost, price, profit, cardFee };
+}
+
 /** Aviso depois de salvar os parâmetros: diz quais abas têm valor próprio e por isso não seguem o geral que mudou. */
 export function savedNotice(before, after, tabTitles) {
   const real = new Set(tabTitles.map((t) => t.toLowerCase()));
