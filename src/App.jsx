@@ -38,6 +38,7 @@ export default function App({ account, onSignOut, onSignIn }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [googleOn, setGoogleOn] = useState(() => googleStatus().connected);
   const [sheetIssue, setSheetIssue] = useState(''); // 'no-access' | 'setup' | 'change' (a pessoa pediu para trocar)
+  const [linked, setLinked] = useState(null); // planilha que acabou de ficar pronta: { title, made }
   const [linking, setLinking] = useState(''); // 'browser' | 'work'
   const [catalog, setCatalog] = useState(null);
   const [step, setStep] = useState('recipe');
@@ -97,6 +98,7 @@ export default function App({ account, onSignOut, onSignIn }) {
 
   async function link(kind, fn) {
     setError('');
+    setLinked(null);
     setLinking(kind);
     try {
       await fn();
@@ -109,7 +111,7 @@ export default function App({ account, onSignOut, onSignIn }) {
   }
 
   /** Passa a usar esta planilha e confere se o app consegue ler. */
-  async function openSheet(id) {
+  async function openSheet(id, made = false) {
     setLinking('work');
     setSheetIssue('');
     let next = settings;
@@ -120,7 +122,9 @@ export default function App({ account, onSignOut, onSignIn }) {
       next = { ...settings, spreadsheetId: id };
       save(next);
     }
-    setCatalog(await new SheetsClient(next, onIssue).loadCatalog());
+    const c = await new SheetsClient(next, onIssue).loadCatalog();
+    setCatalog(c);
+    if (next !== settings || made) setLinked({ title: c.title, made }); // sem isto, a tela só trocava e parecia que nada aconteceu
     // na mesma planilha, não recarrega a tela: pode haver uma edição aberta
     if (next !== settings) setDataVersion((v) => v + 1);
   }
@@ -137,11 +141,12 @@ export default function App({ account, onSignOut, onSignIn }) {
       setGoogleOn(googleStatus().connected);
     }
   });
-  const createSheet = () => link('work', async () => openSheet(await createSpreadsheet(settings)));
+  const createSheet = () => link('work', async () => openSheet(await createSpreadsheet(settings), true));
   const prepareSheet = () => link('work', async () => { await client.prepare(); await openSheet(settings.spreadsheetId); });
 
   async function disconnect() {
     setGoogleOn(false);
+    setLinked(null);
     setSheetIssue('');
     setCatalog(null);
     setPrefetched(false);
@@ -264,6 +269,16 @@ export default function App({ account, onSignOut, onSignIn }) {
     />
   );
 
+  const linkedNote = linked && sheetsOk && !demo && (
+    <div className="callout good" role="status">
+      <p>
+        <strong>{linked.made ? 'Sua planilha foi criada!' : 'Sua planilha está conectada!'}</strong> Ela se chama “{linked.title}” e fica no seu Google. Suas receitas vão ser guardadas nela.{' '}
+        <a href={`https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit`} target="_blank" rel="noreferrer">Abrir a planilha</a>
+      </p>
+      <button className="icon-btn" onClick={() => setLinked(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
+    </div>
+  );
+
   const stepIndex = STEP_LABELS.findIndex(([k]) => k === (step === 'publish' ? 'done' : step));
   const tabUrl = demo ? null : (sheetId, row) => `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit#gid=${sheetId}${row ? `&range=B${row}` : ''}`;
   const sheetUrl = !demo && result ? `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit#gid=${result.sheetId}&range=B${result.startRow}` : null;
@@ -304,6 +319,7 @@ export default function App({ account, onSignOut, onSignIn }) {
             </div>
           )}
           {connectCard}
+          {linkedNote}
           {(sheetsOk || catalog) && (
             <SheetBrowser
               key={`${demo}-${dataVersion}`}
@@ -346,6 +362,7 @@ export default function App({ account, onSignOut, onSignIn }) {
         )}
 
         {connectCard}
+        {step === 'recipe' && linkedNote}
 
         {step === 'recipe' && (
           <RecipeStep

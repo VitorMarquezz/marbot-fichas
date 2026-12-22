@@ -1,9 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { catalogChat } from '../lib/chat.js';
 import { money, qtyFmt } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
-import ChatBox from './ChatBox.jsx';
 import FichaEditor from './FichaEditor.jsx';
 import ParamsView from './ParamsView.jsx';
 import TabCarousel from './TabCarousel.jsx';
@@ -117,7 +115,7 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
       {tab?.isParams ? (
         <ParamsView params={catalog.params} tabs={catalog.tabs} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
       ) : tab?.isIngredients ? (
-        <IngredientsView catalog={catalog} query={query} client={client} settings={settings} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
+        <IngredientsView catalog={catalog} query={query} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
       ) : (
         <ul className="fichas">
           {filtered.map((f) => {
@@ -253,7 +251,7 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
 
 const EMPTY = { name: '', pack: '', unit: 'g', price: '' };
 
-function IngredientsView({ catalog, query, client, settings, reload, onError, readOnly }) {
+function IngredientsView({ catalog, query, client, reload, onError, readOnly }) {
   const q = norm(query);
   const [order, setOrder] = useState(() => safeRead('marbot.ingOrder') || 'added');
   const [shut, setShut] = useState(() => new Set(JSON.parse(safeRead('marbot.ingShut') || '[]')));
@@ -266,7 +264,6 @@ function IngredientsView({ catalog, query, client, settings, reload, onError, re
   const [form, setForm] = useState(EMPTY);
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [proposal, setProposal] = useState(null);
 
   const startEdit = (i) => { setEditing(i.row); setForm({ name: i.name, pack: String(i.pack), unit: i.unit || 'g', price: String(i.price).replace('.', ',') }); setRemoving(null); };
   const valid = form.name.trim() && toNum(form.pack) > 0 && toNum(form.price) > 0;
@@ -292,17 +289,6 @@ function IngredientsView({ catalog, query, client, settings, reload, onError, re
   });
 
   const remove = (i) => run(async () => { await client.removeIngredient(i.row, i.name); setRemoving(null); });
-
-  async function applyProposal() {
-    await run(async () => {
-      const ch = proposal.changes;
-      for (const c of ch.filter((c) => c.action === 'edit')) await client.updateIngredient(c.row, c.from.name, c.to);
-      for (const c of ch.filter((c) => c.action === 'remove').sort((a, b) => b.row - a.row)) await client.removeIngredient(c.row, c.from.name);
-      const adds = ch.filter((c) => c.action === 'add').map((c) => c.to);
-      if (adds.length) await client.addIngredients(adds, (await client.loadCatalog()).nextIngredientRow);
-      setProposal(null);
-    });
-  }
 
   const editRow = (key) => (
     <tr key={key} className="row-edit">
@@ -334,36 +320,6 @@ function IngredientsView({ catalog, query, client, settings, reload, onError, re
           <button role="radio" aria-checked={order === 'az'} className={order === 'az' ? 'on' : ''} onClick={() => pickOrder('az')}>A → Z</button>
         </div>
       </div>
-
-      {!readOnly && <section className="panel">
-        <ChatBox
-          title="Editar ingredientes com a IA"
-          placeholder="Ex.: o leite condensado subiu para R$ 8,49 · cadastre Nutella 650 g por R$ 45,90"
-          suggestions={['O leite condensado agora custa R$ 8,49', 'Cadastre pasta de pistache 200 g por R$ 79,90', 'Remova o ingrediente duplicado']}
-          onSend={async (message) => {
-            const r = await catalogChat({ settings, catalog: catalog.ingredients, message });
-            setProposal(r.changes.length ? r : null);
-            return r.changes.length ? `${r.text} Confira abaixo e clique em “Aplicar”.` : (r.text || 'Não encontrei nenhuma mudança para fazer. Tente explicar de outro jeito.');
-          }}
-        />
-        {proposal && (
-          <div className="proposal">
-            <ul>
-              {proposal.changes.map((c, k) => (
-                <li key={k} className={`chg ${c.action}`}>
-                  {c.action === 'add' && <>Cadastrar <strong>{c.to.name}</strong> · {qtyFmt(c.to.pack)} {c.to.unit} · {money(c.to.price)}</>}
-                  {c.action === 'remove' && <>Remover <strong>{c.from.name}</strong></>}
-                  {c.action === 'edit' && <>Mudar <strong>{c.from.name}</strong>: {describeEdit(c.from, c.to)}</>}
-                </li>
-              ))}
-            </ul>
-            <div className="inline">
-              <button className="btn small ghost" onClick={() => setProposal(null)} disabled={busy}>Descartar</button>
-              <button className="btn small primary" onClick={applyProposal} disabled={busy}>{busy ? 'Aplicando…' : 'Aplicar na planilha'}</button>
-            </div>
-          </div>
-        )}
-      </section>}
 
       <section className="panel">
         <div className="section-head">
@@ -431,14 +387,6 @@ function IngredientsView({ catalog, query, client, settings, reload, onError, re
       <p className="muted small"><IconAlert width={14} height={14} /> As fichas usam os preços da aba INGREDIENTES e se atualizam sozinhas quando um preço muda.</p>
     </div>
   );
-}
-
-function describeEdit(a, b) {
-  const parts = [];
-  if (a.name !== b.name) parts.push(`nome para “${b.name}”`);
-  if (Number(a.pack) !== Number(b.pack) || (a.unit || 'g') !== b.unit) parts.push(`pacote ${qtyFmt(a.pack)} ${a.unit || 'g'} → ${qtyFmt(b.pack)} ${b.unit}`);
-  if (Number(a.price) !== Number(b.price)) parts.push(`preço ${money(a.price)} → ${money(b.price)}`);
-  return parts.join(' · ') || 'sem mudança';
 }
 
 const perUnit = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(v || 0);

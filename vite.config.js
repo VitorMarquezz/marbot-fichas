@@ -2,8 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// Tudo que entra no site pode ser lido por quem abre a página. A chave VITE_DEFAULT_GEMINI_KEY é só da versão do
-// Windows; o site recebe apenas as variáveis que começam assim:
+// Tudo que entra no site pode ser lido por quem abre a página. Só vão para a tela, no site e
+// no Windows, as variáveis que começam assim:
 const PUBLIC = ['VITE_SUPABASE_', 'VITE_APP_URL', 'VITE_WEB_'];
 
 /** Identificação do app no Google: vai só para o processo principal do Electron, nunca para a tela. */
@@ -43,7 +43,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), mode === 'web' ? publicPages() : googleClient(mode)],
     base: './',
-    envPrefix: mode === 'web' ? PUBLIC : [...PUBLIC, 'VITE_DEFAULT_GEMINI_'],
+    envPrefix: PUBLIC,
     server: { port: 5173, strictPort: true },
     preview: { port: 5173, strictPort: true },
   };

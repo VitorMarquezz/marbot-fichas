@@ -1,14 +1,11 @@
 import { useEffect, useState } from 'react';
-import { FREE_GEMINI_MODELS, listModels } from '../lib/ai.js';
 import { googleStatus, isDesktop, setGoogleClient } from '../lib/google.js';
 import { IconPlus, IconTrash, IconX } from './Icons.jsx';
 
 export default function SettingsDrawer({ open, settings, onClose, onSave, google, onGoogle, onDisconnectGoogle }) {
   const [s, setS] = useState(settings);
-  const [models, setModels] = useState(null);
-  const [modelMsg, setModelMsg] = useState('');
   const [leaving, setLeaving] = useState(false); // confirmando a desconexão
-  useEffect(() => { if (open) { setS(settings); setModels(null); setModelMsg(''); setLeaving(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) { setS(settings); setLeaving(false); } }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === 'Escape' && onClose();
@@ -17,20 +14,6 @@ export default function SettingsDrawer({ open, settings, onClose, onSave, google
   }, [open, onClose]);
 
   const set = (k) => (e) => setS({ ...s, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
-  const isClaude = s.provider === 'claude';
-
-  async function fetchModels() {
-    setModelMsg('Buscando modelos…');
-    try {
-      const list = await listModels(s);
-      setModels(list);
-      setModelMsg(list.length ? `Chave aceita · ${list.length} modelos disponíveis` : 'Chave aceita, mas nenhum modelo foi listado.');
-    } catch (e) {
-      setModels(null);
-      setModelMsg(e.message);
-    }
-  }
-
   if (!open) return null;
   return (
     <div className="drawer-backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -41,50 +24,6 @@ export default function SettingsDrawer({ open, settings, onClose, onSave, google
         </header>
 
         <div className="drawer-body">
-          <section className="set-group">
-            <h3>Assistente de ingredientes (opcional)</h3>
-            <p className="muted small provider-note">Serve só para a caixa “Editar ingredientes com a IA”, na aba Ingredientes. As receitas são lidas neste aparelho, sem IA.</p>
-            <div className="segmented three" role="radiogroup" aria-label="IA do assistente de ingredientes">
-              {[['gemini', 'Gemini · grátis'], ['local', 'Desligado'], ['claude', 'Claude · pago']].map(([v, label]) => (
-                <button key={v} role="radio" aria-checked={s.provider === v} className={s.provider === v ? 'on' : ''} onClick={() => { setS({ ...s, provider: v }); setModels(null); setModelMsg(''); }}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            <p className="muted small provider-note">
-              {s.provider === 'gemini' && 'Usa o plano gratuito do Google AI Studio. Se o limite grátis do dia acabar, o app troca para outro modelo grátis. Nada é cobrado enquanto o projeto do AI Studio não tiver faturamento ativado.'}
-              {s.provider === 'local' && 'Você continua editando os ingredientes à mão, na lista.'}
-              {s.provider === 'claude' && 'O Claude é cobrado por uso na sua conta da Anthropic. Para não ter custo, escolha Gemini ou Desligado.'}
-            </p>
-            {s.provider !== 'local' && (<>
-            <label className="field">
-              <span>Chave da API {isClaude ? 'do Claude' : 'do Gemini'}</span>
-              <input type="password" autoComplete="off" value={isClaude ? s.claudeKey : s.geminiKey} onChange={set(isClaude ? 'claudeKey' : 'geminiKey')} placeholder={isClaude ? 'sk-ant-…' : 'AQ.… ou AIza…'} />
-              <small>
-                {isClaude ? 'Crie em console.anthropic.com → API Keys.' : 'Crie em aistudio.google.com → Get API key.'} {isDesktop ? 'Fica salva só neste computador.' : 'Fica salva só neste navegador.'}
-              </small>
-            </label>
-            <label className="field">
-              <span>Modelo</span>
-              <div className="inline">
-                {models?.length ? (
-                  <select value={isClaude ? s.claudeModel : s.geminiModel} onChange={set(isClaude ? 'claudeModel' : 'geminiModel')}>
-                    {!models.some((m) => m.id === (isClaude ? s.claudeModel : s.geminiModel)) && <option value={isClaude ? s.claudeModel : s.geminiModel}>{isClaude ? s.claudeModel : s.geminiModel}</option>}
-                    {models.map((m) => <option key={m.id} value={m.id}>{m.label} ({m.id}){!isClaude && FREE_GEMINI_MODELS.includes(m.id) ? ' · grátis' : ''}</option>)}
-                  </select>
-                ) : (
-                  <input value={isClaude ? s.claudeModel : s.geminiModel} onChange={set(isClaude ? 'claudeModel' : 'geminiModel')} />
-                )}
-                <button className="btn small" onClick={fetchModels} disabled={!(isClaude ? s.claudeKey : s.geminiKey)}>Testar chave</button>
-              </div>
-              {modelMsg && <small aria-live="polite">{modelMsg}</small>}
-              {!isClaude && !FREE_GEMINI_MODELS.includes(s.geminiModel.trim()) && (
-                <small className="warn-text">Este modelo não tem plano grátis. Use um destes: {FREE_GEMINI_MODELS.join(', ')}.</small>
-              )}
-            </label>
-            </>)}
-          </section>
-
           <section className="set-group">
             <h3>Planilha de receitas</h3>
             {!isDesktop && !googleStatus().hasClient ? (

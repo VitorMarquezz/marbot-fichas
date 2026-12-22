@@ -1,5 +1,5 @@
 // Fornada — processo principal do app de desktop.
-const { app, BrowserWindow, ipcMain, protocol, shell, net, Menu, safeStorage, session } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, shell, net, Menu, safeStorage } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createGoogleAuth } = require('./googleAuth.cjs');
@@ -79,28 +79,6 @@ app.whenReady().then(() => {
     const file = path.normalize(path.join(DIST, rel));
     if (!file.startsWith(DIST)) return new Response('Proibido', { status: 403 });
     return net.fetch(pathToFileURL(file).toString());
-  });
-
-  // garante CORS para as APIs de IA (Claude, Gemini) vindo da origem app://marbot
-  const apiHosts = ['https://api.anthropic.com/*', 'https://generativelanguage.googleapis.com/*'];
-  session.defaultSession.webRequest.onHeadersReceived({ urls: apiHosts }, (details, cb) => {
-    const h = details.responseHeaders || {};
-    const has = Object.keys(h).some((k) => k.toLowerCase() === 'access-control-allow-origin');
-    if (!has) {
-      h['Access-Control-Allow-Origin'] = [`${SCHEME}://${HOST}`];
-      h['Access-Control-Allow-Headers'] = ['*'];
-      h['Access-Control-Allow-Methods'] = ['GET, POST, PUT, PATCH, DELETE, OPTIONS'];
-    }
-    cb({ responseHeaders: h });
-  });
-
-  // chamadas às IAs feitas aqui, só para os endereços que o app usa (a planilha tem um caminho próprio, abaixo)
-  const allowed = new Set(['api.anthropic.com', 'generativelanguage.googleapis.com']);
-  ipcMain.handle('http', async (_e, url, init = {}) => {
-    const u = new URL(url);
-    if (u.protocol !== 'https:' || !allowed.has(u.hostname)) throw new Error('Endereço não permitido.');
-    const res = await net.fetch(url, { method: init.method, headers: init.headers, body: init.body });
-    return { status: res.status, body: await res.text() };
   });
 
   const file = (name) => path.join(app.getPath('userData'), name);

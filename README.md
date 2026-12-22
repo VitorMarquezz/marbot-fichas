@@ -10,7 +10,6 @@
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
 ![Google Sheets API](https://img.shields.io/badge/Google%20Sheets-API-34A853?logo=googlesheets&logoColor=white)
-![Gemini](https://img.shields.io/badge/Gemini-IA-8E75B2?logo=googlegemini&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel-serverless-000000?logo=vercel&logoColor=white)
 ![Custo](https://img.shields.io/badge/custo-R%24%200-2ea44f)
 
@@ -30,7 +29,7 @@ Criei este app para a **Marbot Ateliê**, a confeitaria da minha namorada. Calcu
 
 - **Precificar uma receita passou de horas para poucos minutos:** cola o texto, responde 2 ou 3 perguntas e a ficha é gravada na planilha.
 - **Está em uso de verdade:** mais de 50 receitas em 7 categorias já foram organizadas com o app.
-- **Custo zero para operar:** todas as integrações usam planos gratuitos, e sem internet ou sem IA o app continua funcionando.
+- **Custo zero para operar:** todas as integrações usam planos gratuitos, e sem internet o app continua abrindo para consulta.
 
 ## Funcionalidades
 
@@ -66,11 +65,10 @@ flowchart LR
 
     subgraph APP[App de desktop · Electron + React]
         UI[Telas React] --> CORE[Regras de negócio<br/>conversão · custos · rendimento]
-        CORE --> PROXY[Processo principal<br/>proxy HTTPS com lista de domínios]
+        CORE --> PROXY[Processo principal<br/>login e chamadas ao Google]
     end
 
     UI --> SUPA[(Supabase<br/>contas, encomendas e financeiro)]
-    PROXY -.-> GEM[Gemini, opcional<br/>edição do cadastro de ingredientes]
     PROXY --> SHEETS[(Google Sheets<br/>preços e fichas)]
 ```
 
@@ -79,7 +77,7 @@ flowchart LR
 - **Receita lida por código, não por IA.** Regras testáveis e uma tabela de densidades separam ingredientes e preparo e convertem as medidas. O resultado é previsível, funciona sem internet e nenhuma receita sai do aparelho.
 - **Nenhuma linha some.** O que o leitor não consegue classificar vira uma pergunta, em vez de ser descartado.
 - **A planilha continua sendo a fonte da verdade.** As fichas são escritas com fórmulas que apontam para as abas de ingredientes e parâmetros, então mudar um preço na planilha atualiza todas as fichas — sem depender do app.
-- **Segurança no Electron.** `contextIsolation` e `sandbox` ligados, sem `nodeIntegration`; as chamadas ao Google e às IAs passam pelo processo principal, que só aceita HTTPS para uma lista fechada de domínios.
+- **Segurança no Electron.** `contextIsolation` e `sandbox` ligados, sem `nodeIntegration`; as chamadas ao Google passam pelo processo principal, que só aceita os endereços da planilha.
 - **Cada conta só vê o que é dela.** A separação é feita por regras no próprio banco (Row Level Security), não só na tela, e há testes que tentam ler e alterar dados de outra conta.
 - **Login do Google com acesso mínimo.** Código de autorização com PKCE no navegador padrão e o escopo `drive.file`: o app só vê a planilha que a pessoa escolheu no seletor do Google ou que ele criou. Tokens e chave do cliente ficam no processo principal, criptografados; a tela nunca os recebe. No site, uma função do Supabase guarda a chave e troca o código; o navegador recebe só um acesso de cerca de uma hora.
 - **Importação que pode ser repetida.** O extrato entra numa transação só e cada lançamento tem uma chave única no banco: importar o mesmo período duas vezes não duplica nada.
@@ -91,7 +89,6 @@ flowchart LR
 | --- | --- |
 | Desktop | Electron 45, empacotado com electron-builder (versão portátil para Windows) |
 | Interface | React 18, Vite 6, CSS próprio com tema claro |
-| IA | Só no assistente de ingredientes, opcional: Google Gemini (plano gratuito) ou Claude |
 | Dados | Google Sheets API, Google Picker |
 | Contas e encomendas | Supabase (Postgres, Auth e Row Level Security) |
 | Financeiro | Leitura própria de OFX e CSV, funções SQL no Supabase |
@@ -103,7 +100,6 @@ Sem framework de UI nem servidor próprio.
 Projeto idealizado por **Vitor Marquez** e executado com IAs:
 
 - **[Claude](https://claude.ai) (Anthropic):** planejou a arquitetura, escreveu o código, montou as integrações (Google, Supabase), testou no app e publicou cada versão — sempre a partir das minhas conversas e pedidos.
-- **Gemini (Google):** IA opcional dentro do app, para editar o cadastro de ingredientes com uma frase.
 
 O meu trabalho foi o de quem conduz o produto: levantar os requisitos com a confeitaria, descrever o comportamento de cada tela, revisar o que a IA entregava, testar com receitas e extratos reais e decidir as próximas mudanças a partir do uso diário. Foi um exercício prático de transformar um processo manual em produto usando IA de forma orientada.
 
@@ -129,7 +125,7 @@ npm run dev
 npm run app
 ```
 
-`npm run dev` abre no navegador; `npm run app` abre o app de desktop; `npm run build:web` gera o site; `npm run portable` gera a versão portátil do Windows. O passo a passo das integrações (Supabase, Google Cloud e Gemini) está no [LEIAME.md](LEIAME.md).
+`npm run dev` abre no navegador; `npm run app` abre o app de desktop; `npm run build:web` gera o site; `npm run portable` gera a versão portátil do Windows. O passo a passo das integrações (Supabase e Google Cloud) está no [LEIAME.md](LEIAME.md).
 
 ## Estrutura
 

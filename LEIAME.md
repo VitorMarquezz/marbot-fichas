@@ -77,7 +77,7 @@ O site usa uma pequena função no Supabase, que guarda a chave do Google e faz 
    - `GOOGLE_WEB_CLIENT_ID`: o ID que você copiou.
    - `GOOGLE_WEB_CLIENT_SECRET`: a chave secreta. Ela só entra aqui.
    - `SITE_ORIGIN`: o endereço do site, sem barra no fim, por exemplo `https://seusite.pages.dev`.
-3. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `google-login`, apague o exemplo, cole todo o arquivo `supabase/functions/google-login/index.ts` e clique em **Deploy function**. Deixe ligada a verificação de JWT.
+3. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `google-login`, apague o exemplo, cole todo o arquivo `supabase/functions/google-login/index.ts` e clique em **Deploy function**. Depois, nas configurações da função, desligue **Verify JWT with legacy secret**: ela só aceita o método antigo de assinatura. A própria função confere se a pessoa está com a conta do Fornada aberta.
 4. **Supabase → Authentication → Sign In / Providers → Google:** ligue e cole o mesmo ID e a mesma chave secreta. É o que faz funcionar o botão **Entrar com o Google**. Ele só identifica a pessoa; a planilha pede outra autorização.
 5. **No Cloudflare** (e no `.env.local`, para testar no computador): preencha `VITE_WEB_GOOGLE_CLIENT_ID` com o mesmo ID (só o ID, nunca a chave secreta). Depois gere e publique o site de novo.
 
@@ -87,19 +87,11 @@ Enquanto o passo 5 não for feito, o botão não aparece e o site avisa que a pl
 
 ---
 
-## 3. Leitura das receitas e IA opcional
+## 3. Leitura das receitas
 
 **As receitas são lidas no próprio aparelho, sem IA.** O texto não é enviado a nenhum serviço de IA. Dá para colar a receita ou anexar um arquivo do Word (`.docx`) ou de texto (`.txt`). O app não lê fotos, PDF, Excel nem o Word antigo (`.doc`): abra o arquivo, copie a receita e cole.
 
-A IA ficou só na caixa **Editar ingredientes com a IA**, na aba Ingredientes, e é opcional. Escolha em **Configurações → Assistente de ingredientes**:
-
-| Opção | Custo | Onde pegar a chave |
-|---|---|---|
-| **Gemini · grátis** | Grátis | aistudio.google.com → Get API key |
-| **Desligado** | Grátis | Não precisa. Os ingredientes são editados à mão. |
-| **Claude · pago** | Cobrado por uso | console.anthropic.com → API Keys |
-
-Cole a chave e clique em **Testar chave**. Com o Gemini, se o limite grátis do dia acabar, o app tenta outro modelo grátis. Para nunca ser cobrado, não ative o faturamento em aistudio.google.com. No plano gratuito, o Google pode usar o que for enviado (a lista de ingredientes e o seu pedido) para melhorar os produtos dele.
+O app não usa IA em nenhuma tela. Os ingredientes são cadastrados e editados à mão, na lista da aba Ingredientes.
 
 ---
 

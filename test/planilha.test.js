@@ -1,6 +1,7 @@
 // Gravação e edição com a conexão caindo em cada passo, numa planilha de mentira.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { withoutRetired } from '../src/lib/settings.js';
 
 Object.defineProperty(globalThis, 'navigator', { value: { onLine: true }, configurable: true });
 const { SheetsClient, inspectFicha, publishRecipe } = await import('../src/lib/sheets.js');
@@ -206,4 +207,9 @@ test('aba nova: mantém o nome da confeitaria do modelo e não põe o de outra',
   const mine = new FakeSheet([{ title: 'RECEITAS', sheetId: 1, rows: [['', 'RECEITAS'], [], []] }]);
   await mine.createTabFromTemplate('BOLOS', catalogOf(mine));
   assert.equal(mine.tabs[1].rows[0][1], 'BOLOS');
+});
+
+test('as chaves de IA antigas saem das configurações guardadas', () => {
+  const s = withoutRetired({ provider: 'gemini', geminiKey: 'zz', geminiModel: 'x', claudeKey: 'zz', claudeModel: 'x', spreadsheetId: 'zz-plan' });
+  assert.deepEqual(s, { spreadsheetId: 'zz-plan' });
 });

@@ -168,3 +168,8 @@ test('Word: arquivo estragado, trocado ou só com foto recebe aviso claro', asyn
   await assert.rejects(read(zip('word/document.xml', 'a'.repeat(21 * 1024 * 1024))), /Não consegui ler/);
   await assert.rejects(read(zip('word/document.xml', doc('<w:p><w:r><w:drawing/></w:r></w:p>'))), /Não achei texto/);
 });
+
+test('o nome sugerido para ingrediente novo mantém os acentos da receita', () => {
+  const r = readIngredients({ fields: { name: 'X', ingredients: '30 g de chocolate em pó\n2 colheres de sopa de açúcar\n½ xícara de pasta de amêndoa' }, catalog: [], tabs: [], substitutions: [] });
+  assert.deepEqual(r.ingredientes.map((i) => i.nome_sugerido_novo), ['Chocolate em pó', 'Açúcar', 'Pasta de amêndoa']);
+});

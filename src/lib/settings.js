@@ -9,12 +9,6 @@ const HISTORY_KEY = 'marbot.history.v1';
 const env = (k) => String(import.meta.env?.[k] || import.meta.env?.[k.replace('VITE_DEFAULT_', 'VITE_WEB_')] || '').trim();
 
 export const DEFAULT_SETTINGS = {
-  // IA opcional, só para o assistente de ingredientes: 'gemini' (grátis) | 'local' (desligada) | 'claude' (pago)
-  provider: 'gemini',
-  claudeKey: '',
-  claudeModel: 'claude-sonnet-5-5',
-  geminiKey: '',
-  geminiModel: 'gemini-3.8-flash',
   spreadsheetId: '', // planilha de receitas que a pessoa escolheu ou criou; nunca há uma padrão
   templateTab: 'BISCOITOS',
   ingredientsTab: 'INGREDIENTES',
@@ -35,12 +29,9 @@ function safeSet(storage, key, value) {
   try { storage.setItem(key, value); } catch { /* armazenamento indisponível */ }
 }
 
-// Chave do Gemini embutida só na versão portátil (arquivo .env.local, fora do código-fonte).
-const BUILT_IN_GEMINI_KEY = env('VITE_DEFAULT_GEMINI_KEY');
-
-/** Tira configurações de funções que saíram do app (Notion, Pluggy, cliente do Google na tela e cópia no Drive). */
+/** Tira configurações de funções que saíram do app (Notion, Pluggy, IA, cliente do Google na tela e cópia no Drive). */
 export function withoutRetired(s) {
-  const { notionToken, notionTarget, financeSheetId, financeItems, financeSyncedAt, financeFunctionUrl, googleClientId, googleClientSecret, updatedAt, ...rest } = s;
+  const { notionToken, notionTarget, financeSheetId, financeItems, financeSyncedAt, financeFunctionUrl, googleClientId, googleClientSecret, updatedAt, provider, claudeKey, claudeModel, geminiKey, geminiModel, ...rest } = s;
   return rest;
 }
 
@@ -53,12 +44,8 @@ export function loadSettings() {
       s = withoutRetired({ ...DEFAULT_SETTINGS, ...saved });
       // a chave do Google morava aqui: passa para o cofre do app do Windows
       if (isDesktop && saved.googleClientId) setGoogleClient(saved.googleClientId, saved.googleClientSecret);
-      if ('notionToken' in saved || 'googleClientSecret' in saved) saveSettings(withoutRetired(saved)); // não deixa chaves antigas guardadas
+      if (['notionToken', 'googleClientSecret', 'geminiKey', 'claudeKey'].some((k) => k in saved)) saveSettings(withoutRetired(saved)); // não deixa chaves antigas guardadas
     } catch { /* usa o padrão */ }
-  }
-  if (BUILT_IN_GEMINI_KEY && !s.geminiKey) {
-    s.geminiKey = BUILT_IN_GEMINI_KEY;
-    if (s.provider === 'claude' && !s.claudeKey) s.provider = 'gemini';
   }
   return s;
 }

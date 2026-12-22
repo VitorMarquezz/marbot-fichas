@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { NEW, PICK, isAnswered, yieldInfo } from '../lib/flow.js';
 import { yieldFromMessage } from '../lib/yieldCalc.js';
 import Combo from './Combo.jsx';
-import ChatBox from './ChatBox.jsx';
+import RecalcBox from './RecalcBox.jsx';
 import { IconArrowLeft, IconCheck } from './Icons.jsx';
 
 const PER_PAGE = 4;
@@ -124,15 +124,10 @@ function Question({ q, ans, onChange, analysis, catalog }) {
       )}
 
       {q.chat && (
-        <ChatBox
-          compact
-          title="Quer refazer a conta?"
-          placeholder="Ex.: bolinhas de 12 g · perde 15% · rende 40 unidades"
-          suggestions={['Bolinhas de 12 g', 'Peças de 20 g', 'A massa perde 10% no cozimento']}
-          onSend={async (message) => {
+        <RecalcBox
+          onCalc={(message) => {
             const r = yieldFromMessage(yieldInfo(analysis), message);
             onChange({ value: '__other__', other: String(r.units), note: r.text });
-            return `${r.text} → ${r.units} unidades (já selecionado).`;
           }}
         />
       )}

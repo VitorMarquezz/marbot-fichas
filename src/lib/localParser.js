@@ -88,7 +88,7 @@ export function readIngredients({ fields, catalog, tabs, substitutions }) {
       quantidade: grams.qty,
       ingrediente_cadastrado: match?.name || '',
       similares: match ? [] : similar(ing.name, catalog, 3).map((x) => x.name),
-      nome_sugerido_novo: cap(ing.name),
+      nome_sugerido_novo: cap(withAccents(ing.name, ing.text)),
       unidade_cadastro: grams.unit,
       // a troca g ↔ un. (ex.: 150 g de gema → ovos) é feita em flow.js
       quantidade_receita: grams.qty,
@@ -307,6 +307,11 @@ function suggestTab(name, tabs) {
 }
 
 const lite = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+/** Devolve ao nome os acentos que a pessoa escreveu ("chocolate em po" → "chocolate em pó"). */
+function withAccents(name, text) {
+  const words = new Map(String(text).normalize('NFC').toLowerCase().split(/[^\p{L}\p{N}]+/u).map((w) => [lite(w), w]));
+  return name.replace(/[a-z0-9]+/g, (w) => words.get(w) || w);
+}
 const stem = (w) => w.replace(/(oes|aes|es|s)$/, '');
 const round = (n) => Math.round(n * 100) / 100;
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
