@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import logo from '../assets/logo.svg';
-import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconExit, IconHome, IconJar, IconMenu, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
+import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconExit, IconHome, IconJar, IconMenu, IconPencil, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
 
 const CRM = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers]];
 const SERVICE = [...CRM, ['menu', 'Cardápio', IconCake]]; // no celular, o cardápio fica só no Menu: a barra de baixo já está cheia
@@ -15,7 +15,7 @@ function Items({ items, view, onGo }) {
 }
 
 /** Menu lateral. No celular fica escondido e abre pelo botão de menu. */
-export function Sidebar({ view, crm, open, account, onGo, onClose, onSignOut, onSignIn }) {
+export function Sidebar({ view, crm, open, account, onGo, onAnswers, onClose, onSignOut, onSignIn }) {
   useEffect(() => {
     if (!open) return undefined;
     const esc = (e) => { if (e.key === 'Escape') onClose(); };
@@ -34,6 +34,7 @@ export function Sidebar({ view, crm, open, account, onGo, onClose, onSignOut, on
           {crm && <><p>Atendimento</p><Items items={SERVICE} view={view} onGo={onGo} /></>}
           <p>{crm ? 'Custos e dinheiro' : 'Custos'}</p><Items items={crm ? COSTS : GUEST} view={view} onGo={onGo} />
           <p>Conta</p>
+          {onAnswers && <button onClick={onAnswers}><IconPencil /> Suas respostas</button>}
           {account
             ? <button onClick={onSignOut}><IconExit /> Sair</button>
             : <button onClick={onSignIn}><IconExit /> Entrar</button>}

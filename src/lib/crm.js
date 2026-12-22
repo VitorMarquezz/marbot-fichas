@@ -39,7 +39,7 @@ export const receivedOn = (o) => ({
 const pad = (n) => String(n).padStart(2, '0');
 export const isoDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const parseDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
-const addDays = (iso, n) => { const d = parseDate(iso); return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+export const addDays = (iso, n) => { const d = parseDate(iso); return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
 export const dateBr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 export const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); return isoDate(new Date(y, m - 1 + n, 1)).slice(0, 7); };
 

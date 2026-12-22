@@ -1,11 +1,15 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
 import { QUOTE, birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, orderBalance, orderTotal, parseDate, salesBetween, shiftMonth, statusOf, topProducts } from '../lib/crm.js';
-import { IconBag, IconCoins, IconPlus, IconUsers, IconWallet } from './Icons.jsx';
+import { homePlan } from '../lib/welcome.js';
+import ProgressPanel from './ProgressPanel.jsx';
+import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconPlus, IconSheet, IconUsers, IconWallet } from './Icons.jsx';
+
+const SHORTCUT_ICONS = { quote: IconPlus, orders: IconBag, agenda: IconCalendar, clients: IconUsers, menu: IconCake, recipe: IconBook, sheet: IconSheet, costs: IconCoins, finance: IconWallet };
 
 const br = (n) => String(n).replace('.', ',');
 
-export default function HomeView({ clients, orders, readOnly, openOrder, onGo }) {
+export default function HomeView({ clients, orders, answers, readOnly, openOrder, onGo }) {
   const [period, setPeriod] = useState('months');
   const today = isoDate();
   const ym = today.slice(0, 7);
@@ -23,6 +27,25 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
   const byId = new Map(clients.map((c) => [c.id, c]));
   const birthdays = birthdaysSoon(clients, today);
   const bdayWhen = (iso) => (iso === today ? 'hoje' : `${parseDate(iso).toLocaleDateString('pt-BR', { weekday: 'long' })}, ${dateBr(iso).slice(0, 5)}`);
+  const plan = homePlan(answers, orders.length > 0);
+  const shortcuts = plan.shortcuts.length > 0 && (
+    <section className="shortcuts" aria-labelledby="shortcuts-title">
+      <h2 id="shortcuts-title" className="section-title">Atalhos para você</h2>
+      <ul>
+        {plan.shortcuts.map((s) => {
+          const Icon = SHORTCUT_ICONS[s.id];
+          return (
+            <li key={s.id}>
+              <button className="shortcut" onClick={() => (s.view ? onGo(s.view) : openOrder())} disabled={!s.view && readOnly}>
+                <span className="kpi-icon"><Icon width={20} height={20} /></span>
+                <span><strong>{s.title}</strong><small>{s.text}</small></span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
 
   return (
     <div className="browser">
@@ -34,6 +57,8 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
         {orders.length > 0 && <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Novo orçamento</button>}
       </div>
 
+      {(orders.length > 0 || plan.beforeFirstQuote) && shortcuts}
+
       {orders.length === 0 && (
         <section className="panel first-step" aria-label="Por onde começar">
           <h2 className="section-title">Comece pelo seu primeiro orçamento</h2>
@@ -41,6 +66,7 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
           <button className="btn primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Fazer o primeiro orçamento</button>
         </section>
       )}
+      {orders.length === 0 && !plan.beforeFirstQuote && shortcuts}
 
       {birthdays.length > 0 && (
         <section className="bday-note" aria-label="Aniversários da semana">
@@ -55,6 +81,8 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
         <Kpi label="Clientes" value={clients.length} note={clients.length === 1 ? 'cadastrado' : 'cadastrados'} Icon={IconUsers} link="Ver clientes" onClick={() => onGo('clients')} />
         <Kpi label="A receber" value={money(owing.reduce((a, o) => a + orderBalance(o), 0))} note={`em ${owing.length} ${owing.length === 1 ? 'encomenda' : 'encomendas'}`} Icon={IconWallet} link="Ver saldos" onClick={() => onGo('orders')} />
       </div>
+
+      <ProgressPanel orders={orders} />
 
       <div className="home-cols">
         <section className="sales-card" aria-label="Vendas">

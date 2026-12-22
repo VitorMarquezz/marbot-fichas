@@ -194,6 +194,8 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 
 ### Bom saber
 
+- **Perguntas de boas-vindas:** na primeira vez, o app faz três perguntas (onde trabalha, como vende, o que está mais difícil) e usa as respostas só para escolher os **Atalhos para você**, na tela Início. Nada fica escondido. Dá para pular, e para trocar depois use **Suas respostas**, no menu.
+- **Sua evolução**, na tela Início, compara os últimos 30 dias com os 30 anteriores: as vendas e os clientes que voltaram. As vendas contam pela data de entrega ou retirada, até hoje. A comparação só aparece quando há encomendas anotadas por tempo suficiente.
 - No plano grátis, o Supabase **pausa o projeto depois de 1 semana sem uso**. Os dados continuam lá: basta reativar no painel.
 - Se a internet cair com o app aberto, dá para consultar a última cópia guardada no aparelho, mas não para gravar. No site, a página precisa de internet para abrir.
 - **Sair** pelo site apaga os dados guardados naquele navegador. No app do Windows, eles são apagados quando outra conta entra.

@@ -108,6 +108,12 @@ export const sheetLink = {
   write: async (id) => { check(await supabase.auth.updateUser({ data: { google_sheet: id } })); },
 };
 
+/** Respostas das perguntas de boas-vindas (ver welcome.js). Só esta conta lê; servem para os atalhos da tela Início. */
+export const savedAnswers = {
+  read: async () => check(await supabase.auth.getUser()).user?.user_metadata?.welcome || null,
+  write: async (answers) => { check(await supabase.auth.updateUser({ data: { welcome: answers } })); },
+};
+
 /** Sem internet, a conta que já estava aberta neste aparelho continua valendo (só para consulta). */
 export function savedUser() {
   try { return JSON.parse(localStorage.getItem(SESSION) || 'null')?.user || null; } catch { return null; }

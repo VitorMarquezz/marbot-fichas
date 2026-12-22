@@ -252,3 +252,34 @@
 .first-step { display: grid; gap: 10px; justify-items: start; }
 .first-step .section-title, .first-step p { margin: 0; }
 .bday-note ul { margin: 4px 0 0; padding: 0; list-style: none; }
+
+/* ---------- início: atalhos escolhidos pelas respostas de boas-vindas ---------- */
+.shortcuts { display: grid; gap: 10px; }
+.shortcuts .section-title { margin: 0; }
+.shortcuts ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.shortcuts li { display: grid; }
+.shortcut { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); text-align: left; cursor: pointer; }
+.shortcut:hover:not(:disabled) { border-color: var(--ink-3); }
+.shortcut:focus-visible { box-shadow: var(--focus); }
+.shortcut:disabled { cursor: not-allowed; color: var(--ink-3); }
+.shortcut .kpi-icon { flex: none; }
+.shortcut > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.shortcut small { font-size: 13px; line-height: 1.4; color: var(--ink-2); }
+.shortcuts li:first-child .shortcut { border-color: var(--brand); }
+
+/* ---------- perguntas de boas-vindas ---------- */
+.welcome .options { grid-template-columns: 1fr; }
+.welcome .option { align-items: center; min-height: 48px; }
+.welcome h1:focus { outline: none; box-shadow: none; }
+.welcome-foot { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.welcome-foot .btn.text { margin-left: auto; }
+
+/* ---------- início: sua evolução ---------- */
+.evolution { display: grid; gap: 14px; }
+.evolution .section-title, .evolution p { margin: 0; }
+.evolution ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 16px 24px; }
+.evolution li { display: grid; gap: 4px; align-content: start; justify-items: start; }
+.evolution h3 { margin: 0; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.evolution li strong { font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.evolution li p { font-size: 13px; color: var(--ink-2); }
+.evolution .good { color: var(--ok); font-weight: 600; }

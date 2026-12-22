@@ -13,7 +13,7 @@ import { useGoogleAgenda } from './GoogleAgenda.jsx';
 import { CANCELED } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, onGo }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_item', row }
@@ -82,7 +82,7 @@ export default function CrmSection({ store, view, readOnly, onGo }) {
       {!data && !error && <section className="panel browser-empty"><span className="spinner" aria-hidden="true" /> Carregando…</section>}
       {data && (
         <>
-          {view === 'home' && <HomeView {...shared} onGo={onGo} />}
+          {view === 'home' && <HomeView {...shared} answers={answers} onGo={onGo} />}
           {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView {...shared} />}
           {view === 'clients' && <ClientsView {...shared} />}

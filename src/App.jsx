@@ -20,6 +20,7 @@ import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
 import { sheetLink, supabase } from './lib/account.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
+import Welcome, { useWelcome } from './components/Welcome.jsx';
 
 const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance'];
 
@@ -83,6 +84,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const readOnly = offline && !demo;
   const crm = useMemo(() => (demo ? new DemoCrmStore() : account ? new CrmStore(supabase, account.id) : null), [demo, account]);
   const isCrm = CRM_VIEWS.includes(view);
+  const welcome = useWelcome({ account, demo, offline });
   useEffect(() => { if (!crm && isCrm) setView('sheet'); }, [crm, isCrm]);
 
   useEffect(() => onOfflineChange(setOfflineState), []);
@@ -337,9 +339,16 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const tabUrl = demo ? null : (sheetId, row) => `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit#gid=${sheetId}${row ? `&range=B${row}` : ''}`;
   const sheetUrl = !demo && result ? `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit#gid=${result.sheetId}&range=B${result.startRow}` : null;
 
+  if (welcome.screen === 'wait') {
+    return <div className="login-page"><p className="muted"><span className="spinner" aria-hidden="true" /> Abrindo…</p></div>;
+  }
+  if (welcome.screen) {
+    return <Welcome first={welcome.screen === 'first'} answers={welcome.answers} onSave={async (a) => { await welcome.save(a); go('home'); }} onClose={welcome.close} />;
+  }
+
   return (
     <div className="app">
-      <Sidebar view={view} crm={!!crm} open={menuOpen} account={account} onGo={go} onClose={() => setMenuOpen(false)} onSignOut={onSignOut} onSignIn={onSignIn} />
+      <Sidebar view={view} crm={!!crm} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={onSignOut} onSignIn={onSignIn} />
       <div className="content">
       <header className="topbar">
         <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><IconMenu /></button>
@@ -370,7 +379,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. Dá para consultar tudo, mas as mudanças ficam bloqueadas até a conexão voltar.
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} onGo={go} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} />}
 
       {SHEET_VIEWS.includes(view) && (
         <main className="main">
