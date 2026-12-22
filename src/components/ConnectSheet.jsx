@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { googleStatus, setGoogleClient } from '../lib/google.js';
 import { IconExternal } from './Icons.jsx';
 
 /**
@@ -8,7 +10,9 @@ import { IconExternal } from './Icons.jsx';
  * @param {'browser'|'work'|''} p.busy esperando a pessoa no navegador, ou o app trabalhando
  * @param {boolean} p.lost já havia uma planilha ligada, e o app perdeu o acesso
  */
-export default function ConnectSheet({ stage, desktop, busy, lost, onConnect, onCreate, onPick, onPrepare, onChange, onCancel, onBack, onSettings, onSignIn, onDemo }) {
+export default function ConnectSheet({ stage, desktop, busy, lost, onConnect, onCreate, onPick, onPrepare, onChange, onCancel, onBack, onSignIn, onDemo }) {
+  const [, refresh] = useState(0);
+  if (stage === 'client' && googleStatus().hasClient) stage = 'login'; // acabou de ser preenchido aqui mesmo
   if (busy) {
     return (
       <section className="panel connect" role="status">
@@ -40,11 +44,11 @@ export default function ConnectSheet({ stage, desktop, busy, lost, onConnect, on
         <h2 className="display">{stage === 'web' ? 'As receitas ficam no app do Windows' : 'Falta um ajuste no app'}</h2>
         <p>{stage === 'web'
           ? 'Por enquanto, só o app do Windows conecta a sua planilha do Google. Aqui no site dá para ver como funciona, com dados de exemplo.'
-          : 'O app ainda não tem a identificação dele no Google. Quem cuida do app preenche isso uma vez, em Configurações.'}</p>
+          : 'O app ainda não tem a identificação dele no Google. Quem cuida do app preenche isso uma vez, aqui embaixo.'}</p>
         <div className="inline">
-          {stage === 'client' && <button className="btn primary" onClick={onSettings}>Abrir configurações</button>}
           <button className="btn ghost" onClick={onDemo}>Ver com dados de exemplo</button>
         </div>
+        {stage === 'client' && <GoogleClientForm onSaved={() => refresh((n) => n + 1)} />}
       </section>
     );
   }
@@ -59,11 +63,12 @@ export default function ConnectSheet({ stage, desktop, busy, lost, onConnect, on
           <li><strong>O que o app muda:</strong> nessa planilha, ele escreve receitas, modo de preparo, ingredientes, preços e contas. Também cria abas e apaga o que você mandar apagar.</li>
           <li><strong>Sua senha:</strong> você digita só na página do Google. O app não vê.</li>
         </ul>}
-        <p className="muted small">Você pode desconectar quando quiser, em Configurações.</p>
+        <p className="muted small">Você pode desconectar quando quiser, no fim da tela Planilha.</p>
         <div className="inline">
           <button className="btn primary" onClick={onConnect}><IconExternal /> Conectar com o Google</button>
           {!lost && <button className="btn ghost" onClick={onDemo}>Ver com dados de exemplo</button>}
         </div>
+        {desktop && !googleStatus().builtIn && <GoogleClientForm />}
       </section>
     );
   }
@@ -97,5 +102,37 @@ export default function ConnectSheet({ stage, desktop, busy, lost, onConnect, on
       </div>
       {onBack && <button className="btn text" onClick={onBack}>Continuar com a planilha atual</button>}
     </section>
+  );
+}
+
+/** Identificação do app no Google. Só aparece no Windows, quando ela não veio junto com o app. O que foi guardado não volta para a tela. */
+function GoogleClientForm({ onSaved }) {
+  const [id, setId] = useState('');
+  const [secret, setSecret] = useState('');
+  const [msg, setMsg] = useState(googleStatus().hasClient ? 'Já preenchido.' : '');
+  function keep() {
+    const ok = setGoogleClient(id, secret);
+    setMsg(ok ? 'Guardado neste computador, protegido pelo Windows.' : 'Não consegui guardar. Tente de novo.');
+    if (ok) { setId(''); setSecret(''); onSaved?.(); }
+  }
+  return (
+    <details>
+      <summary>Ajuste técnico, para quem cuida do app</summary>
+      <div className="client-form">
+        <label className="field">
+          <span>ID do cliente (OAuth)</span>
+          <input value={id} onChange={(e) => setId(e.target.value)} placeholder="Termina em apps.googleusercontent.com" />
+        </label>
+        <label className="field">
+          <span>Chave secreta do cliente</span>
+          <input type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
+          <small>Crie um cliente do tipo “App para computador”. O passo a passo está no LEIAME.</small>
+        </label>
+        <div className="inline">
+          <button className="btn small" onClick={keep} disabled={!id.trim() || !secret.trim()}>Guardar</button>
+          <span className="muted small" aria-live="polite">{msg}</span>
+        </div>
+      </div>
+    </details>
   );
 }

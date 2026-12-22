@@ -1,4 +1,4 @@
-import { applySubstitution, findExact, isUnitBased, similar } from './match.js';
+import { findExact, isUnitBased, similar } from './match.js';
 import { toNum } from './number.js';
 import { explain, fitUnit, guessKind, rawMass, unitsFor } from './yieldCalc.js';
 
@@ -7,13 +7,10 @@ export const PICK = '__pick__'; // escolher qualquer ingrediente cadastrado
 export const SKIP = '__skip__'; // não usar este ingrediente na ficha
 
 /** Confere a leitura da receita com a lista de ingredientes cadastrados e faz a conta do rendimento. */
-export function prepareAnalysis(raw, catalog, settings, tabs) {
+export function prepareAnalysis(raw, catalog, tabs) {
   const items = (raw.ingredientes || []).map((ing) => {
     const original = String(ing.texto_original || ing.nome_sugerido_novo || '').trim();
-    let match = null;
-    const sub = applySubstitution(original, settings.substitutions);
-    if (sub) match = findExact(sub, catalog);
-    if (!match && ing.ingrediente_cadastrado) match = findExact(ing.ingrediente_cadastrado, catalog);
+    const match = ing.ingrediente_cadastrado ? findExact(ing.ingrediente_cadastrado, catalog) : null;
 
     const listed = (ing.similares || []).map((n) => findExact(n, catalog)).filter(Boolean);
     const local = similar(ing.nome_sugerido_novo || original, catalog, 3);

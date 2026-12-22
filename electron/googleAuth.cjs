@@ -18,7 +18,7 @@ const fail = (code, message) => Object.assign(new Error(message), { code });
  * @param {(url:string)=>any} o.openExternal abre o navegador padrão
  * @param {typeof fetch} o.fetch
  * @param {{read:()=>any, write:(v:any)=>void, clear:()=>void}} o.session cofre do refresh token
- * @param {{read:()=>any, write:(v:any)=>void}} o.client cofre do ID do cliente digitado nas configurações
+ * @param {{read:()=>any, write:(v:any)=>void}} o.client cofre do ID do cliente digitado na tela Planilha
  * @param {{clientId?:string, clientSecret?:string}} [o.builtIn] cliente que já vem no app
  */
 function createGoogleAuth({ openExternal, fetch: send, session, client, builtIn = {}, timeout = 5 * 60_000 }) {
@@ -125,7 +125,7 @@ function createGoogleAuth({ openExternal, fetch: send, session, client, builtIn 
    * @returns {Promise<{fileId:string}>} fileId vazio quando não era para escolher
    */
   async function connect({ pick = false } = {}) {
-    if (!getClient().clientId) throw fail('setup-client', 'Falta o ID do Google deste app. Veja o ajuste técnico em Configurações.');
+    if (!getClient().clientId) throw fail('setup-client', 'Falta o ID do Google deste app. Veja o ajuste técnico na tela Planilha.');
     login?.cancel();
     // a versão antiga pedia acesso a todas as planilhas: retira essa autorização antes de pedir a nova, menor
     const old = session.read();

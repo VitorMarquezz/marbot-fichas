@@ -44,7 +44,7 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 
 No site, é preciso entrar na conta do Fornada antes, e o Google pede para conectar de novo mais ou menos a cada hora. No app do Windows, a ligação continua.
 
-Para trocar de planilha ou desconectar, abra **Configurações → Planilha de receitas**. Quem usava a versão antiga precisa conectar e escolher a planilha de novo, uma vez.
+Para trocar de planilha ou desconectar, vá até o fim da tela **Planilha**, em **Sua planilha**. Quem usava a versão antiga precisa conectar e escolher a planilha de novo, uma vez.
 
 ### Encomendas no Google Agenda (só no site)
 
@@ -66,7 +66,7 @@ Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu G
 6. Em **Clientes → Criar cliente**: tipo **App para computador**. Copie o ID e a chave secreta.
 7. Escolha um lugar para colocar os dois:
    - **Para distribuir o app:** em `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET`, no arquivo `.env.local`, antes de gerar o app. Quem recebe o app não precisa configurar nada.
-   - **Só neste computador:** em **Configurações → Planilha de receitas → Ajuste técnico**. Fica guardado com a proteção do Windows.
+   - **Só neste computador:** na tela **Planilha**, antes de conectar, em **Ajuste técnico, para quem cuida do app**. Fica guardado com a proteção do Windows.
 
 ### Os três links em "Domínio do app" (Google Cloud → Marca)
 

@@ -7,7 +7,7 @@ const { createVault } = require('./vault.cjs');
 
 // Identificação do app no Google, gravada na hora de gerar o app (ver vite.config.js). Fica fora da tela e do GitHub.
 let builtInClient = {};
-try { builtInClient = require('./google-client.json'); } catch { /* cada pessoa informa a sua em Configurações */ }
+try { builtInClient = require('./google-client.json'); } catch { /* cada pessoa informa a sua na tela Planilha */ }
 
 const SCHEME = 'app';
 const HOST = 'marbot';
