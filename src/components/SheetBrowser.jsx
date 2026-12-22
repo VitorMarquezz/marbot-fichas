@@ -15,7 +15,7 @@ const Caret = ({ open }) => (<svg width="16" height="16" viewBox="0 0 24 24" fil
  * Telas que leem a planilha. section 'sheet': uma aba de receitas por botão no topo, com as receitas em cartões;
  * 'ingredients' e 'params': as abas de apoio, cada uma com seu item no menu.
  */
-export default function SheetBrowser({ section = 'sheet', client, catalog, loadCatalog, sheetUrl, onNewInTab, onError, settings, readOnly, onSyntax }) {
+export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, client, catalog, loadCatalog, sheetUrl, onNewInTab, onError, settings, readOnly, onSyntax }) {
   const tabs = useMemo(() => {
     if (!catalog) return [];
     const ing = catalog.allSheets.find((s) => s.title === client.s.ingredientsTab);
@@ -23,7 +23,7 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
     const list = section === 'ingredients' ? (ing ? [{ title: ing.title, sheetId: ing.sheetId, isIngredients: true }] : [])
       : section === 'params' ? (par ? [{ title: par.title, sheetId: par.sheetId, isParams: true }] : [])
         : catalog.tabs;
-    return list.map((t) => ({ ...t, label: pretty(t.title) }));
+    return list.map((t) => ({ ...t, label: t.isParams ? 'Como calculo o preço' : pretty(t.title) }));
   }, [catalog, client, section]);
   const recipes = section === 'sheet';
 
@@ -61,6 +61,20 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
   }
 
   useEffect(() => { load(); setQuery(''); if (recipes) safeWrite('marbot.tab', active); }, [active, tab?.sheetId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // "Corrigir rendimento", no fim da receita nova: abre a receita já em edição
+  const [editNow, setEditNow] = useState('');
+  useEffect(() => {
+    if (!recipes || !openRecipe || openRecipe.tab !== active || !cache[active]) return;
+    const f = cache[active].filter((x) => x.name === openRecipe.name).pop();
+    if (f) {
+      setEditNow(openRecipe.edit ? f.name : '');
+      setOpen(new Set([`${active}:${f.row}`]));
+      setTimeout(() => document.querySelector('.ficha.open')?.scrollIntoView({ block: 'start' }), 0);
+    }
+    onOpened?.();
+  }, [openRecipe, active, cache]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (editNow) setEditNow(''); }, [editNow]);
 
   async function refresh() {
     if (tab?.isIngredients || tab?.isParams) await loadCatalog(true).catch((e) => onError(e.message));
@@ -102,7 +116,7 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
   if (!tab && (!recipes || !catalog.tabs.length)) {
     return (
       <section className="panel browser-empty muted">
-        {section === 'params' ? 'Sua planilha ainda não tem a aba PARÂMETROS.' : section === 'ingredients' ? 'Sua planilha ainda não tem a aba de ingredientes.' : 'Sua planilha ainda não tem abas de receitas. Use “Nova receita” para começar.'}
+        {section === 'params' ? 'Sua planilha ainda não tem os valores que entram no preço (aba PARÂMETROS).' : section === 'ingredients' ? 'Sua planilha ainda não tem a aba de ingredientes.' : 'Você ainda não tem receitas. Use “Nova receita” para começar.'}
       </section>
     );
   }
@@ -113,11 +127,11 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
 
   return (
     <div className="browser">
-      {recipes && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Abas de receitas" />}
+      {recipes && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Tipos de doce" />}
 
       <div className="browser-bar">
         <div>
-          <h1 className="display browser-title">{pretty(active || '')}</h1>
+          <h1 className="display browser-title">{tab?.label || pretty(active || '')}</h1>
           <p className="muted small">
             {tab?.isParams ? 'Margem, taxa do cartão, perda e custo fixo' : tab?.isIngredients
               ? `${catalog.ingredients.length} ingredientes · ${catalog.packaging.length} embalagens`
@@ -131,7 +145,7 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
           </label>}
           <button className="btn small ghost" onClick={refresh} disabled={loading}>{loading ? 'Atualizando…' : 'Atualizar'}</button>
           {sheetUrl && tab && (
-            <a className="btn small ghost" href={sheetUrl(tab.sheetId)} target="_blank" rel="noreferrer"><IconExternal width={16} height={16} /> Abrir aba</a>
+            <a className="btn small ghost" href={sheetUrl(tab.sheetId)} target="_blank" rel="noreferrer"><IconExternal width={16} height={16} /> Abrir planilha</a>
           )}
           {tab && !tab.isIngredients && !tab.isParams && (
             <button className="btn small primary" onClick={() => onNewInTab(tab.title)} disabled={readOnly}><IconPlus width={16} height={16} /> Nova receita aqui</button>
@@ -165,13 +179,13 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
                   </span>
                   <span className="ficha-toggle" aria-hidden="true" />
                 </button>
-                {isOpen && <FichaBody f={f} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />}
+                {isOpen && <FichaBody f={f} startEditing={editNow === f.name} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />}
               </li>
             );
           })}
           {!loading && cache[active] && filtered.length === 0 && (
             <li className="browser-empty muted">
-              {query ? 'Nenhuma receita com esse nome nesta aba.' : 'Esta aba ainda não tem receitas. Use “Nova receita aqui” para cadastrar a primeira.'}
+              {query ? 'Nenhuma receita com esse nome aqui.' : 'Ainda não há receitas deste tipo. Use “Nova receita aqui” para cadastrar a primeira.'}
             </li>
           )}
           {loading && !cache[active] && <li className="browser-empty"><span className="spinner" aria-hidden="true" /> Carregando receitas…</li>}
@@ -183,12 +197,12 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
 
 const TIMES = [[0.5, '½', 'Meia receita'], [1, '1x', 'Uma receita'], [2, '2x', 'Duas receitas'], [3, '3x', 'Três receitas']];
 
-function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly }) {
+function FichaBody({ f, startEditing = false, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly }) {
   const t = f.totals;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(startEditing);
   const [times, setTimes] = useState(1); // fazer mais ou menos receita: só na tela, nada é gravado
   const x = (v) => (v == null ? v : v * times);
   const unitOf = (name) => {
@@ -269,7 +283,7 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
       )}
       {err && <p className="warn-text small" role="alert">{err}</p>}
       <div className="ficha-foot">
-        <span className="muted small">Linhas {f.row} a {f.endRow} da planilha</span>
+        <span className="muted small">Na planilha, linhas {f.row} a {f.endRow}</span>
         <div className="ficha-foot-actions">
           {sheetUrl && <a className="btn text" href={sheetUrl(sheetId, f.row)} target="_blank" rel="noreferrer"><IconExternal width={15} height={15} /> Editar na planilha</a>}
           <button className="btn small" onClick={() => setEditing(true)} disabled={readOnly}><IconPencil width={15} height={15} /> Editar receita</button>
@@ -439,8 +453,8 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
           </table>
         </div>
         {editing && dup(form.name, editing) && <p className="warn-text small">Já existe um ingrediente com esse nome.</p>}
-        {renamed && <p className="warn-text small"><IconAlert width={14} height={14} /> As fichas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</p>}
-        {removing && <p className="warn-text small"><IconAlert width={14} height={14} /> As fichas que usam esse ingrediente vão ficar sem preço nessa linha.</p>}
+        {renamed && <p className="warn-text small"><IconAlert width={14} height={14} /> As receitas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</p>}
+        {removing && <p className="warn-text small"><IconAlert width={14} height={14} /> As receitas que usam esse ingrediente vão ficar sem preço nessa linha.</p>}
         </>)}
       </section>
 
@@ -448,7 +462,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
         catalog={catalog} packs={packs} client={client} reload={reload} onError={onError} readOnly={readOnly}
         open={!shut.has('pack')} onToggle={() => toggleShut('pack')}
       />
-      <p className="muted small"><IconAlert width={14} height={14} /> As fichas usam os preços da aba INGREDIENTES e se atualizam sozinhas quando um preço muda.</p>
+      <p className="muted small"><IconAlert width={14} height={14} /> As receitas usam estes preços e se atualizam sozinhas quando um preço muda.</p>
     </div>
   );
 }

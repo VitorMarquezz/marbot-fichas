@@ -14,7 +14,7 @@ export default function CancelForm({ row, clients, onPatch, onClose }) {
   const quote = row.status === QUOTE.id;
   const paid = orderReceived(row);
   return (
-    <FormDrawer title={quote ? 'Cliente não quis' : 'Cancelar encomenda'} saveText={quote ? 'Encerrar orçamento' : 'Cancelar encomenda'} closeText="Voltar" saveDisabled={paid > 0 && giveBack === null} onClose={onClose} onSave={() => onPatch('orders', row.id, cancelChanges(row, giveBack, on))}>
+    <FormDrawer title={quote ? 'Cliente não quis' : 'Cancelar encomenda'} saveText={quote ? 'Encerrar orçamento' : 'Cancelar encomenda'} closeText="Voltar" keep={false} saveDisabled={paid > 0 && giveBack === null} onClose={onClose} onSave={() => onPatch('orders', row.id, cancelChanges(row, giveBack, on))}>
       <Summary row={row} clients={clients} />
       {paid > 0 && (
         <>

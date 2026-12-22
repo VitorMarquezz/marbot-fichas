@@ -164,6 +164,17 @@ test('modo de preparo vai na anotação da receita, acompanha a edição e some 
   assert.deepEqual((await load())[3], ['Com preparo', undefined]);
 });
 
+test('receita grande continua grande ao ser editada; mudar o tamanho regrava a conta', async () => {
+  const s = await sheet();
+  const edit = (data) => s.rewriteFicha('BISCOITOS', 1, s.fichas('BISCOITOS')[1], { ...recipe('Meio', 3), packaging: [], ...data }, 'ptbr');
+  await edit({ fixedTimes: 15 });
+  assert.equal(s.fichas('BISCOITOS')[1].fixedTimes, 15);
+  await edit({});
+  assert.equal(s.fichas('BISCOITOS')[1].fixedTimes, 15);
+  await edit({ fixedTimes: 1 });
+  assert.deepEqual(s.fichas('BISCOITOS').map((f) => f.fixedTimes), [1, 1, 1]);
+});
+
 test('subtítulo e observação não contam como ingrediente sem preço', () => {
   const layout = { R: 1, firstIng: 3, lastIng: 6 };
   const rows = [['Torta'], ['Medidas'], ['Massa', '', ''], [100, 'Farinha', 5], ['', 'obs.', ''], [10, 'Sem cadastro', '']];

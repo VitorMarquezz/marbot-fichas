@@ -174,3 +174,17 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
   .menu-card-text { padding: 11px; }
 }
 .created-note { margin: 16px 16px 0; }
+
+/* pergunta no rodapé do painel: preço que falta, ou fechar sem salvar */
+.drawer-ask { display: grid; gap: 12px; padding: 16px 24px; border-top: 1px solid var(--line); background: var(--warn-soft); }
+.drawer-ask p { margin: 0; }
+.drawer-ask .inline { justify-content: flex-end; }
+.item-from { grid-column: 1 / -1; color: var(--ink-3); }
+.order-ask { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-sm); background: var(--warn-soft); }
+.order-ask p { margin: 0; }
+
+/* o que acabou de mudar, com "Desfazer" */
+.undo-note { position: fixed; z-index: 30; left: 50%; bottom: 24px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; width: max-content; max-width: calc(100vw - 32px); padding: 8px 8px 8px 16px; border-radius: var(--r-md); background: var(--ink); color: #fff; box-shadow: 0 8px 24px rgb(0 0 0 / .22); }
+.undo-note .btn.text { color: inherit; text-decoration: underline; }
+.undo-note .icon-btn { color: inherit; background: none; border: 0; }
+@media (max-width: 860px) { .undo-note { bottom: calc(84px + env(safe-area-inset-bottom)); } }

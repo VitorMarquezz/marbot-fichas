@@ -208,6 +208,7 @@ export class SheetsClient {
       syntax,
       tab,
       margin,
+      fixedTimes: recipe.fixedTimes || 1,
       ingredientsTab: this.s.ingredientsTab,
       paramsTab: this.paramsTab,
     });
@@ -294,7 +295,7 @@ export class SheetsClient {
     await this.batch(reqs);
 
     // 2) troca a ficha antiga pela nova
-    const recipe = { ...data, packaging: data.packaging.length ? data.packaging : [] };
+    const recipe = { ...data, fixedTimes: data.fixedTimes ?? fresh.fixedTimes, packaging: data.packaging.length ? data.packaging : [] };
     let usedSyntax = syntax;
     let layout = await this.writeFicha({ tab, startRow: R, recipe, syntax, margin: keepMargin, clearTo: oldLast });
     let rows = await this.readFicha(tab, layout);
@@ -432,7 +433,7 @@ export async function publishRecipe(client, plan, catalog, onStep, syntax, attem
   if (plan.newIngredients.length) {
     await client.addIngredients(plan.newIngredients, catalog.nextIngredientRow);
     onStep('ingredients', 'done');
-    notes.push(`Ingrediente novo cadastrado na aba ${client.s.ingredientsTab}: ${plan.newIngredients.map((x) => x.name).join(', ')}.`);
+    notes.push(`Ingrediente novo cadastrado: ${plan.newIngredients.map((x) => x.name).join(', ')}.`);
   }
 
   let sheetId;

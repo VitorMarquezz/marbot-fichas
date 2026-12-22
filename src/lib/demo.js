@@ -43,7 +43,7 @@ const CATALOG = {
   nextPackagingRow: 8,
   params: {
     loss: 0.05, card: 0, margin: 0.5, fixed: 0.6, nextRow: 19,
-    perTab: [['BRIGADEIROS', 0.6, 0.5], ['BOMBONS', 1.3, 0.5], ['TARTELETE', 0.6, 0.5], ['CHOUX', 0.9, 0.5], ['OUTROS', 0.9, 0.5], ['BROWNIES', 0, 0.5], ['BISCOITOS', 0.6, 0.5]]
+    perTab: [['BRIGADEIROS', 0.6, 0.5], ['BOMBONS', 1.3, 0.5], ['TARTELETE', 0.6, 0.5], ['CHOUX', 0.9, 0.5], ['OUTROS', 0.9, 0.5], ['BROWNIES', null, 0.5], ['BISCOITOS', 0.6, 0.5]]
       .map(([tab, fixed, margin], i) => ({ tab, fixed, margin, row: 12 + i })),
   },
 };
@@ -70,7 +70,7 @@ export class DemoClient {
   async deleteFicha(tab, _sheetId, ficha) { await this.wait(); this.fichas[tab] = (this.fichas[tab] || []).filter((f) => f.name !== ficha.name); }
   async rewriteFicha(tab, _sheetId, ficha, data) {
     await this.wait();
-    this.fichas[tab] = (this.fichas[tab] || []).map((f) => (f.name === ficha.name ? { ...data } : f));
+    this.fichas[tab] = (this.fichas[tab] || []).map((f) => (f.name === ficha.name ? { ...data, fixedTimes: data.fixedTimes ?? f.fixedTimes } : f));
     return { syntax: 'ptbr' };
   }
   async updateIngredient(row, _old, x) {
@@ -113,8 +113,8 @@ export class DemoClient {
   }
   /** Monta as linhas de uma ficha com os valores já calculados (como a planilha mostraria). */
   render(f, tab, startRow) {
-    const { values, layout } = buildFichaValues({ name: f.name, ingredients: f.ingredients, packaging: f.packaging || [], yieldUnits: f.yieldUnits, startRow, syntax: 'ptbr', tab });
-    const c = computeCosts(f.ingredients, this.catalog.ingredients, f.yieldUnits, { params: this.catalog.params, tab, packaging: f.packaging || [], packCatalog: this.catalog.packaging });
+    const { values, layout } = buildFichaValues({ name: f.name, ingredients: f.ingredients, packaging: f.packaging || [], yieldUnits: f.yieldUnits, startRow, syntax: 'ptbr', tab, fixedTimes: f.fixedTimes });
+    const c = computeCosts(f.ingredients, this.catalog.ingredients, f.yieldUnits, { params: this.catalog.params, tab, packaging: f.packaging || [], packCatalog: this.catalog.packaging, fixedTimes: f.fixedTimes });
     const rows = values.map((r) => r.map((v) => (typeof v === 'string' && v.startsWith('=') ? '' : v)));
     c.lines.forEach((l, i) => { const r = rows[layout.firstIng - layout.R + i]; r[2] = l.price ?? ''; r[3] = l.pack ?? ''; r[4] = l.cost; });
     c.packLines.forEach((l, i) => { const r = rows[layout.firstPack - layout.R + i]; r[2] = l.price ?? ''; r[3] = l.pack ?? ''; r[4] = l.cost; });
@@ -156,7 +156,7 @@ const DEMO_FICHAS = {
       { qty: 395, name: 'Leite condensado' }, { qty: 20, name: 'Cacau em pó 100%' }, { qty: 15, name: 'Manteiga' }, { qty: 50, name: 'Nata' }], packaging: [{ qty: 25, name: 'Forminha nº 4' }] },
   ],
   BROWNIES: [
-    { name: 'Brownie clássico', yieldUnits: 16, ingredients: [
+    { name: 'Brownie clássico', yieldUnits: 16, fixedTimes: 3, ingredients: [
       { qty: 200, name: 'Chocolate meio amargo' }, { qty: 150, name: 'Manteiga' }, { qty: 3, name: 'Ovos' },
       { qty: 180, name: 'Açúcar' }, { qty: 60, name: 'Farinha de trigo' }] },
   ],

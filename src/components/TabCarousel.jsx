@@ -60,7 +60,7 @@ export default function TabCarousel({ tabs, active, onPick, label }) {
           </button>
         ))}
       </div>
-      <button className="carousel-arrow" onClick={() => go(1)} disabled={edges.end} aria-label="Próximas abas"><Chevron dir="right" /></button>
+      <button className="carousel-arrow" onClick={() => go(1)} disabled={edges.end} aria-label="Próximos tipos"><Chevron dir="right" /></button>
     </div>
   );
 }

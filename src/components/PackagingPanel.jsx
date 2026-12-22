@@ -106,8 +106,8 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
           </table>
         </div>
         {dup && <p className="warn-text small">Já existe uma embalagem com esse nome.</p>}
-        {renamed && <p className="warn-text small"><IconAlert width={14} height={14} /> As fichas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</p>}
-        {removing && <p className="warn-text small"><IconAlert width={14} height={14} /> As fichas que usam essa embalagem vão ficar sem preço nessa linha.</p>}
+        {renamed && <p className="warn-text small"><IconAlert width={14} height={14} /> As receitas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</p>}
+        {removing && <p className="warn-text small"><IconAlert width={14} height={14} /> As receitas que usam essa embalagem vão ficar sem preço nessa linha.</p>}
       </>)}
     </section>
   );

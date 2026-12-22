@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { computeCosts, money, pctFmt } from '../lib/costs.js';
+import { computeCosts, hasOwnFixed, money, pctFmt } from '../lib/costs.js';
+import { SIZES, sizeOf } from '../lib/fixedCost.js';
 import { toNum } from '../lib/number.js';
 import Combo from './Combo.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
@@ -26,6 +27,8 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
   const [yieldUnits, setYield] = useState(String(ficha.totals.yieldUnits ?? ''));
   const [ings, setIngs] = useState(initIngs);
   const [packs, setPacks] = useState(initPacks);
+  const [times, setTimes] = useState(ficha.fixedTimes || 1); // quanto cada unidade pesa nas contas da cozinha
+  const askSize = times > 1 || (!hasOwnFixed(catalog.params, tab) && catalog.params?.fixed > 0);
   const [method, setMethod] = useState(ficha.method); // undefined: não deu para ler, então não mexe
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -35,7 +38,7 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
     .filter((x) => x.name.trim())
     .map((x) => (x.type === 'item' ? { type: 'item', qty: toNum(x.qty), name: x.name.trim() } : { type: x.type, name: x.name.trim() }));
   const y = Math.round(toNum(yieldUnits));
-  const c = computeCosts(items(ings), catalog.ingredients, y, { params: catalog.params, tab, packaging: items(packs), packCatalog: catalog.packaging });
+  const c = computeCosts(items(ings), catalog.ingredients, y, { params: catalog.params, tab, packaging: items(packs), packCatalog: catalog.packaging, fixedTimes: times });
 
   const badIng = ings.filter((x) => x.type === 'item' && x.name.trim() && !ingNames.has(x.name.trim())).length;
   const badPack = packs.filter((x) => x.type === 'item' && x.name.trim() && !packNames.has(x.name.trim())).length;
@@ -45,7 +48,7 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
     setBusy(true);
     setErr('');
     try {
-      await onSave({ name: name.trim(), yieldUnits: y, ingredients: clean(ings), packaging: clean(packs), method });
+      await onSave({ name: name.trim(), yieldUnits: y, ingredients: clean(ings), packaging: clean(packs), method, fixedTimes: times });
     } catch (e) {
       setErr(e.message);
       setBusy(false);
@@ -90,6 +93,14 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
       <div className="fe-head">
         <label className="field fe-name"><span>Nome da receita</span><input value={name} onChange={(e) => setName(e.target.value)} /></label>
         <label className="field fe-yield"><span>Rendimento (unidades)</span><input inputMode="numeric" value={yieldUnits} onChange={(e) => setYield(e.target.value)} /></label>
+        {askSize && (
+          <label className="field fe-yield"><span>Tamanho de cada uma</span>
+            <select value={times} onChange={(e) => setTimes(Number(e.target.value))}>
+              {SIZES.map((s) => <option key={s.id} value={s.times}>{s.label} ({s.text})</option>)}
+              {!sizeOf(times) && <option value={times}>Vale por {times}</option>}
+            </select>
+          </label>
+        )}
       </div>
 
       <div className="fe-cols">
@@ -122,15 +133,15 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
           <div><dt>Preço da receita</dt><dd>{money(c.recipe)}</dd></div>
           <div className="profit"><dt>Lucro por unidade</dt><dd>{money(c.unitProfit)}</dd></div>
           <div className="profit"><dt>Lucro total</dt><dd>{money(c.profit)}</dd></div>
-          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; a planilha confere ao gravar. Não entram seu tempo de trabalho, impostos, entrega ou taxa de aplicativo.</dt></div>
+          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; o app confere ao salvar. Não entram seu tempo de trabalho, impostos, entrega ou taxa de aplicativo.</dt></div>
         </dl>
       </div>
 
-      {(badIng > 0 || badPack > 0) && <p className="warn-text small">Use nomes cadastrados na aba Ingredientes (a lista aparece ao digitar).</p>}
+      {(badIng > 0 || badPack > 0) && <p className="warn-text small">Use nomes cadastrados em Ingredientes (a lista aparece ao digitar).</p>}
       {err && <p className="warn-text small" role="alert">{err}</p>}
       <div className="fe-actions">
         <button className="btn small ghost" onClick={onCancel} disabled={busy}>Cancelar</button>
-        <button className="btn small primary" onClick={save} disabled={busy || !valid}>{busy ? 'Gravando…' : 'Salvar na planilha'}</button>
+        <button className="btn small primary" onClick={save} disabled={busy || !valid}>{busy ? 'Gravando…' : 'Salvar receita'}</button>
       </div>
     </div>
   );

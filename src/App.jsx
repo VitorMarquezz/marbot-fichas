@@ -14,7 +14,7 @@ import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pick
 import { SheetsClient, createSpreadsheet, publishRecipe } from './lib/sheets.js';
 import { findSheet } from './lib/findSheet.js';
 import { readIngredients } from './lib/localParser.js';
-import { buildQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
+import { buildQuestions, fillAnswers, openQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
 import { toNum } from './lib/number.js';
 import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
 import { sheetLink, supabase } from './lib/account.js';
@@ -30,7 +30,7 @@ const STEP_LABELS = [
   ['recipe', 'Receita'],
   ['questions', 'Perguntas'],
   ['review', 'Revisão'],
-  ['done', 'Planilha'],
+  ['done', 'Pronto'],
 ];
 
 /**
@@ -66,6 +66,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [dataVersion, setDataVersion] = useState(0);
   const [offline, setOfflineState] = useState(isOffline());
   const [prefetched, setPrefetched] = useState(false);
+  const [openRecipe, setOpenRecipe] = useState(null); // receita para abrir em Minhas receitas: { tab, name, edit }
   const attempt = useRef({}); // onde a última tentativa de gravação parou (evita ficha duplicada ao tentar de novo)
 
   const searching = useRef(false);
@@ -215,6 +216,18 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     return c;
   }
 
+  const recipeCache = useRef({ at: 0, list: [] });
+  /** Nome e preço por unidade das receitas, para sugerir no orçamento. Sem planilha ligada, lista vazia. */
+  async function loadRecipes() {
+    if (!sheetsOk) return [];
+    if (Date.now() - recipeCache.current.at < 300_000) return recipeCache.current.list;
+    const c = await ensureCatalog();
+    const lists = await Promise.all(c.tabs.map((t) => client.loadFichas(t.title)));
+    const list = lists.flat().map((f) => ({ name: f.name, price: f.hasErrors ? null : f.totals.unitPrice }));
+    recipeCache.current = { at: Date.now(), list };
+    return list;
+  }
+
   const wipeHistory = () => setHistory(clearHistory());
 
   async function analyze() {
@@ -238,8 +251,12 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     }
   }
 
+  // a pergunta do tamanho depende do tipo de doce e do rendimento já respondidos; a sugestão vem marcada
+  const shownQuestions = analysis ? openQuestions(questions, analysis, answers, catalog?.params) : questions;
+  const shownAnswers = fillAnswers(shownQuestions, answers);
+
   function toReview() {
-    setDraft(resolveDraft(analysis, answers, questions, catalog?.ingredients || []));
+    setDraft(resolveDraft(analysis, shownAnswers, shownQuestions, catalog?.ingredients || []));
     setStep('review');
   }
 
@@ -260,6 +277,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       recipe: {
         name: draft.name.trim(),
         yieldUnits: draft.yieldUnits,
+        fixedTimes: draft.fixedTimes,
         // a conta da troca de medida (ex.: 150 g de gema ≈ 9 ovos) fica numa linha de observação logo abaixo
         // cada parte (massa, recheio…) ganha um subtítulo na ficha
         ingredients: draft.ingredients.flatMap((x, i) => [
@@ -305,7 +323,14 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     save({ ...settings, demo: false });
   }
 
-  const go = (k) => { setView(k); setMenuOpen(false); window.scrollTo(0, 0); };
+  const go = (k) => { recipeCache.current.at = 0; setOpenRecipe(null); setView(k); setMenuOpen(false); window.scrollTo(0, 0); };
+
+  /** Abre Minhas receitas na receita que acabou de ser guardada. */
+  function seeRecipe(edit) {
+    try { localStorage.setItem('marbot.tab', result.tab); } catch { /* ignore */ }
+    go('sheet');
+    setOpenRecipe({ tab: result.tab, name: draft.name.trim(), edit });
+  }
 
   const connectCard = stage && (
     <ConnectSheet
@@ -328,7 +353,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const linkedNote = linked && sheetsOk && !demo && (
     <div className="callout good" role="status">
       <p>
-        <strong>{linked.how === 'made' ? 'Sua planilha foi criada!' : linked.how === 'found' ? 'Achamos a sua planilha!' : 'Sua planilha está conectada!'}</strong> Ela se chama “{linked.title}” e fica no seu Google. {linked.how === 'found' ? 'Não é essa? Troque no fim da tela Planilha.' : 'Suas receitas vão ser guardadas nela.'}{' '}
+        <strong>{linked.how === 'made' ? 'Sua planilha foi criada!' : linked.how === 'found' ? 'Achamos a sua planilha!' : 'Sua planilha está conectada!'}</strong> Ela se chama “{linked.title}” e fica no seu Google. {linked.how === 'found' ? 'Não é essa? Troque no fim da tela Minhas receitas.' : 'Suas receitas vão ser guardadas nela.'}{' '}
         <a href={`https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit`} target="_blank" rel="noreferrer">Abrir a planilha</a>
       </p>
       <button className="icon-btn" onClick={() => setLinked(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
@@ -379,7 +404,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. Dá para consultar tudo, mas as mudanças ficam bloqueadas até a conexão voltar.
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} />}
 
       {SHEET_VIEWS.includes(view) && (
         <main className="main">
@@ -396,6 +421,8 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
             <SheetBrowser
               key={`${demo}-${dataVersion}-${view}`}
               section={view}
+              openRecipe={openRecipe}
+              onOpened={() => setOpenRecipe(null)}
               client={client}
               catalog={catalog}
               loadCatalog={(force) => ensureCatalog(force)}
@@ -420,7 +447,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
 
       {view === 'new' && (<>
       {presetTab && step === 'recipe' && (
-        <p className="preset-note">Nova receita na aba <strong>{presetTab}</strong> · <button className="btn text" onClick={() => setPresetTab(null)}>escolher outra aba depois</button></p>
+        <p className="preset-note">Nova receita em <strong>{presetTab}</strong> · <button className="btn text" onClick={() => setPresetTab(null)}>escolher outro tipo depois</button></p>
       )}
       <nav className="stepper" aria-label="Etapas">
         <ol>
@@ -463,8 +490,8 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
 
         {step === 'questions' && analysis && (
           <QuestionDeck
-            questions={questions}
-            answers={answers}
+            questions={shownQuestions}
+            answers={shownAnswers}
             setAnswer={(id, v) => setAnswers((a) => ({ ...a, [id]: v }))}
             analysis={analysis}
             onBack={() => setStep('recipe')}
@@ -481,7 +508,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           <PublishStep progress={progress} error={publishError} onBack={() => setStep('review')} onRetry={publish} />
         )}
 
-        {step === 'done' && result && <ResultStep result={result} draft={draft} spreadsheetUrl={sheetUrl} onNew={reset} onSeeTab={() => { try { localStorage.setItem('marbot.tab', result.tab); } catch { /* ignore */ } setView('sheet'); }} />}
+        {step === 'done' && result && <ResultStep result={result} draft={draft} spreadsheetUrl={sheetUrl} onNew={reset} onSeeTab={() => seeRecipe(false)} onFixYield={() => seeRecipe(true)} />}
       </main>
       </>)}
       </div>

@@ -2,7 +2,7 @@ import { money } from '../lib/costs.js';
 import { dateBr } from '../lib/crm.js';
 import { progress } from '../lib/progress.js';
 
-const TITLE = { sales: 'Vendas nos últimos 30 dias', returning: 'Clientes que voltaram a comprar' };
+const TITLE = { sales: 'Encomendas dos últimos 30 dias, até hoje', returning: 'Clientes que voltaram a comprar' };
 const TREND = { better: 'Subiu', worse: 'Caiu', same: 'Igual' };
 const show = (id, n) => (id === 'sales' ? money(n) : String(n));
 

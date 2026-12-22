@@ -15,7 +15,7 @@ export default function RecipeStep({ text, setText, fields, setFields, onAnalyze
 
       <aside className="history" aria-labelledby="hist-title">
         <div className="side-head">
-          <h2 id="hist-title" className="side-title">Últimas fichas</h2>
+          <h2 id="hist-title" className="side-title">Últimas receitas</h2>
           {history.length > 0 && (confirmClear ? (
             <span className="confirm-del">
               <button className="btn text small" onClick={() => setConfirmClear(false)}>Cancelar</button>
@@ -26,13 +26,13 @@ export default function RecipeStep({ text, setText, fields, setFields, onAnalyze
           ))}
         </div>
         {history.length === 0 ? (
-          <p className="muted small">As receitas que você gravar aparecem aqui, com a aba e o preço por unidade.</p>
+          <p className="muted small">As receitas que você gravar aparecem aqui, com o tipo de doce e o preço por unidade.</p>
         ) : (
           <ol className="hist-list">
             {history.slice(0, 8).map((h, i) => (
               <li key={i}>
                 <span className="hist-name">{h.name}</span>
-                <span className="hist-meta">{h.tab} · linha {h.row}{h.demo ? ' · exemplo' : ''}</span>
+                <span className="hist-meta">{h.tab}{h.demo ? ' · exemplo' : ''}</span>
                 <span className="hist-price">{money(h.unitPrice)}<small>/un.</small></span>
               </li>
             ))}

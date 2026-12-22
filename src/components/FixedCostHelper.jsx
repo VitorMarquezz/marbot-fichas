@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { money, qtyFmt } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
-import { allocate, fixedPerUnit, EXPENSES, SHARES, SUGGESTION } from '../lib/fixedCost.js';
+import { allocate, fixedPerUnit, EXPENSES, SHARES, SIZES, SUGGESTION } from '../lib/fixedCost.js';
 import { loadExpenses, saveExpenses } from '../lib/settings.js';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
@@ -54,7 +54,7 @@ export default function FixedCostHelper({ storageKey, onUse }) {
       <label className="field fixed-units">
         <span>Quantas unidades você faz num mês, mais ou menos?</span>
         <input inputMode="numeric" value={data.units} onChange={(e) => update({ ...data, units: e.target.value })} placeholder="Ex.: 300" />
-        <small>Conte cada doce, pote ou bolo que sai. Um chute serve. Aqui um brigadeiro e um bolo inteiro contam igual: 1.</small>
+        <small>Conte cada doce, pote ou bolo que sai. Um chute serve. Para a conta ficar justa, cada fatia, brownie ou pote conta como {SIZES[1].times}, e cada bolo inteiro, como {SIZES[2].times}. Exemplo: 200 brigadeiros e 4 bolos são {200 + 4 * SIZES[2].times}.</small>
       </label>
       <button type="button" className="btn text" onClick={() => onUse(SUGGESTION)}>Não sei, usar a sugestão de {money(SUGGESTION)}</button>
 

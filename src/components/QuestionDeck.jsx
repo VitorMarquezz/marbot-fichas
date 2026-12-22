@@ -1,23 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { NEW, PICK, isAnswered, yieldInfo } from '../lib/flow.js';
 import { yieldFromMessage } from '../lib/yieldCalc.js';
 import Combo from './Combo.jsx';
 import RecalcBox from './RecalcBox.jsx';
 import { IconArrowLeft, IconCheck } from './Icons.jsx';
 
-const PER_PAGE = 4;
-
-/** Perguntas de múltipla escolha, até 4 por vez — igual às opções clicáveis do chat. */
+/** Uma pergunta por vez. O que o app consegue sugerir já vem marcado, e a pessoa só confere. */
 export default function QuestionDeck({ questions, answers, setAnswer, analysis, onBack, onDone, catalog }) {
-  const pages = useMemo(() => {
-    const out = [];
-    for (let i = 0; i < questions.length; i += PER_PAGE) out.push(questions.slice(i, i + PER_PAGE));
-    return out;
-  }, [questions]);
-  const [page, setPage] = useState(0);
-  const current = pages[page] || [];
-  const pageDone = current.every((q) => isAnswered(q, answers[q.id]));
-  const last = page === pages.length - 1;
+  const [at, setAt] = useState(0);
+  const page = Math.min(at, questions.length - 1); // a pergunta do tamanho pode sair quando a pessoa troca o tipo de doce
+  const q = questions[page];
+  const done = isAnswered(q, answers[q.id]);
+  const last = page === questions.length - 1;
+  const next = () => (last ? onDone() : setAt(page + 1));
 
   return (
     <section className="panel deck" aria-labelledby="deck-title">
@@ -29,8 +24,8 @@ export default function QuestionDeck({ questions, answers, setAnswer, analysis, 
             {analysis.items.some((i) => !i.match) ? ` · ${analysis.items.filter((i) => !i.match).length} sem cadastro` : ' · todos cadastrados'}
           </p>
         </div>
-        {pages.length > 1 && (
-          <p className="deck-count" aria-live="polite">Perguntas {page + 1} de {pages.length}</p>
+        {questions.length > 1 && (
+          <p className="deck-count" aria-live="polite">Pergunta {page + 1} de {questions.length}</p>
         )}
       </header>
 
@@ -44,18 +39,17 @@ export default function QuestionDeck({ questions, answers, setAnswer, analysis, 
       )}
 
       <div className="questions">
-        {current.map((q) => (
-          <Question key={q.id} q={q} ans={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} analysis={analysis} catalog={catalog} />
-        ))}
+        <Question key={q.id} q={q} ans={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} analysis={analysis} catalog={catalog} />
       </div>
 
       <footer className="actions">
-        <button className="btn ghost" onClick={() => (page === 0 ? onBack() : setPage(page - 1))}>
+        <button className="btn ghost" onClick={() => (page === 0 ? onBack() : setAt(page - 1))}>
           <IconArrowLeft /> Voltar
         </button>
-        <button className="btn primary" disabled={!pageDone} onClick={() => (last ? onDone() : setPage(page + 1))}>
-          {last ? 'Revisar ficha' : 'Próximas perguntas'}
-        </button>
+        <div className="actions-right">
+          {!done && <span className="warn-text" role="status">Falta responder esta pergunta.</span>}
+          <button className="btn primary" disabled={!done} onClick={next}>{last ? 'Conferir a receita' : 'Próxima pergunta'}</button>
+        </div>
       </footer>
     </section>
   );
@@ -134,7 +128,7 @@ function Question({ q, ans, onChange, analysis, catalog }) {
 
       {q.kind === 'tab' && value === NEW && (
         <div className="subform">
-          <p className="subform-title">Nome da nova aba</p>
+          <p className="subform-title">Nome do novo tipo de doce</p>
           {analysis.tabNames.length > 0 && (
             <div className="chips">
               {analysis.tabNames.map((n) => (

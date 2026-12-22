@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { QUOTE, birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, orderBalance, orderTotal, parseDate, salesBetween, shiftMonth, statusOf, topProducts } from '../lib/crm.js';
+import { QUOTE, birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, orderBalance, parseDate, salesBetween, shiftMonth, statusOf, topProducts, totalLabel } from '../lib/crm.js';
 import { homePlan } from '../lib/welcome.js';
 import ProgressPanel from './ProgressPanel.jsx';
 import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconPlus, IconSheet, IconUsers, IconWallet } from './Icons.jsx';
@@ -76,7 +76,7 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
       )}
 
       <div className="kpis">
-        <Kpi label="Vendas do mês" value={money(month.total)} note={`Mês passado: ${money(before.total)}`} Icon={IconCoins} link="Ver agenda" onClick={() => onGo('agenda')} />
+        <Kpi label={`Encomendas de ${parseDate(today).toLocaleDateString('pt-BR', { month: 'long' })}, com as agendadas`} value={money(month.total)} note={`Mês passado: ${money(before.total)}`} Icon={IconCoins} link="Ver agenda" onClick={() => onGo('agenda')} />
         <Kpi label="Encomendas abertas" value={open.length} note={late ? `${late} ${late === 1 ? 'atrasada' : 'atrasadas'}` : `${dueToday} para hoje`} bad={late > 0} Icon={IconBag} link="Ver encomendas" onClick={() => onGo('orders')} />
         <Kpi label="Clientes" value={clients.length} note={clients.length === 1 ? 'cadastrado' : 'cadastrados'} Icon={IconUsers} link="Ver clientes" onClick={() => onGo('clients')} />
         <Kpi label="A receber" value={money(owing.reduce((a, o) => a + orderBalance(o), 0))} note={`em ${owing.length} ${owing.length === 1 ? 'encomenda' : 'encomendas'}`} Icon={IconWallet} link="Ver saldos" onClick={() => onGo('orders')} />
@@ -134,7 +134,7 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
                     <td><button className="hist-open row-link" onClick={() => openOrder(o)} disabled={readOnly}>{byId.get(o.client_id)?.name || 'Cliente'}</button></td>
                     <td className="wide-only muted">{o.items.map((i) => `${br(i.qty)} ${i.name}`).join(', ')}</td>
                     <td className={o.due_date < today ? 'warn-text' : ''}>{dateBr(o.due_date).slice(0, 5)}{o.due_time && ` ${o.due_time}`}</td>
-                    <td className="num">{money(orderTotal(o))}</td>
+                    <td className="num">{totalLabel(o)}</td>
                     <td className="num wide-only">{orderBalance(o) > 0 ? money(orderBalance(o)) : 'Pago'}</td>
                     <td><span className={`pill s-${o.status}`}>{statusOf(o).label}</span></td>
                   </tr>

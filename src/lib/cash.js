@@ -7,10 +7,20 @@ const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 /** Venda paga em notas e moedas: não passa pelo banco, então nunca é comparada com o extrato (veja joinBank). */
 export const CASH_SALE = 'Venda em dinheiro';
 
+/**
+ * Gasto pago em notas e moedas: o tipo continua valendo para o gráfico, e a marca fica no fim do nome gravado.
+ * Assim não precisa de coluna nova no banco.
+ */
+const CASH_MARK = '(em dinheiro)';
+export const cashCategory = (category) => `${String(category || '').trim()} ${CASH_MARK}`.trim();
+export const isCashExpense = (e) => e.kind === 'saida' && String(e.category || '').endsWith(CASH_MARK);
+/** Tipo sem a marca, para mostrar e somar. */
+export const plainCategory = (e) => (isCashExpense(e) ? e.category.slice(0, -CASH_MARK.length).trim() : e.category);
+
 /** Dinheiro que entrou e saiu, do mais novo para o mais antigo. Saldo a receber não aparece: ainda não entrou. */
 export function cashFlow(orders, entries, clients = []) {
   const name = new Map(clients.map((c) => [c.id, c.name]));
-  const out = entries.map((e) => ({ id: e.id, date: e.date, kind: e.kind, description: e.description, category: e.category, amount: toNum(e.amount), entry: e, ...(e.kind === 'entrada' && e.category === CASH_SALE ? { cash: true } : {}) }));
+  const out = entries.map((e) => ({ id: e.id, date: e.date, kind: e.kind, description: e.description, category: plainCategory(e), amount: toNum(e.amount), entry: e, ...((e.kind === 'entrada' && e.category === CASH_SALE) || isCashExpense(e) ? { cash: true } : {}) }));
   orders.forEach((o) => {
     const deposit = toNum(o.deposit);
     const rest = cents(orderTotal(o) - deposit);

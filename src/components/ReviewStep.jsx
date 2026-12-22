@@ -1,11 +1,13 @@
-import { computeCosts, money, pctFmt, qtyFmt } from '../lib/costs.js';
+import { computeCosts, hasOwnFixed, money, pctFmt, qtyFmt } from '../lib/costs.js';
+import { SIZES, sizeOf } from '../lib/fixedCost.js';
 import { isUnitBased } from '../lib/match.js';
 import Combo from './Combo.jsx';
 import { IconArrowLeft, IconPlus, IconTrash } from './Icons.jsx';
 
 export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish, readOnly }) {
   const packaging = draft.packaging || [];
-  const c = computeCosts(draft.ingredients, catalog.ingredients, draft.yieldUnits, { params: catalog.params, tab: draft.tab.title, packaging, packCatalog: catalog.packaging });
+  const c = computeCosts(draft.ingredients, catalog.ingredients, draft.yieldUnits, { params: catalog.params, tab: draft.tab.title, packaging, packCatalog: catalog.packaging, fixedTimes: draft.fixedTimes });
+  const askSize = !hasOwnFixed(catalog.params, draft.tab.title) && catalog.params?.fixed > 0;
   const setPack = (i, patch) => setDraft({ ...draft, packaging: packaging.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
   const setIng = (i, patch) =>
     setDraft({ ...draft, ingredients: draft.ingredients.map((x, j) => (j === i ? { ...x, ...patch } : x)) });
@@ -37,7 +39,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
           <input id="review-title" className="display" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </label>
         <p className="muted dest">
-          Vai para a aba <strong>{draft.tab.title}</strong>{draft.tab.isNew ? ' (nova)' : ''}, duas linhas abaixo da última receita.
+          Vai ficar em <strong>{draft.tab.title}</strong>{draft.tab.isNew ? ' (tipo novo)' : ''}, em Minhas receitas.
         </p>
 
         <div className="table-wrap">
@@ -91,10 +93,10 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
                         onChange={(v) => setIng(i, { name: v, newIng: null })}
                       />
                       {l.newIng && <span className="tag new">novo cadastro</span>}
-                      {bad && <span className="tag bad">sem preço na planilha</span>}
+                      {bad && <span className="tag bad">sem preço cadastrado</span>}
                       {l.original && <span className="orig">{l.original}</span>}
                       {l.note && (
-                        <label className="conv-note" title="Vai como observação na ficha, logo abaixo do ingrediente">
+                        <label className="conv-note" title="Vai como observação na receita, logo abaixo do ingrediente">
                           <span>obs.</span>
                           <textarea rows={1} ref={growToFit} aria-label={`Observação de ${l.name || 'ingrediente'}`} value={l.note} onChange={(e) => setIng(i, { note: e.target.value.replace(/\n/g, ' ') })} />
                         </label>
@@ -144,12 +146,12 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
         <button className="btn text add-row" onClick={() => setDraft({ ...draft, packaging: [...packaging, { qty: draft.yieldUnits || 1, name: '' }] })}>
           <IconPlus width={16} height={16} /> Adicionar embalagem
         </button>
-        {packaging.length === 0 && <p className="muted small">Sem embalagens: a ficha fica com 3 linhas em branco para escolher depois.{catalog.packaging.length === 0 && ' Para cadastrar caixas, formas e fitas, toque em Ingredientes no menu.'}</p>}
+        {packaging.length === 0 && <p className="muted small">Sem embalagens: dá para escolher depois, em “Editar receita”.{catalog.packaging.length === 0 && ' Para cadastrar caixas, formas e fitas, toque em Ingredientes no menu.'}</p>}
 
         <label className="field method-field">
           <span>Modo de preparo (opcional)</span>
           <textarea value={draft.method} onChange={(e) => setDraft({ ...draft, method: e.target.value })} placeholder="Se quiser, escreva aqui como se faz." />
-          <small>Fica guardado como anotação na célula do nome da receita.</small>
+          <small>Fica guardado junto da receita.</small>
         </label>
       </section>
 
@@ -164,10 +166,18 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
             unidades
           </span>
         </label>
+        {askSize && (
+          <label className="yield">
+            <span>Tamanho</span>
+            <select value={draft.fixedTimes || 1} onChange={(e) => setDraft({ ...draft, fixedTimes: Number(e.target.value) })}>
+              {SIZES.map((s) => <option key={s.id} value={s.times}>{s.label}</option>)}
+            </select>
+          </label>
+        )}
         <dl className="tally">
           <div><dt>Ingredientes</dt><dd>{money(c.ingCost)}</dd></div>
           <div><dt>Perda {pctFmt(c.lossPct)}</dt><dd>{money(c.loss)}</dd></div>
-          <div><dt>Custo fixo ({money(c.fixedPer)}/un.)</dt><dd>{money(c.fixed)}</dd></div>
+          <div><dt>Custo fixo{draft.fixedTimes > 1 ? `, tamanho ${sizeOf(draft.fixedTimes)?.label.toLowerCase()}` : ''} ({money(c.fixedPer)}/un.)</dt><dd>{money(c.fixed)}</dd></div>
           <div><dt>Embalagens</dt><dd>{money(c.packaging)}</dd></div>
           <div className="sum"><dt>Custo total</dt><dd>{money(c.total)}</dd></div>
           <div><dt>Custo por unidade</dt><dd>{money(c.unit)}</dd></div>
@@ -177,7 +187,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
           <div className="profit"><dt>Lucro total</dt><dd>{money(c.profit)}</dd></div>
         </dl>
         {draft.yieldNote && <p className="tag-note">{draft.yieldNote}</p>}
-        <p className="tag-note">Margem de {pctFmt(c.margin)} sobre o preço de venda{c.card ? ` e taxa do cartão de ${pctFmt(c.card)}` : ''}, como na aba PARÂMETROS.</p>
+        <p className="tag-note">Margem de {pctFmt(c.margin)} sobre o preço de venda{c.card ? ` e taxa do cartão de ${pctFmt(c.card)}` : ''}. Para mudar, abra “Como calculo o preço”.</p>
         <p className="tag-note">Não entram seu tempo de trabalho, impostos, entrega ou taxa de aplicativo.</p>
       </aside>
 
@@ -187,7 +197,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
           {problems.length > 0 && <span className="warn-text">Escolha um ingrediente cadastrado em {problems.length === 1 ? '1 linha' : `${problems.length} linhas`}.</span>}
           {badPack.length > 0 && <span className="warn-text">Escolha uma embalagem cadastrada ou remova a linha.</span>}
           {readOnly && <span className="warn-text">Sem internet: não dá para gravar agora.</span>}
-          <button className="btn primary" disabled={!canPublish} onClick={onPublish}>Gravar na planilha</button>
+          <button className="btn primary" disabled={!canPublish} onClick={onPublish}>Guardar receita</button>
         </div>
       </footer>
     </div>

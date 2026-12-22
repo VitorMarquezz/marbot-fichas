@@ -42,7 +42,7 @@ export default function ConnectSheet({ stage, desktop, busy, lost, onConnect, on
           <li><strong>O que o app muda:</strong> nessa planilha, ele escreve receitas, modo de preparo, ingredientes, preços e contas. Também cria abas e apaga o que você mandar apagar.</li>
           <li><strong>Sua senha:</strong> você digita só na página do Google. O app não vê.</li>
         </ul>}
-        <p className="muted small">Você conecta uma vez, e a ligação continua. Dá para desconectar quando quiser, no fim da tela Planilha.</p>
+        <p className="muted small">Você conecta uma vez, e a ligação continua. Dá para desconectar quando quiser, no fim da tela Minhas receitas.</p>
         <div className="inline">
           <button className="btn primary" onClick={onConnect}><IconExternal /> Conectar com o Google</button>
           {!lost && <button className="btn ghost" onClick={onDemo}>Ver com dados de exemplo</button>}

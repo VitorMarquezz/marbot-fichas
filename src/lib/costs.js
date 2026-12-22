@@ -13,6 +13,9 @@ export function paramsFor(params, tab) {
   };
 }
 
+/** Este tipo de doce já tem um custo fixo só dele? */
+export const hasOwnFixed = (params, tab) => (params?.perTab || []).some((x) => x.fixed != null && x.tab.toLowerCase() === String(tab || '').toLowerCase());
+
 /** Preço de venda em que a margem e a taxa do cartão são partes do próprio preço (não um acréscimo sobre o custo). */
 export function salePrice(unitCost, margin, card) {
   return 1 - margin - card < 1e-9 ? 0 : unitCost / (1 - margin - card); // folga para as sobras de arredondamento
@@ -30,7 +33,7 @@ export function costParts(t) {
   if (t.total == null) return base;
   if (extra.some(([, v]) => v != null) && Math.abs(sum([...base, ...extra]) - t.total) < 0.02) return [base[0], ...extra.filter(([, v]) => v != null), base[1]];
   const rest = t.total - sum(base);
-  return Math.abs(rest) < 0.02 ? base : [...base, ['Outros custos da ficha', rest]];
+  return Math.abs(rest) < 0.02 ? base : [...base, ['Outros custos da receita', rest]];
 }
 
 /**
@@ -57,7 +60,7 @@ export function savedNotice(before, after, tabTitles) {
     .filter(([, tabs]) => tabs.length);
   if (!own.length) return 'Salvo. As receitas já usam os valores novos.';
   const list = own.map(([label, tabs]) => `${tabs.join(', ')} (${label})`).join('; ');
-  return `Salvo. Estas abas têm valor próprio e não seguem o geral: ${list}. Para mudar, toque em “Editar parâmetros” e veja “Valores por aba”.`;
+  return `Salvo. Estes tipos de doce têm valor próprio e não seguem o geral: ${list}. Para mudar, toque em “Editar valores” e veja “Valores por tipo de doce”.`;
 }
 
 /** O que impede de salvar os parâmetros, em palavras simples; '' quando está tudo certo. */
@@ -73,10 +76,11 @@ export function validateParams(p) {
  * @param {object[]} ingredients [{ qty, name, newIng? }]
  * @param {object[]} catalog ingredientes cadastrados
  * @param {number} yieldUnits
- * @param {object} [opts] { params, tab, packaging:[{qty,name}], packCatalog }
+ * @param {object} [opts] { params, tab, packaging:[{qty,name}], packCatalog, fixedTimes } fixedTimes = quantas vezes o custo fixo entra em cada unidade (tamanho)
  */
 export function computeCosts(ingredients, catalog, yieldUnits, opts = {}) {
-  const { loss: lossPct, card, fixed: fixedPer, margin } = paramsFor(opts.params, opts.tab);
+  const { loss: lossPct, card, fixed: baseFixed, margin } = paramsFor(opts.params, opts.tab);
+  const fixedPer = baseFixed * (opts.fixedTimes || 1);
   const lines = ingredients.map((ing) => {
     const item = catalog.find((c) => c.name === ing.name);
     const price = ing.newIng ? Number(ing.newIng.price) : item?.price;

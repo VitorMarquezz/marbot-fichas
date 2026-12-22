@@ -11,6 +11,11 @@
 //  R+6  Contas Finais                R+13 LUCRO DA RECEITA
 //                               R+14 LUCRO POR UNIDADE
 
+const SIZE_MARK = /× (\d+)/;
+/** O tamanho escolhido fica escrito no nome da linha do custo fixo: dá para ver na planilha, e o app lê de volta. */
+const fixedLabel = (times) => `Custo fixo (aluguel, limpeza, energia, água…)${times > 1 ? ` × ${times}` : ''}`;
+export const fixedTimesFrom = (label) => Number(SIZE_MARK.exec(String(label || ''))?.[1]) || 1;
+
 const COL = { B: 0, C: 1, D: 2, E: 3, F: 4, G: 5, H: 6, I: 7 };
 export const BOX_ROWS = { ingredients: 1, loss: 2, fixed: 3, packaging: 4, yieldUnits: 5, total: 7, unitCost: 8, margin: 9, unitPrice: 10, recipePrice: 11, card: 12, profit: 13, unitProfit: 14 };
 
@@ -41,9 +46,10 @@ export function fichaLayout(startRow, nIngredients, nPack = 3) {
  * @param {number} o.startRow
  * @param {'ptbr'|'intl'} o.syntax
  * @param {string} o.tab aba onde a ficha fica (usada para buscar custo fixo e margem em PARÂMETROS)
+ * @param {number} [o.fixedTimes] quantas vezes o custo fixo entra em cada unidade (tamanho do doce)
  * @param {string|number} [o.margin] fórmula ou valor da margem já existente na ficha (margem própria)
  */
-export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits, startRow, syntax, tab, margin, ingredientsTab = 'INGREDIENTES', paramsTab = 'PARÂMETROS' }) {
+export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits, startRow, syntax, tab, margin, fixedTimes = 1, ingredientsTab = 'INGREDIENTES', paramsTab = 'PARÂMETROS' }) {
   const S = syntax === 'intl' ? ',' : ';';
   const T = quoteTabForFormula(ingredientsTab);
   const P = quoteTabForFormula(paramsTab);
@@ -91,7 +97,7 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
     ['Custos da receita', ''],
     ['Custo de Ingredientes', `=SUM(F${firstIng}:F${lastIng})`],
     ['Perda de ingredientes', `=${I(1)}*${P}!$C$5`],
-    ['Custo fixo (aluguel, limpeza, energia, água…)', `=IFERROR(VLOOKUP(${tabLit}${S}${P}!$B$12:$C$60${S}2${S}0)${S}${P}!$C$8)*${I(5)}`],
+    [fixedLabel(fixedTimes), `=IFERROR(VLOOKUP(${tabLit}${S}${P}!$B$12:$C$60${S}2${S}0)${S}${P}!$C$8)*${I(5)}${fixedTimes > 1 ? `*${fixedTimes}` : ''}`],
     ['Embalagens', `=SUM(F${firstPack}:F${lastPack})`],
     ['Rendimento / quantas unidades', Number(yieldUnits)],
     ['Contas Finais', ''],

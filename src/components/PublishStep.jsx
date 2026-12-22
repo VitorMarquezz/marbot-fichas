@@ -3,16 +3,16 @@ import { IconAlert, IconArrowLeft, IconCheck, IconExternal } from './Icons.jsx';
 
 const STEPS = [
   ['ingredients', 'Cadastrar ingredientes novos'],
-  ['tab', 'Criar a nova aba'],
-  ['write', 'Escrever a ficha'],
-  ['format', 'Aplicar mesclas, menus suspensos e formatos'],
-  ['verify', 'Conferir fórmulas e preços'],
+  ['tab', 'Criar o novo tipo de doce'],
+  ['write', 'Escrever a receita'],
+  ['format', 'Arrumar o visual da planilha'],
+  ['verify', 'Conferir as contas e os preços'],
 ];
 
 export function PublishStep({ progress, error, onBack, onRetry }) {
   return (
     <section className="panel publish" aria-live="polite">
-      <h2 className="display">{error ? 'A gravação parou' : 'Gravando na planilha…'}</h2>
+      <h2 className="display">{error ? 'Não terminei de guardar' : 'Guardando a receita…'}</h2>
       <ol className="progress">
         {STEPS.filter(([k]) => progress[k] !== 'skip').map(([k, label]) => {
           const st = progress[k];
@@ -29,7 +29,7 @@ export function PublishStep({ progress, error, onBack, onRetry }) {
           <IconAlert />
           <div>
             <p>{error}</p>
-            <p className="small">Pode tentar de novo: o app refaz a ficha no mesmo lugar, sem duplicar.</p>
+            <p className="small">Pode tentar de novo: o app refaz a receita no mesmo lugar, sem duplicar.</p>
           </div>
         </div>
       )}
@@ -43,13 +43,12 @@ export function PublishStep({ progress, error, onBack, onRetry }) {
   );
 }
 
-export function ResultStep({ result, draft, spreadsheetUrl, onNew, onSeeTab }) {
+export function ResultStep({ result, draft, spreadsheetUrl, onNew, onSeeTab, onFixYield }) {
   const t = result.totals;
   const attention = [
-    ...(draft.yieldEstimated ? [`Rendimento de ${draft.yieldUnits} unidades é uma estimativa; ajuste na célula I${result.layout.R + 5} se precisar.`] : []),
     ...result.notes,
-    ...(result.missingPrice.length ? [`Sem preço na planilha: ${result.missingPrice.join(', ')}.`] : []),
-    ...(result.errors.length ? [`Células com erro: ${result.errors.join(', ')}.`] : []),
+    ...(result.missingPrice.length ? [`Ingredientes sem preço: ${result.missingPrice.join(', ')}.`] : []),
+    ...(result.errors.length ? [`Contas com erro na planilha, nas células: ${result.errors.join(', ')}.`] : []),
   ];
   const ok = !result.errors.length && !result.missingPrice.length;
 
@@ -58,7 +57,7 @@ export function ResultStep({ result, draft, spreadsheetUrl, onNew, onSeeTab }) {
       <div className={`result-badge ${ok ? 'ok' : 'warn'}`} aria-hidden="true">{ok ? <IconCheck width={22} height={22} /> : <IconAlert width={22} height={22} />}</div>
       <h2 className="display">{draft.name}</h2>
       <p className="lede">
-        Gravada na aba <strong>{result.tab}</strong>, linha {result.startRow}{ok ? ', sem erros nas fórmulas.' : '.'}
+        Guardada em <strong>{result.tab}</strong>, em Minhas receitas{ok ? '. As contas estão certas.' : '.'}
       </p>
 
       <dl className="result-grid">
@@ -68,6 +67,13 @@ export function ResultStep({ result, draft, spreadsheetUrl, onNew, onSeeTab }) {
         <div><dt>Lucro por unidade</dt><dd>{money(t.yieldUnits ? t.profit / t.yieldUnits : 0)}</dd></div>
         <div><dt>Lucro total</dt><dd>{money(t.profit)}</dd></div>
       </dl>
+
+      {draft.yieldEstimated && (
+        <div className="yield-check">
+          <p>Calculei que rende <strong>{draft.yieldUnits} unidades</strong>. É uma estimativa: quando fizer a receita, confira.</p>
+          <button className="btn small" onClick={onFixYield}>Corrigir rendimento</button>
+        </div>
+      )}
 
       {attention.length > 0 && (
         <ul className="attention">
@@ -80,7 +86,7 @@ export function ResultStep({ result, draft, spreadsheetUrl, onNew, onSeeTab }) {
           <a className="btn ghost" href={spreadsheetUrl} target="_blank" rel="noreferrer"><IconExternal /> Abrir planilha</a>
         ) : <span />}
         <div className="actions-right">
-          <button className="btn ghost" onClick={onSeeTab}>Ver na aba {result.tab}</button>
+          <button className="btn ghost" onClick={onSeeTab}>Ver em Minhas receitas</button>
           <button className="btn primary" onClick={onNew}>Nova receita</button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { money, salePrice, savedNotice, validateParams } from '../lib/costs.js';
-import { EXAMPLE, SUGGESTION } from '../lib/fixedCost.js';
+import { EXAMPLE, SIZES, SUGGESTION } from '../lib/fixedCost.js';
 import { toNum } from '../lib/number.js';
 import FixedCostHelper from './FixedCostHelper.jsx';
 import { IconAlert, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
@@ -23,7 +23,7 @@ const fromForm = (f) => ({
   perTab: f.perTab.filter((x) => x.tab.trim()).map((x) => ({ tab: x.tab.trim().toUpperCase(), fixed: fromMoney(x.fixed), margin: fromPct(x.margin) })),
 });
 
-/** Aba PARÂMETROS: os quatro valores que entram no preço, explicados, e os valores próprios de cada aba. */
+/** Tela "Como calculo o preço" (aba PARÂMETROS da planilha): os quatro valores que entram no preço, explicados, e os valores próprios de cada aba. */
 export default function ParamsView({ params, tabs, client, reload, onError, readOnly, storageKey }) {
   const [f, setF] = useState(() => toForm(params));
   const [editing, setEditing] = useState(false);
@@ -45,7 +45,7 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
     setF((cur) => ({ ...cur, fixed: moneyIn(value) }));
     setEditing(true);
     setDetail(false);
-    setNotice(`Coloquei ${money(value)} no custo fixo. Ele só vale depois que você clicar em “Salvar”.${own.length ? ' Algumas abas têm valor próprio: toque no “?” do custo fixo para ver.' : ''}`);
+    setNotice(`Coloquei ${money(value)} no custo fixo. Ele só vale depois que você clicar em “Salvar”.${own.length ? ' Alguns tipos de doce têm valor próprio: toque no “?” do custo fixo para ver.' : ''}`);
   }
 
   async function save(e) {
@@ -85,9 +85,9 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
         <div className="section-head">
           <div>
             <h2 className="section-title">Como o preço é calculado</h2>
-            <p className="muted small">Estes valores valem para as receitas de todas as abas, menos onde a aba tem valor próprio.</p>
+            <p className="muted small">Estes valores valem para as receitas de todos os tipos de doce, menos dos que têm valor próprio.</p>
           </div>
-          {!editing && <button type="button" className="btn primary" onClick={start} disabled={readOnly}><IconPencil width={16} height={16} /> Editar parâmetros</button>}
+          {!editing && <button type="button" className="btn primary" onClick={start} disabled={readOnly}><IconPencil width={16} height={16} /> Editar valores</button>}
         </div>
         {notice && <p className="params-notice" role="status">{notice}</p>}
         <div className="params-grid">
@@ -100,7 +100,7 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
           ))}
           <div className="param wide">
             <div className="param-head">
-              <label htmlFor="param-fixed">Custo fixo por unidade</label>
+              <label htmlFor="param-fixed">Custo fixo por unidade pequena</label>
               <button type="button" className="help-btn" aria-expanded={help} aria-controls="help-fixed" aria-label="O que é custo fixo por unidade?" onClick={() => setHelp(!help)}>?</button>
             </div>
             <div className="param-value">{editing ? input('fixed', 'Custo fixo por unidade', 'R$') : money(params.fixed)}{now.fixed === SUGGESTION && <span className="tag new">estimativa</span>}</div>
@@ -108,12 +108,12 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
             {help && (
               <div id="help-fixed" className="help-box">
                 <button type="button" className="icon-btn help-close" aria-label="Fechar explicação" onClick={() => setHelp(false)}><IconX width={16} height={16} /></button>
-                <p className="small">Uma parte das contas da confeitaria (aluguel, luz, água…) que entra em cada unidade. É multiplicada por quantas unidades a receita rende.</p>
+                <p className="small">Uma parte das contas da confeitaria (aluguel, luz, água…) que entra em cada unidade. O app multiplica pelo tamanho e por quantas unidades a receita rende: cada unidade média conta como {SIZES[1].times} pequenas, e cada grande, como {SIZES[2].times}. Esses pesos são uma estimativa.</p>
                 <p className="small"><strong>Não sabe o que colocar? Comece com {money(SUGGESTION)} por unidade.</strong> É só um ponto de partida: não é média do mercado nem serve para toda confeitaria. Exemplo inventado para mostrar a conta: {money(EXAMPLE.total)} de gastos no mês ÷ {EXAMPLE.units.toLocaleString('pt-BR')} unidades = {money(SUGGESTION)}.</p>
                 {!readOnly && now.fixed !== SUGGESTION && <button type="button" className="btn small" onClick={() => useFixed(SUGGESTION)}>Usar a sugestão</button>}
-                {own.length > 0 && <p className="small"><IconAlert width={14} height={14} /> Estas abas têm valor próprio e não seguem este: {own.map((x) => `${x.tab} (${money(x.fixed)})`).join(', ')}. {!editing && 'Para mudar, toque em “Editar parâmetros”.'}</p>}
+                {own.length > 0 && <p className="small"><IconAlert width={14} height={14} /> Estes tipos de doce têm valor próprio e não seguem este: {own.map((x) => `${x.tab} (${money(x.fixed)})`).join(', ')}. {!editing && 'Para mudar, toque em “Editar valores”.'}</p>}
                 {own.length > 0 && editing && (
-                  <button type="button" className="btn small" onClick={() => setF({ ...f, perTab: f.perTab.map((x) => ({ ...x, fixed: '' })) })}>Usar o valor geral em todas as abas</button>
+                  <button type="button" className="btn small" onClick={() => setF({ ...f, perTab: f.perTab.map((x) => ({ ...x, fixed: '' })) })}>Usar o valor geral em todos</button>
                 )}
                 <p className="small">Exemplo com os valores desta tela: se uma unidade custa {money(2)} (já com perda, embalagem e custo fixo), o preço fica {money(sample)}. Tirando o custo e o cartão, sobram {money(sample * (1 - now.card) - 2)}.</p>
                 <p className="muted small">O preço só considera o que está na receita e aqui. Não entram, por exemplo, seu tempo de trabalho, impostos, entrega ou taxa de aplicativo. Se você paga algum deles, ele sai do que sobra. Para imposto, confirme o valor com um contador.</p>
@@ -130,13 +130,13 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
       </section>
 
       <section className="panel">
-        <h2 className="section-title">Valores por aba</h2>
-        <p className="muted small">Só se uma aba precisa de valor diferente. Em branco, ela usa o valor geral.</p>
+        <h2 className="section-title">Valores por tipo de doce</h2>
+        <p className="muted small">Só se um tipo precisa de valor diferente. Em branco, ele usa o valor geral. Com custo fixo próprio, o app não pergunta o tamanho.</p>
         <ul className="tab-values">
           {(editing ? f.perTab : params.perTab).map((x, i) => (
             <li key={i}>
               {editing ? (<>
-                <input className="tab-name" aria-label="Nome da aba" value={x.tab} onChange={(e) => setRow(i, { tab: e.target.value })} />
+                <input className="tab-name" aria-label="Tipo de doce" value={x.tab} onChange={(e) => setRow(i, { tab: e.target.value })} />
                 <label>Custo fixo<span className="unit-in pre"><span>R$</span><input inputMode="decimal" value={x.fixed} placeholder="geral" onChange={(e) => setRow(i, { fixed: e.target.value })} /></span></label>
                 <label>Margem<span className="unit-in"><input inputMode="decimal" value={x.margin} placeholder="geral" onChange={(e) => setRow(i, { margin: e.target.value })} /><span>%</span></span></label>
                 <div className="tab-tools">
@@ -156,12 +156,12 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
             {missing.map((t) => (
               <button type="button" key={t.title} className="chip" onClick={() => setF({ ...f, perTab: [...f.perTab, { tab: t.title, fixed: '', margin: '' }] })}><IconPlus width={13} height={13} /> {t.title}</button>
             ))}
-            <button type="button" className="chip" onClick={() => setF({ ...f, perTab: [...f.perTab, { tab: '', fixed: '', margin: '' }] })}><IconPlus width={13} height={13} /> Outra aba</button>
+            <button type="button" className="chip" onClick={() => setF({ ...f, perTab: [...f.perTab, { tab: '', fixed: '', margin: '' }] })}><IconPlus width={13} height={13} /> Outro tipo</button>
           </div>
         )}
         {!editing && missing.length > 0 && <p className="muted small">Usam o valor geral: {missing.map((t) => t.title).join(', ')}.</p>}
       </section>
-      <p className="muted small">Margem diferente só para uma receita: mude a linha Margem da ficha direto na planilha; o app mantém esse valor quando você edita a ficha.</p>
+      <p className="muted small">Margem diferente só para uma receita: mude a linha Margem dela direto na planilha. O app mantém esse valor quando você edita a receita.</p>
 
       {editing && (
         <div className="params-actions">

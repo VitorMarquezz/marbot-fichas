@@ -13,6 +13,19 @@ export const SHARES = [
   { id: 'part', label: 'Uma parte', pct: 25 },
 ];
 
+/**
+ * Quanto cada unidade pesa na divisão das contas: um bolo inteiro ocupa mais forno, gás e tempo que um brigadeiro.
+ * Os pesos são um ponto de partida, não uma média de mercado. Mude só aqui.
+ */
+export const SIZES = [
+  { id: 'small', label: 'Pequeno', text: 'brigadeiro, bombom, biscoito', times: 1 },
+  { id: 'medium', label: 'Médio', text: 'brownie, fatia, bolo no pote', times: 3 },
+  { id: 'large', label: 'Grande', text: 'bolo inteiro, torta', times: 15 },
+];
+export const sizeOf = (times) => SIZES.find((s) => s.times === times) || null;
+/** Tamanho provável pelo peso de uma unidade pronta, em gramas. */
+export const sizeByWeight = (grams) => (!(grams > 0) ? null : grams <= 40 ? SIZES[0] : grams <= 400 ? SIZES[1] : SIZES[2]);
+
 export const EXPENSES = ['Aluguel', 'Energia', 'Água', 'Limpeza e higiene', 'Gás', 'Internet e telefone', 'Manutenção']
   .map((name) => ({ id: name, name, value: '', pct: null }));
 

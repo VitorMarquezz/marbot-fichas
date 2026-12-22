@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { clientHistory, clientProblem, dateBr, orderTotal, statusOf, whatsappLink } from '../lib/crm.js';
+import { clientHistory, clientProblem, dateBr, statusOf, totalLabel, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import FormDrawer from './FormDrawer.jsx';
 import { IconPencil, IconPlus } from './Icons.jsx';
@@ -75,7 +75,7 @@ function ClientBody({ c, h, readOnly, openClient, openOrder }) {
               <li key={o.id}>
                 <button className="hist-open" onClick={() => openOrder(o)} disabled={readOnly}>{o.items.map((i) => `${String(i.qty).replace('.', ',')} ${i.name}`).join(', ')}</button>
                 <span className="hist-meta">{dateBr(o.due_date)} · {statusOf(o).label}</span>
-                <span className="hist-price">{money(orderTotal(o))}</span>
+                <span className="hist-price">{totalLabel(o)}</span>
               </li>
             ))}
           </ul>
@@ -110,8 +110,8 @@ export function ClientForm({ row, onSave, onRemove, onClose }) {
 
   return (
     <FormDrawer title={isNew ? 'Novo cliente' : 'Editar cliente'} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('clients', f.id)} removeText={`Excluir ${row.name}?`}>
-      <label className="field"><span>Nome</span><input value={f.name} onChange={set('name')} autoFocus autoComplete="off" /></label>
-      <label className="field"><span>WhatsApp</span><input type="tel" value={f.whatsapp} onChange={set('whatsapp')} placeholder="(31) 90000-0000" autoComplete="off" /></label>
+      <label className="field"><span>Nome</span><input value={f.name} onChange={set('name')} autoFocus={row.focus !== 'whatsapp'} autoComplete="off" /></label>
+      <label className="field"><span>WhatsApp</span><input type="tel" value={f.whatsapp} onChange={set('whatsapp')} autoFocus={row.focus === 'whatsapp'} placeholder="(31) 90000-0000" autoComplete="off" /></label>
       <label className="field"><span>Endereço</span><input value={f.address} onChange={set('address')} autoComplete="off" /></label>
       <fieldset className="field birth">
         <legend>Aniversário</legend>

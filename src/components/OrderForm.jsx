@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isoDate, knownProducts, orderBalance, orderProblem, orderReceived, orderTotal, receivedOn } from '../lib/crm.js';
+import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isUnpriced, isoDate, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, totalLabel } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
@@ -9,11 +9,13 @@ import { IconPlus, IconTrash } from './Icons.jsx';
 const br = (n) => (n ? String(n).replace('.', ',') : '');
 /** Dinheiro no campo: 2.5 vira "2,50"; centavos quebrados ficam como estão. */
 const cash = (n) => (n ? (Math.round(n * 100) / 100 === Number(n) ? Number(n).toFixed(2) : String(n)).replace('.', ',') : '');
+/** Zero é brinde e aparece; em branco é preço ainda não combinado (orçamentos antigos gravavam zero nesse caso). */
+const priceIn = (i, quote) => (isUnpriced(i) || (quote && !Number(i.price)) ? '' : Number(i.price) === 0 ? '0' : cash(i.price));
 const LINE = { name: '', qty: '', price: '' };
 
-export default function OrderForm({ row, clients, orders, settings, onSave, onRemove, onCancelOrder, onClose }) {
+export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, onSave, onRemove, onCancelOrder, onClose }) {
   const isNew = !row.id;
-  const products = knownProducts(orders);
+  const products = useMemo(() => new Map(productOptions(orders, menu_items, recipes).map((p) => [p.name, p])), [orders, menu_items, recipes]);
   // dois clientes com o mesmo nome se distinguem pelo WhatsApp
   const label = (c) => (clients.some((x) => x.id !== c.id && norm(x.name) === norm(c.name)) ? `${c.name} · ${c.whatsapp || c.id.slice(0, 4)}` : c.name);
   const start = clients.find((c) => c.id === row.client_id);
@@ -23,9 +25,9 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
   const [f, setF] = useState(() => ({
     id: row.id || crypto.randomUUID(),
     status: row.status || QUOTE.id, // tudo começa como orçamento; a aprovação do cliente é que vira encomenda
-    due_date: row.due_date ?? isoDate(),
+    due_date: row.due_date ?? '', // em branco de propósito: com o dia de hoje já escrito, passava sem conferir
     due_time: row.due_time || '',
-    items: row.items?.length ? row.items.map((i) => ({ name: i.name, qty: br(i.qty), price: cash(i.price) })) : [LINE],
+    items: row.items?.length ? row.items.map((i) => ({ name: i.name, qty: br(i.qty), price: priceIn(i, !row.status || row.status === QUOTE.id || row.approved) })) : [LINE],
     delivery: !!row.delivery,
     address: row.address || '',
     delivery_fee: cash(row.delivery_fee),
@@ -47,10 +49,19 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
   const paid = isNew ? 0 : orderReceived(row);
   const canCancel = !isNew && !row.approved && row.status !== 'entregue';
   const changed = JSON.stringify(f) !== first || norm(who) !== norm(start ? label(start) : '');
+  const [pricing, setPricing] = useState(null); // perguntando o preço de um produto: { i, value }
+  const skipped = useRef(new Set()); // produtos em que a pessoa disse "Ainda não sei"
   const load = dayLoad([...orders.filter((x) => x.id !== f.id), o], f.due_date, settings);
 
-  async function save() {
+  async function save(form = f) {
+    // `form` vem com o preço que a pessoa acabou de responder
+    const o = cleanOrder(form);
     if (!who.trim()) throw new Error('Escolha o cliente ou escreva o nome de um novo.');
+    const basic = orderProblem({ ...o, deposit: 0, items: o.items.map((i) => ({ ...i, price: i.price ?? 0 })) });
+    if (basic) throw new Error(basic);
+    const free = form.items.findIndex((i, k) => i.name.trim() && isUnpriced(i) && !(o.status === QUOTE.id && skipped.current.has(k)));
+    if (free >= 0) { setPricing({ i: free, value: '' }); return false; }
+    setPricing(null);
     const problem = orderProblem(o);
     if (problem) throw new Error(problem);
     let clientId = client?.id;
@@ -61,10 +72,36 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
       clientId = (await onSave('clients', fresh)).id;
     }
     await onSave('orders', { ...o, client_id: clientId });
+    return true;
   }
 
+  function answerPrice(known) {
+    const { i, value } = pricing;
+    if (known && !value.trim()) throw new Error('Escreva o preço. Se for brinde, escreva 0.');
+    if (!known) skipped.current.add(i);
+    const next = known ? { ...f, items: f.items.map((it, j) => (j === i ? { ...it, price: value.trim(), from: '' } : it)) } : f;
+    setF(next);
+    return save(next);
+  }
+  const askPrice = ({ run, busy }) => (
+    <div className="drawer-ask" role="group" aria-label="Preço que falta">
+      <label className="field" key={pricing.i}>
+        <span>Quanto custa {Number(o.items.find((x) => x.name === f.items[pricing.i].name.trim())?.qty) > 1 ? 'cada unidade de ' : ''}{f.items[pricing.i].name.trim()}?</span>
+        <span className="unit-in pre"><span>R$</span><input autoFocus inputMode="decimal" placeholder="0,00" value={pricing.value} autoComplete="off"
+          onChange={(e) => setPricing({ ...pricing, value: e.target.value })}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) run(() => answerPrice(true)); } }} /></span>
+        {!quote && <small>Para virar encomenda, o preço precisa estar combinado. Se for brinde, escreva 0.</small>}
+      </label>
+      <div className="inline">
+        <button type="button" className="btn small text" disabled={busy} onClick={() => setPricing(null)}>Voltar</button>
+        {quote && <button type="button" className="btn small ghost" disabled={busy} onClick={() => run(() => answerPrice(false))}>Ainda não sei o preço</button>}
+        <button type="button" className="btn small primary" disabled={busy} onClick={() => run(() => answerPrice(true))}>{busy ? 'Salvando…' : 'Usar este preço'}</button>
+      </div>
+    </div>
+  );
+
   return (
-    <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou, e o Dinheiro muda. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}>
+    <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} onSave={() => save()} dirty={changed || !!phone.trim()} question={pricing && askPrice} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou, e o Dinheiro muda. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}>
       {row.approved && <p className="limit-note small">Confira a data e os produtos. Se o cliente já pagou o sinal, anote aqui embaixo.</p>}
       {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior para um orçamento novo. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
       <div className="field">
@@ -81,20 +118,21 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
       {client?.allergies && <p className="allergy small"><strong>Alergias:</strong> {client.allergies}</p>}
 
       <div className="grid-2">
-        <label className="field"><span>Data</span><input type="date" value={f.due_date} onChange={set('due_date')} /></label>
+        <label className="field"><span>Para quando é?</span><input type="date" value={f.due_date} onChange={set('due_date')} /></label>
         <label className="field"><span>Horário</span><input type="time" value={f.due_time} onChange={set('due_time')} /></label>
       </div>
-      {load.over && !quote && <p className="limit-note small">Com esta encomenda, {dateBr(f.due_date)} passa do seu limite: {br(load.used)} de {load.limit} {settings.limit_kind}. Você pode salvar mesmo assim.</p>}
+      {f.due_date && load.over && !quote && <p className="limit-note small">Com esta encomenda, {dateBr(f.due_date)} passa do seu limite: {br(load.used)} de {load.limit} {settings.limit_kind}. Você pode salvar mesmo assim.</p>}
 
       <fieldset className="crm-items">
         <legend>Produtos</legend>
         <div className="crm-item head" aria-hidden="true"><span>Produto</span><span>Qtd.</span><span>Preço un.</span><span /></div>
         {f.items.map((it, i) => (
           <div className="crm-item" key={i}>
-            <Combo aria-label="Produto" placeholder="Ex.: Brigadeiro" value={it.name} options={[...products.keys()]} onChange={(v) => setItem(i, { name: v })} onPick={(v) => { if (!it.price) setItem(i, { price: cash(products.get(v)) }); }} />
+            <Combo aria-label="Produto" placeholder="Ex.: Brigadeiro" value={it.name} options={[...products.keys()]} onChange={(v) => setItem(i, { name: v })} onPick={(v) => { const p = products.get(v); if (p?.price && (!it.price || it.from)) setItem(i, { price: cash(p.price), from: p.from }); }} />
             <label><small aria-hidden="true">Qtd.</small><input aria-label="Quantidade" inputMode="decimal" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} /></label>
-            <label><small aria-hidden="true">Preço un.</small><input aria-label="Preço por unidade" inputMode="decimal" placeholder="0,00" value={it.price} onChange={(e) => setItem(i, { price: e.target.value })} /></label>
-            <button type="button" className="icon-btn trash" aria-label="Remover produto" onClick={() => patch({ items: f.items.length > 1 ? f.items.filter((_, j) => j !== i) : [LINE] })}><IconTrash width={15} height={15} /></button>
+            <label><small aria-hidden="true">Preço un.</small><input aria-label="Preço por unidade" inputMode="decimal" placeholder="0,00" value={it.price} onChange={(e) => setItem(i, { price: e.target.value, from: '' })} /></label>
+            <button type="button" className="icon-btn trash" aria-label="Remover produto" onClick={() => { skipped.current.clear(); patch({ items: f.items.length > 1 ? f.items.filter((_, j) => j !== i) : [LINE] }); }}><IconTrash width={15} height={15} /></button>
+            {it.from && <small className="item-from">{it.from}. Mude se combinou outro.</small>}
           </div>
         ))}
         <button type="button" className="btn text" onClick={() => patch({ items: [...f.items, LINE] })}><IconPlus width={15} height={15} /> Adicionar produto</button>
@@ -128,7 +166,7 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
       {!quote && <label className="toggle"><input type="checkbox" checked={f.balance_paid} onChange={(e) => patch({ balance_paid: e.target.checked })} /><span>O saldo já foi recebido</span></label>}
       {!quote && f.balance_paid && <label className="field"><span>Saldo recebido em</span><input type="date" value={f.balance_on} onChange={set('balance_on')} /></label>}
       <dl className="order-money form-money">
-        <div><dt>Total</dt><dd>{money(orderTotal(o))}</dd></div>
+        <div><dt>Total</dt><dd>{totalLabel(o)}</dd></div>
         {!quote && <div className={orderBalance(o) > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{money(orderBalance(o))}</dd></div>}
       </dl>
 

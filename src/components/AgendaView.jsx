@@ -11,7 +11,7 @@ const monthName = (ym) => parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { mo
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const br = (n) => String(n).replace('.', ',');
 
-export default function AgendaView({ clients, orders, settings, readOnly, agenda, openOrder, openCancel, patchOrder, saveSettings }) {
+export default function AgendaView({ clients, orders, settings, readOnly, agenda, openOrder, openCancel, openClient, patchOrder, saveSettings }) {
   const today = isoDate();
   const [month, setMonth] = useState(today.slice(0, 7));
   const [day, setDay] = useState(today);
@@ -75,12 +75,12 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
             </section>
           )}
           <Prepare orders={orders} day={day} />
-          {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} patchOrder={patchOrder} />)}
+          {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
           {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}
           {quotes.length > 0 && (
             <>
               <h3 className="section-title">Orçamentos esperando resposta</h3>
-              {quotes.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} patchOrder={patchOrder} />)}
+              {quotes.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
             </>
           )}
         </section>

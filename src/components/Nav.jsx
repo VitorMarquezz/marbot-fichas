@@ -4,7 +4,7 @@ import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconExit, IconHom
 
 const CRM = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers]];
 const SERVICE = [...CRM, ['menu', 'Cardápio', IconCake]]; // no celular, o cardápio fica só no Menu: a barra de baixo já está cheia
-const COSTS = [['sheet', 'Planilha', IconSheet], ['ingredients', 'Ingredientes', IconJar], ['params', 'Parâmetros', IconCoins], ['new', 'Nova receita', IconBook], ['finance', 'Dinheiro', IconWallet]];
+const COSTS = [['sheet', 'Minhas receitas', IconSheet], ['ingredients', 'Ingredientes', IconJar], ['params', 'Como calculo o preço', IconCoins], ['new', 'Nova receita', IconBook], ['finance', 'Dinheiro', IconWallet]];
 const GUEST = COSTS.filter(([k]) => k !== 'finance'); // sem conta não há Dinheiro
 const GUEST_SHORTCUTS = COSTS.filter(([k]) => k === 'sheet' || k === 'new');
 

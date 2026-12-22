@@ -1,4 +1,5 @@
 // Lê as fichas de uma aba de receitas a partir dos valores B:I.
+import { fixedTimesFrom } from './formulas.js';
 import { norm } from './match.js';
 
 const B = 0, C = 1, D = 2, E = 3, F = 4, H = 6, I = 7;
@@ -41,6 +42,12 @@ export function readBox(rows, from = 0, to = rows.length) {
     }
   }
   return box;
+}
+
+/** Tamanho gravado na linha do custo fixo; 1 nas receitas que não têm. */
+function readTimes(rows, from, to) {
+  for (let r = from; r < Math.min(to, from + 20); r++) if (/^(custo fixo|taxa fixa)/.test(norm((rows[r] || [])[H]))) return fixedTimesFrom(rows[r][H]);
+  return 1;
 }
 
 /** Receitas gravadas antes de existir a linha "Lucro por unidade": têm o lucro da receita, mas não o de cada unidade. */
@@ -110,6 +117,7 @@ export function parseFichas(rows) {
       ingredients,
       packaging,
       totals: readBox(rows, R, next),
+      fixedTimes: readTimes(rows, R, next),
       hasErrors: rows.slice(R, next).some((row) => (row || []).some((v) => typeof v === 'string' && /^#(N\/A|REF!|DIV\/0!|VALUE!|ERROR!|NAME\?)/.test(v))),
     };
   });

@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { CANCELED, QUOTE, STATUS, byDue, dateBr, isLive, isoDate, nextStatus, orderBalance, orderMessage, orderReceived, orderTotal, repeatOrder, statusOf, whatsappLink } from '../lib/crm.js';
+import { CANCELED, QUOTE, STATUS, byDue, dateBr, deliverChanges, isLive, isoDate, nextStatus, orderBalance, orderMessage, orderReceived, repeatOrder, statusOf, totalLabel, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import { IconPencil, IconPlus } from './Icons.jsx';
 
 const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, readOnly, openOrder, openCancel, patchOrder }) {
+export default function OrdersView({ clients, orders, readOnly, openOrder, openCancel, openClient, patchOrder }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -24,7 +24,7 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, openC
     return id === 'entregue' || id === CANCELED.id ? list.reverse() : list;
   };
   const canceled = column(CANCELED.id);
-  const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} patchOrder={patchOrder} />;
+  const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />;
 
   return (
     <div className="browser">
@@ -67,8 +67,12 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, openC
   );
 }
 
-export function OrderCard({ o, client, readOnly, openOrder, openCancel, patchOrder }) {
+/** No celular, os botões da pergunta podiam ficar atrás da barra de baixo. */
+const showAsk = (el) => el?.scrollIntoView({ block: 'center' });
+
+export function OrderCard({ o, client, readOnly, openOrder, openCancel, openClient, patchOrder }) {
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false); // entregou: o cliente pagou o que faltava?
   const status = statusOf(o);
   const quote = o.status === QUOTE.id;
   const canceled = o.status === CANCELED.id;
@@ -77,7 +81,7 @@ export function OrderCard({ o, client, readOnly, openOrder, openCancel, patchOrd
   const late = isLive(o) && o.status !== 'entregue' && o.due_date < isoDate();
   const message = orderMessage(o, client?.name);
   const wa = whatsappLink(client?.whatsapp, message.text);
-  const change = async (x) => { setBusy(true); await patchOrder(o.id, x); setBusy(false); };
+  const change = async (x) => { setBusy(true); await patchOrder(o.id, x); setBusy(false); setAsking(false); };
   return (
     <article className={`order-card s-${o.status}`}>
       <header>
@@ -94,19 +98,29 @@ export function OrderCard({ o, client, readOnly, openOrder, openCancel, patchOrd
       {client?.allergies && <p className="allergy small"><strong>Alergias:</strong> {client.allergies}</p>}
       {o.notes && <p className="muted small">{o.notes}</p>}
       <dl className="order-money">
-        <div><dt>Total</dt><dd>{money(orderTotal(o))}</dd></div>
+        <div><dt>Total</dt><dd>{totalLabel(o)}</dd></div>
         {isLive(o) && <div><dt>Sinal pago</dt><dd>{money(o.deposit)}</dd></div>}
         {isLive(o) && <div className={balance > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{balance > 0 ? money(balance) : 'Pago'}</dd></div>}
         {canceled && orderReceived(o) > 0 && <div><dt>{Number(o.refund) > 0 ? 'Devolvido ao cliente' : 'Ficou com você'}</dt><dd>{money(Number(o.refund) || orderReceived(o))}</dd></div>}
       </dl>
-      <div className="inline">
+      {asking ? (
+        <div className="order-ask" ref={showAsk} role="group" aria-label="Recebeu o que faltava?">
+          <p><strong>Recebeu os {money(balance)}?</strong></p>
+          <div className="inline">
+            <button className="btn small primary" autoFocus disabled={busy || readOnly} onClick={() => change(deliverChanges(true))}>Sim, recebi</button>
+            <button className="btn small" disabled={busy || readOnly} onClick={() => change(deliverChanges(false))}>Ainda não</button>
+            <button className="btn small text" disabled={busy} onClick={() => setAsking(false)}>Voltar</button>
+          </div>
+        </div>
+      ) : <div className="inline">
         {quote && <button className="btn small primary" disabled={readOnly} onClick={() => openOrder({ ...o, status: 'confirmada', approved: true })}>{status.next}</button>}
-        {next && <button className="btn small primary" disabled={busy || readOnly} onClick={() => change({ status: next })}>{status.next}</button>}
+        {next && <button className="btn small primary" disabled={busy || readOnly} onClick={() => (next === 'entregue' && balance > 0 ? setAsking(true) : change({ status: next }))}>{status.next}</button>}
         {balance > 0 && <button className="btn small" disabled={busy || readOnly} onClick={() => change({ balance_paid: true, balance_on: isoDate() })}>Recebi o saldo</button>}
         {wa && <a className="btn small ghost" href={wa} target="_blank" rel="noreferrer" title={message.text ? 'Abre o WhatsApp com a mensagem pronta. Você confere e envia.' : undefined}>{message.label}</a>}
+        {!wa && client && !canceled && <button className="btn small ghost" disabled={readOnly} onClick={() => openClient({ ...client, focus: 'whatsapp' })}>{client.whatsapp?.trim() ? 'Corrigir WhatsApp' : 'Adicionar WhatsApp'}</button>}
         {(o.status === 'entregue' || canceled) && <button className="btn small ghost" disabled={readOnly} onClick={() => openOrder(repeatOrder(o))}>Pedir de novo</button>}
         {(quote || next) && <button className="btn small text danger-text" disabled={busy || readOnly} onClick={() => openCancel(o)}>{quote ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
-      </div>
+      </div>}
     </article>
   );
 }

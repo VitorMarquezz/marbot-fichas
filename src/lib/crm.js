@@ -26,6 +26,15 @@ export const orderTotal = (o) => cents((o.items || []).reduce((a, i) => a + cent
 export const orderBalance = (o) => (o.balance_paid || !isLive(o) ? 0 : Math.max(0, cents(orderTotal(o) - toNum(o.deposit))));
 /** Quanto o cliente já pagou: o sinal e, se foi recebido, o saldo. */
 export const orderReceived = (o) => { const deposit = toNum(o.deposit); return cents(deposit + (o.balance_paid ? Math.max(0, orderTotal(o) - deposit) : 0)); };
+/** Produto ainda sem preço combinado. Zero é um preço (brinde); sem preço é null ou em branco. */
+export const isUnpriced = (i) => i.price == null || String(i.price).trim() === '';
+/** Total para mostrar: enquanto faltar preço, não parece que é de graça. */
+export function totalLabel(o) {
+  const total = orderTotal(o);
+  // orçamento antigo sem preço gravava zero
+  if (!(o.items || []).some(isUnpriced) && !(o.status === QUOTE.id && total === 0)) return brl(total);
+  return total > 0 ? `${brl(total)} + a combinar` : 'A combinar';
+}
 export const orderUnits = (o) => (o.items || []).reduce((a, i) => a + toNum(i.qty), 0);
 
 /** Quando o sinal e o saldo entraram. Encomendas sem essa data usam o dia do cadastro e o da entrega. */
@@ -134,13 +143,14 @@ export function orderMessage(o, clientName = '') {
   const deposit = toNum(o.deposit);
   const balance = orderBalance(o);
   const when = `${dateBr(o.due_date)}${o.due_time ? ` às ${o.due_time}` : ''}`;
+  const open = quote && (o.items.some(isUnpriced) || orderTotal(o) === 0);
   const lines = [
     `Olá${clientName ? `, ${clientName}` : ''}! ${quote ? 'Segue o seu orçamento:' : ready ? 'Sua encomenda está pronta:' : 'Sua encomenda está confirmada:'}`,
-    ...o.items.map((i) => `• ${String(i.qty).replace('.', ',')} × ${i.name}`),
+    ...o.items.map((i) => `• ${String(i.qty).replace('.', ',')} × ${i.name}${open && !toNum(i.price) ? ' (preço a combinar)' : ''}`),
     `${o.delivery ? 'Entrega' : 'Retirada'}: ${when}`,
-    `Total: ${brl(orderTotal(o))}`,
+    `Total: ${totalLabel(o).replace(/^A /, 'a ')}`,
     ...(deposit > 0 && balance > 0 ? [`Sinal recebido: ${brl(deposit)}`] : []),
-    quote ? 'Posso confirmar a encomenda?' : balance > 0 ? `Falta pagar: ${brl(balance)}` : 'Já está tudo pago.',
+    open ? 'Já te passo o preço que falta.' : quote ? 'Posso confirmar a encomenda?' : balance > 0 ? `Falta pagar: ${brl(balance)}` : 'Já está tudo pago.',
   ];
   return { label: quote ? 'Enviar orçamento' : ready ? 'Avisar que está pronta' : 'Enviar confirmação', text: lines.join('\n') };
 }
@@ -163,7 +173,7 @@ export function cleanOrder(form) {
   return {
     ...f,
     due_time: f.due_time || null,
-    items: f.items.filter((i) => i.name.trim()).map((i) => ({ name: i.name.trim(), qty: toNum(i.qty), price: toNum(i.price) })),
+    items: f.items.filter((i) => i.name.trim()).map((i) => ({ name: i.name.trim(), qty: toNum(i.qty), price: isUnpriced(i) ? null : toNum(i.price) })),
     address: f.delivery ? f.address.trim() : '',
     delivery_fee: f.delivery ? toNum(f.delivery_fee) : 0,
     deposit: toNum(f.deposit),
@@ -174,10 +184,13 @@ export function cleanOrder(form) {
 }
 
 export function orderProblem(o) {
-  if (!o.due_date) return 'Escolha a data da encomenda.';
+  if (!o.due_date) return 'Escolha a data em “Para quando é?”.';
   if (!o.items.length) return 'Coloque pelo menos um produto.';
   if (o.items.some((i) => !(i.qty > 0))) return 'A quantidade de cada produto precisa ser maior que zero.';
   if (o.items.some((i) => i.price < 0) || o.delivery_fee < 0 || o.deposit < 0) return 'Os valores não podem ser negativos.';
+  // no orçamento o preço pode ficar para depois; a encomenda confirmada já tem preço combinado
+  const free = o.status !== QUOTE.id && o.items.find(isUnpriced);
+  if (free) return `Coloque o preço de ${free.name}. Se for brinde, escreva 0.`;
   if (o.deposit > orderTotal(o)) return 'O sinal está maior que o total da encomenda.';
   return '';
 }
@@ -205,8 +218,44 @@ export const repeatOrder = (o) => ({
 /** Produtos já vendidos, com o último preço cobrado, para completar ao digitar. */
 export function knownProducts(orders) {
   const map = new Map();
-  [...orders].sort(byDue).forEach((o) => o.items.forEach((i) => map.set(i.name, i.price)));
+  [...orders].sort(byDue).forEach((o) => o.items.forEach((i) => { if (!isUnpriced(i) || !map.has(i.name)) map.set(i.name, i.price); }));
   return map;
+}
+
+/**
+ * Produtos para o orçamento: os do cardápio, os já vendidos e os das receitas, cada nome uma vez.
+ * O preço do cardápio vale primeiro (é o que a cliente vê), depois o último cobrado e, por fim, o calculado na receita.
+ * Preço do cardápio por cento ou por kg fica de fora: a quantidade do orçamento é em unidades.
+ * @param {{name:string, price:number|null}[]} [recipes]
+ * @returns {{name:string, price:number|null, from:string}[]}
+ */
+export function productOptions(orders, menuItems = [], recipes = []) {
+  const map = new Map();
+  const add = (name, price, from) => {
+    const key = norm(name);
+    if (!key) return;
+    const old = map.get(key);
+    if (!old) map.set(key, { name: name.trim(), price: price > 0 ? price : null, from: price > 0 ? from : '' });
+    else if (old.price == null && price > 0) map.set(key, { ...old, price, from });
+  };
+  const perUnit = (i) => /^(|1|uma?|un\.?|und\.?|unid\.?|(1 |uma )?unidade|cada)$/.test(norm(i.price_per));
+  (menuItems || []).forEach((i) => add(i.name, perUnit(i) ? toNum(i.price_cents) / 100 : 0, 'Preço do cardápio'));
+  knownProducts(orders).forEach((price, name) => add(name, toNum(price), 'Último preço cobrado'));
+  recipes.forEach((r) => add(r.name, cents(toNum(r.price)), 'Preço calculado na receita'));
+  return [...map.values()];
+}
+
+/** O que gravar ao marcar como entregue. paid = a pessoa disse que recebeu o que faltava. */
+export const deliverChanges = (paid, today = isoDate()) => ({ status: 'entregue', ...(paid ? { balance_paid: true, balance_on: today } : {}) });
+
+/** O contrário de uma mudança rápida, para o botão "Desfazer". */
+export const undoChanges = (o, changes) => Object.fromEntries(Object.keys(changes).map((k) => [k, o[k] ?? (k === 'balance_paid' ? false : null)]));
+
+/** Aviso depois de uma mudança rápida; diz para onde a encomenda foi. */
+export function changeNote(changes) {
+  if (changes.status === 'entregue') return changes.balance_paid ? 'Entregue e paga. Foi para Entregues.' : 'Entregue. Foi para Entregues.';
+  if (changes.status === 'pronta') return 'Pronta. Foi para Prontas.';
+  return changes.balance_paid ? 'Saldo recebido.' : '';
 }
 
 // ---------- início ----------

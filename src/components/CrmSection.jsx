@@ -10,13 +10,15 @@ import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
-import { CANCELED } from '../lib/crm.js';
+import { CANCELED, changeNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_item', row }
+  const [done, setDone] = useState(null); // aviso do que acabou de mudar, com "Desfazer": { text, id, back }
+  const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
   const loadedAt = useRef(0);
   const writes = useRef(0); // uma leitura iniciada antes de uma gravação não pode apagar o resultado dela
 
@@ -59,10 +61,25 @@ export default function CrmSection({ store, view, readOnly, answers, onGo }) {
     setData((d) => ({ ...d, [table]: d[table].filter((x) => x.id !== id) }));
   };
   const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
-  const patchOrder = (id, changes) => attempt(() => patch('orders', id, changes));
+  const patchOrder = (id, changes) => attempt(async () => {
+    const before = data.orders.find((o) => o.id === id);
+    await patch('orders', id, changes);
+    const text = changeNote(changes);
+    setDone(text && before ? { text, id, back: undoChanges(before, changes) } : null);
+  });
+  const undo = () => { const { id, back } = done; setDone(null); attempt(() => patch('orders', id, back)); };
+  useEffect(() => {
+    if (!done) return undefined;
+    const t = setTimeout(() => setDone(null), 10_000);
+    return () => clearTimeout(t);
+  }, [done]);
   const saveSettings = (s) => attempt(async () => { await store.saveSettings(s); writes.current++; setData((d) => ({ ...d, settings: s })); });
 
-  const openOrder = (row = {}) => setDrawer({ kind: row.id && row.status === CANCELED.id ? 'canceled' : 'order', row });
+  const openOrder = (row = {}) => {
+    setDone(null);
+    setDrawer({ kind: row.id && row.status === CANCELED.id ? 'canceled' : 'order', row });
+    loadRecipes?.().then(setRecipes).catch(() => { /* sem as receitas, o orçamento sugere o cardápio e o que já vendeu */ });
+  };
   const openCancel = (row) => setDrawer({ kind: 'cancel', row });
   const openClient = (row = {}) => setDrawer({ kind: 'client', row });
   const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
@@ -88,7 +105,14 @@ export default function CrmSection({ store, view, readOnly, answers, onGo }) {
           {view === 'clients' && <ClientsView {...shared} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
-          {drawer?.kind === 'order' && <OrderForm {...form} onCancelOrder={openCancel} />}
+          {done && (
+            <div className="undo-note" role="status">
+              <span>{done.text}</span>
+              <button className="btn text small" onClick={undo}>Desfazer</button>
+              <button className="icon-btn" onClick={() => setDone(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
+            </div>
+          )}
+          {drawer?.kind === 'order' && <OrderForm {...form} recipes={recipes} onCancelOrder={openCancel} />}
           {drawer?.kind === 'cancel' && <CancelForm {...form} />}
           {drawer?.kind === 'canceled' && <CanceledForm {...form} />}
           {drawer?.kind === 'client' && <ClientForm {...form} />}

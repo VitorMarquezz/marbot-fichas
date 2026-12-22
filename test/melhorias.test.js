@@ -54,7 +54,7 @@ test('as partes da ficha sempre somam o custo total', () => {
   assert.deepEqual(costParts(full).map(([l]) => l), ['Custo dos ingredientes', 'Perda de ingredientes', 'Custo fixo', 'Embalagens']);
   assert.equal(sum(full), 29.48);
   const old = { ingredients: 10, packaging: 2, total: 15 }; // sem perda nem custo fixo escritos
-  assert.deepEqual(costParts(old).at(-1), ['Outros custos da ficha', 3]);
+  assert.deepEqual(costParts(old).at(-1), ['Outros custos da receita', 3]);
   assert.equal(sum({ ...full, loss: 0.05 }), 29.48); // "perda" escrita como porcentagem não pode entrar na soma
   assert.equal(costParts({ ingredients: 10, packaging: 2, total: 12 }).length, 2);
   assert.equal(costParts({ ingredients: 10, packaging: null, total: null }).length, 2);

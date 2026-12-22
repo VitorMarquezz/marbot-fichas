@@ -4,15 +4,15 @@ App da confeitaria, no Windows (**Electron.js**, versão portátil) e no navegad
 
 Ele também cadastra receitas na planilha de precificação **Claude Marbot** (Google Sheets), com leitura da receita sem IA.
 
-Na seção **Planilha**, cada aba vira um botão no topo e as receitas aparecem em cartões que abrem com a ficha completa (ingredientes, custo, venda e lucro de cada unidade e lucro total da receita). A lista já mostra o preço e o lucro de 1 unidade. Na planilha do Google, a ficha tem a linha **LUCRO POR UNIDADE**; se as receitas antigas ainda não a tiverem, o app oferece o botão **Colocar em todas as receitas**.
+Na seção **Minhas receitas**, cada tipo de doce (uma aba da planilha) vira um botão no topo e as receitas aparecem em cartões que abrem com a ficha completa (ingredientes, custo, venda e lucro de cada unidade e lucro total da receita). A lista já mostra o preço e o lucro de 1 unidade. Na planilha do Google, a ficha tem a linha **LUCRO POR UNIDADE**; se as receitas antigas ainda não a tiverem, o app oferece o botão **Colocar em todas as receitas**.
 
-No menu, **Ingredientes** mostra preços e embalagens, e **Parâmetros** mostra os valores que entram no preço.
+No menu, **Ingredientes** mostra preços e embalagens, e **Como calculo o preço** mostra os valores que entram no preço (aba PARÂMETROS da planilha).
 
 Na seção **Nova receita**, o fluxo é o mesmo que usamos no chat:
 
 1. Você cola a receita (ou anexa um arquivo do Word, `.docx`, ou de texto, `.txt`). O app separa os ingredientes do modo de preparo, e você confere e corrige os campos. O que ele não souber classificar, pergunta onde pôr. O modo de preparo é opcional.
 2. O app procura cada ingrediente na aba **INGREDIENTES**, converte para gramas (ou unidades) e estima o rendimento.
-3. As dúvidas aparecem como **opções clicáveis**, até 4 por vez: em qual aba adicionar (ou criar uma nova), rendimento, ingredientes não cadastrados e quantidades ambíguas.
+3. As dúvidas aparecem como **opções clicáveis**, uma por vez, com a sugestão já marcada: tipo de doce (ou criar outro), rendimento, tamanho de cada unidade, ingredientes não cadastrados e quantidades ambíguas.
 4. Você revisa a ficha, com a prévia dos preços calculada pela mesma conta da planilha.
 5. O app grava a ficha no modelo da aba **BISCOITOS** (fórmulas, mesclas, menus suspensos e formatos). Depois lê de volta e confere se alguma célula deu erro ou ficou sem preço.
 
@@ -39,12 +39,12 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 ### Para quem usa
 
 1. Entre no Fornada com **Continuar com Google**. A mesma autorização já vale para a planilha e para a agenda. A senha é digitada só na página do Google.
-2. O app procura sozinho a planilha que você já usa nele, inclusive em outro aparelho. Se houver mais de uma, abre a última usada. Se não houver nenhuma, na tela **Planilha**, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
-3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo de R$ 0,60 por unidade, que é só uma estimativa. Ajuste na aba **Parâmetros**, no botão **Editar parâmetros**. Se quiser, o botão **Quero detalhar meus gastos** ajuda a fazer a conta.
+2. O app procura sozinho a planilha que você já usa nele, inclusive em outro aparelho. Se houver mais de uma, abre a última usada. Se não houver nenhuma, na tela **Minhas receitas**, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
+3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo de R$ 0,60 por unidade, que é só uma estimativa. Uma unidade média (brownie, fatia) conta como 3 pequenas, e uma grande (bolo inteiro), como 15; esses pesos também são estimativa. Ajuste em **Como calculo o preço**, no botão **Editar valores**. Se quiser, o botão **Quero detalhar meus gastos** ajuda a fazer a conta.
 
 A ligação continua entre um dia e outro, e em todos os aparelhos. O Google só aparece de novo se você retirar o acesso, ficar seis meses sem usar, escolher uma planilha que já tem ou pedir para ver seus compromissos, ou se o próprio Google exigir.
 
-Para trocar de planilha ou desconectar, vá até o fim da tela **Planilha**, em **Sua planilha**. Desconectar vale para todos os aparelhos e inclui a agenda. Quem usava a versão antiga conecta de novo uma vez.
+Para trocar de planilha ou desconectar, vá até o fim da tela **Minhas receitas**, em **Sua planilha**. Desconectar vale para todos os aparelhos e inclui a agenda. Quem usava a versão antiga conecta de novo uma vez.
 
 ### Encomendas no Google Agenda
 
@@ -199,7 +199,7 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 - No plano grátis, o Supabase **pausa o projeto depois de 1 semana sem uso**. Os dados continuam lá: basta reativar no painel.
 - Se a internet cair com o app aberto, dá para consultar a última cópia guardada no aparelho, mas não para gravar. No site, a página precisa de internet para abrir.
 - **Sair** pelo site apaga os dados guardados naquele navegador. No app do Windows, eles são apagados quando outra conta entra.
-- **O Dinheiro funciona sem Google:** veja a seção abaixo. A conta Google só é usada na **Planilha**, na **Nova receita** e, se você quiser, na **Agenda**.
+- **O Dinheiro funciona sem Google:** veja a seção abaixo. A conta Google só é usada em **Minhas receitas**, na **Nova receita** e, se você quiser, na **Agenda**.
 - **WhatsApp:** nas encomendas, **Enviar confirmação** e **Avisar que está pronta** abrem a conversa com a mensagem escrita. Nada é enviado sozinho: confira e envie. Alergias, observações e endereço não vão na mensagem.
 - **O que preparar**, na Agenda, soma os produtos das encomendas confirmadas do dia ou da semana.
 - **Tudo começa em Novo orçamento.** No formulário, o app pergunta se o cliente já aprovou. **Ainda não:** fica em Orçamentos e não conta como venda. **Sim, aprovou:** vira encomenda na hora e dá para anotar o sinal. Se a resposta vier depois, use **Cliente aprovou** ou **Cliente não quis** no cartão do orçamento.

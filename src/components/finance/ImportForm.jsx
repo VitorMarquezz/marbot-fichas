@@ -101,7 +101,7 @@ export default function ImportForm({ store, accounts, onClose, onDone }) {
   const missingKey = !missing ? '' : mapping.date < 0 ? 'date' : mapping.description < 0 ? 'description' : 'amount';
 
   return (
-    <FormDrawer title="Trazer do banco" onSave={save} onClose={onClose} saveText={count ? 'Pode colocar' : 'Pronto'} saveDisabled={!count && !preview?.fix}>
+    <FormDrawer title="Trazer do banco" keep={false} onSave={save} onClose={onClose} saveText={count ? 'Pode colocar' : 'Pronto'} saveDisabled={!count && !preview?.fix}>
       {!file && (
         <ol className="steps">
           <li><span>Abra o app ou o site do seu banco.</span></li>

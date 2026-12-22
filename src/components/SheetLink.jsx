@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-/** Rodapé da tela Planilha: qual planilha está ligada, abrir, trocar e desconectar. */
+/** Rodapé da tela Minhas receitas: qual planilha está ligada, abrir, trocar e desconectar. */
 export default function SheetLink({ title, url, onChange, onDisconnect }) {
   const [leaving, setLeaving] = useState(false); // confirmando a desconexão
   return (

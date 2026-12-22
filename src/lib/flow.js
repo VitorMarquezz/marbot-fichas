@@ -1,4 +1,6 @@
 import { findExact, isUnitBased, similar } from './match.js';
+import { hasOwnFixed, money, paramsFor } from './costs.js';
+import { SIZES, sizeByWeight } from './fixedCost.js';
 import { toNum } from './number.js';
 import { explain, fitUnit, guessKind, rawMass, unitsFor } from './yieldCalc.js';
 
@@ -96,16 +98,16 @@ export function buildQuestions(a, tabs) {
   qs.push({
     id: 'tab',
     kind: 'tab',
-    header: 'Aba',
-    title: 'Em qual aba adicionar?',
-    options: [...tabOpts, { label: 'Criar nova aba', value: NEW, description: 'Fica com o mesmo visual das outras' }],
+    header: 'Tipo de doce',
+    title: 'Que tipo de doce é?',
+    options: [...tabOpts, { label: 'Criar outro tipo', value: NEW, description: 'Vira um grupo novo em Minhas receitas' }],
   });
 
   qs.push({
     id: 'yield',
     kind: 'yield',
     header: 'Rendimento',
-    title: 'Qual o rendimento (unidades)?',
+    title: 'Quantas unidades rende?',
     hint: a.totalMass ? explain(a.totalMass, a.loss, a.pieceSize) : null,
     options: a.yields.map((y, i) => ({ label: `${y.u} unidades`, value: String(y.u), description: y.d, recommended: i === 0 })),
     other: 'number',
@@ -123,8 +125,8 @@ export function buildQuestions(a, tabs) {
       options: [
         ...it.similars.map((n) => ({ label: n, value: n })),
         { label: 'Escolher outro da lista', value: PICK, description: 'Qualquer ingrediente já cadastrado' },
-        { label: 'Cadastrar novo ingrediente', value: NEW, description: 'Entra na aba INGREDIENTES' },
-        { label: 'Não usar este ingrediente', value: SKIP, description: 'Fica fora da ficha' },
+        { label: 'Cadastrar novo ingrediente', value: NEW, description: 'Você diz quanto vem no pacote e o preço' },
+        { label: 'Não usar este ingrediente', value: SKIP, description: 'Fica fora da receita e do preço' },
       ],
     });
   });
@@ -135,12 +137,45 @@ export function buildQuestions(a, tabs) {
       kind: 'extra',
       header: 'Dúvida',
       title: q.question,
-      options: q.options.map((o, j) => ({ label: o.label, value: String(j) })),
+      options: q.options.map((o, j) => ({ label: o.label, value: String(j), recommended: /\(padrão\)/.test(o.label) })),
       other: q.ingIndex >= 0 ? 'number' : 'text',
       otherLabel: q.ingIndex >= 0 ? 'Outra quantidade' : 'Outra resposta',
     });
   });
   return qs;
+}
+
+/**
+ * As perguntas que valem agora, com a do tamanho logo depois do rendimento.
+ * Ela só aparece quando o tipo de doce usa o custo fixo geral: quem já deu um valor próprio ao tipo já acertou isso.
+ */
+export function openQuestions(questions, a, answers, params) {
+  const known = fillAnswers(questions, answers);
+  const tab = known.tab?.value;
+  if (!tab || hasOwnFixed(params, tab === NEW ? known.tab.newName : tab) || !(params?.fixed > 0)) return questions;
+  const y = known.yield;
+  const units = y?.value === '__other__' ? toNum(y.other) : toNum(y?.value);
+  const size = units > 0 && a.totalMass ? sizeByWeight((a.totalMass * (1 - a.loss / 100)) / units) : null;
+  const base = paramsFor(params, tab).fixed;
+  const at = questions.findIndex((q) => q.id === 'yield') + 1;
+  return [...questions.slice(0, at), {
+    id: 'size',
+    kind: 'size',
+    header: 'Tamanho',
+    title: 'Qual é o tamanho de cada unidade?',
+    hint: 'Um bolo inteiro gasta mais gás, luz e espaço que um brigadeiro. O app usa o tamanho para dividir as contas da cozinha.',
+    options: SIZES.map((s) => ({ label: s.label, value: s.id, recommended: s === size, description: `${s.text} · ${money(base * s.times)} das contas em cada` })),
+  }, ...questions.slice(at)];
+}
+
+/** Resposta de cada pergunta; onde a pessoa ainda não mexeu, vale a sugestão. */
+export function fillAnswers(questions, answers) {
+  const out = { ...answers };
+  for (const q of questions) {
+    const tip = !out[q.id] && q.options.find((o) => o.recommended);
+    if (tip) out[q.id] = { value: tip.value };
+  }
+  return out;
 }
 
 export function isAnswered(q, ans) {
@@ -199,6 +234,7 @@ export function resolveDraft(a, answers, questions, catalog = []) {
     name: a.name,
     tab: tabAns?.value === NEW ? { title: tabAns.newName.trim().toUpperCase(), isNew: true } : { title: tabAns?.value, isNew: false },
     yieldUnits,
+    fixedTimes: SIZES.find((s) => s.id === answers.size?.value && questions.some((q) => q.id === 'size'))?.times || 1,
     yieldEstimated: yAns?.value !== '__other__' && !a.yields.find((y) => String(y.u) === yAns?.value)?.stated,
     yieldNote: yAns?.note || (yAns?.value !== '__other__' ? `Rendimento: ${a.yields.find((y) => String(y.u) === yAns?.value)?.d || ''}.` : ''),
     ingredients: groupBySection(ingredients.filter((x) => !x.skip)),
