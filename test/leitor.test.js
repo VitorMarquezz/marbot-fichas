@@ -15,7 +15,7 @@ const catalog = [
   { name: 'Leite', pack: 1000, unit: 'g', price: 6 },
   { name: 'Ovos', pack: 12, unit: 'un.', price: 12 },
 ];
-const items = (ingredients) => readIngredients({ fields: { name: 'Bolo', ingredients }, catalog, tabs: ['BOLOS'], substitutions: [] });
+const items = (ingredients) => readIngredients({ fields: { name: 'Bolo', ingredients }, catalog, tabs: ['BOLOS'] });
 
 test('receita com títulos: cada coisa no seu campo', () => {
   assert.deepEqual(splitRecipe(`Bolo de cenoura
@@ -96,7 +96,7 @@ test('ingrediente sem quantidade não some: o app pergunta, e dá para não cont
   const raw = items('200 g de farinha de trigo\nmanteiga para untar');
   assert.equal(raw.ingredientes.length, 2);
   const tabs = [{ title: 'BOLOS' }];
-  const a = prepareAnalysis({ ...raw, modo_preparo: 'Asse.' }, catalog, { substitutions: [] }, tabs);
+  const a = prepareAnalysis({ ...raw, modo_preparo: 'Asse.' }, catalog, tabs);
   const qs = buildQuestions(a, tabs);
   const q = qs.find((x) => x.kind === 'extra');
   assert.match(q.title, /manteiga para untar/);
@@ -170,6 +170,16 @@ test('Word: arquivo estragado, trocado ou só com foto recebe aviso claro', asyn
 });
 
 test('o nome sugerido para ingrediente novo mantém os acentos da receita', () => {
-  const r = readIngredients({ fields: { name: 'X', ingredients: '30 g de chocolate em pó\n2 colheres de sopa de açúcar\n½ xícara de pasta de amêndoa' }, catalog: [], tabs: [], substitutions: [] });
+  const r = readIngredients({ fields: { name: 'X', ingredients: '30 g de chocolate em pó\n2 colheres de sopa de açúcar\n½ xícara de pasta de amêndoa' }, catalog: [], tabs: [] });
   assert.deepEqual(r.ingredientes.map((i) => i.nome_sugerido_novo), ['Chocolate em pó', 'Açúcar', 'Pasta de amêndoa']);
+});
+
+test('ingrediente cadastrado com o mesmo nome vale sempre, e o que falta vira pergunta', () => {
+  const read = (names) => {
+    const list = names.map((name, i) => ({ name, pack: 1000, unit: 'g', price: 10, row: 5 + i }));
+    const raw = readIngredients({ fields: { name: 'Bolo', ingredients: '200 g de creme de leite fresco' }, catalog: list, tabs: ['BOLOS'] });
+    return prepareAnalysis(raw, list, [{ title: 'BOLOS' }]).items[0].match;
+  };
+  assert.equal(read(['Nata', 'Creme de leite fresco']), 'Creme de leite fresco');
+  assert.equal(read(['Nata']), null); // o app pergunta, em vez de trocar por Nata sozinho
 });

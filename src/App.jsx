@@ -5,7 +5,7 @@ import QuestionDeck from './components/QuestionDeck.jsx';
 import ReviewStep from './components/ReviewStep.jsx';
 import CrmSection from './components/CrmSection.jsx';
 import ConnectSheet from './components/ConnectSheet.jsx';
-import SettingsDrawer from './components/SettingsDrawer.jsx';
+import SheetLink from './components/SheetLink.jsx';
 import { PublishStep, ResultStep } from './components/PublishStep.jsx';
 import { IconAlert, IconMenu, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
@@ -37,7 +37,6 @@ const STEP_LABELS = [
  */
 export default function App({ account, onSignOut, onSignIn }) {
   const [settings, setSettings] = useState(loadSettings);
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [googleOn, setGoogleOn] = useState(() => googleStatus().connected);
   const [sheetIssue, setSheetIssue] = useState(''); // 'no-access' | 'setup' | 'change' (a pessoa pediu para trocar)
   const [linked, setLinked] = useState(null); // planilha que acabou de ficar pronta: { title, made }
@@ -176,8 +175,8 @@ export default function App({ account, onSignOut, onSignIn }) {
     try {
       setBusy('Lendo a planilha…');
       const c = await ensureCatalog();
-      const raw = readIngredients({ fields, catalog: c.ingredients, tabs: c.tabs.map((t) => t.title), substitutions: settings.substitutions });
-      const a = prepareAnalysis(raw, c.ingredients, settings, c.tabs);
+      const raw = readIngredients({ fields, catalog: c.ingredients, tabs: c.tabs.map((t) => t.title) });
+      const a = prepareAnalysis(raw, c.ingredients, c.tabs);
       if (!a.items.length) throw new Error('Escreva pelo menos um ingrediente.');
       const qs = buildQuestions(a, c.tabs);
       attempt.current = {};
@@ -251,6 +250,14 @@ export default function App({ account, onSignOut, onSignIn }) {
     setResult(null);
   }
 
+  /** Sai dos dados de exemplo. Quem entrou sem conta volta para a tela de entrada. */
+  function leaveDemo() {
+    if (!account && !settings.spreadsheetId) { onSignIn(); return; }
+    reset(); // uma receita de exemplo pela metade não pode ir para a planilha de verdade
+    setError('');
+    save({ ...settings, demo: false });
+  }
+
   const go = (k) => { setView(k); setMenuOpen(false); window.scrollTo(0, 0); };
 
   const connectCard = stage && (
@@ -267,7 +274,6 @@ export default function App({ account, onSignOut, onSignIn }) {
       onChange={() => setSheetIssue('no-access')}
       onCancel={cancelGoogle}
       onBack={sheetIssue === 'change' ? () => setSheetIssue('') : null}
-      onSettings={() => setSettingsOpen(true)}
       onDemo={() => save({ ...settings, demo: true })}
     />
   );
@@ -288,14 +294,17 @@ export default function App({ account, onSignOut, onSignIn }) {
 
   return (
     <div className="app">
-      <Sidebar view={view} crm={!!crm} open={menuOpen} account={account} onGo={go} onClose={() => setMenuOpen(false)} onSettings={() => { setMenuOpen(false); setSettingsOpen(true); }} onSignOut={onSignOut} onSignIn={onSignIn} />
+      <Sidebar view={view} crm={!!crm} open={menuOpen} account={account} onGo={go} onClose={() => setMenuOpen(false)} onSignOut={onSignOut} onSignIn={onSignIn} />
       <div className="content">
       <header className="topbar">
         <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><IconMenu /></button>
         <span className="topbar-name">Fornada</span>
         <div className="top-status">
           {demo ? (
-            <span className="status demo">Modo demonstração</span>
+            <>
+              <span className="status demo">Dados de exemplo</span>
+              <button className="btn small ghost" onClick={leaveDemo}>Sair do exemplo</button>
+            </>
           ) : (
             <>
               {offline && <span className="status off" title="Sem internet: mostrando a cópia salva neste computador">Offline · só leitura</span>}
@@ -336,6 +345,14 @@ export default function App({ account, onSignOut, onSignIn }) {
               readOnly={readOnly}
               onSyntax={(syntax) => save({ ...settings, formulaSyntax: syntax })}
               onNewInTab={(tab) => { setPresetTab(tab); reset(); setPresetTab(tab); setView('new'); }}
+            />
+          )}
+          {view === 'sheet' && !demo && googleOn && !linking && (
+            <SheetLink
+              title={catalog?.title}
+              url={settings.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit` : ''}
+              onChange={sheetsOk ? () => { setSheetIssue('change'); window.scrollTo(0, 0); } : null}
+              onDisconnect={() => { window.scrollTo(0, 0); disconnect(); }}
             />
           )}
         </main>
@@ -410,15 +427,6 @@ export default function App({ account, onSignOut, onSignIn }) {
       </div>
       <BottomNav view={view} crm={!!crm} onGo={go} onMenu={() => setMenuOpen(true)} />
 
-      <SettingsDrawer
-        open={settingsOpen}
-        settings={settings}
-        onClose={() => setSettingsOpen(false)}
-        onSave={save}
-        google={{ connected: googleOn, title: catalog?.title, url: settings.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit` : '' }}
-        onGoogle={() => { setSettingsOpen(false); if (googleOn) setSheetIssue('change'); go('sheet'); }}
-        onDisconnectGoogle={() => { setSettingsOpen(false); go('sheet'); disconnect(); }}
-      />
     </div>
   );
 }

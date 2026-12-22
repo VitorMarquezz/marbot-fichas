@@ -1,7 +1,7 @@
 // Leitor de ingredientes: grátis, sem internet e sem IA.
 // Entende linhas como "200 g de chocolate", "1 xícara de açúcar", "3 ovos", "Farinha: 200 g".
 // Quem separa ingredientes de modo de preparo é o recipeText.js; aqui entra só a lista de ingredientes.
-import { applySubstitution, findExact, isUnitBased, norm, similar } from './match.js';
+import { findExact, isUnitBased, norm, similar } from './match.js';
 import { toNum } from './number.js';
 import { guessKind } from './yieldCalc.js';
 
@@ -54,7 +54,7 @@ const DENSITY = [
  * Toda linha vira um item: a que não tem quantidade entra com 0 e o app pergunta.
  * @param {{name:string, ingredients:string, method?:string, yieldUnits?:string|number}} o.fields campos já conferidos pela pessoa
  */
-export function readIngredients({ fields, catalog, tabs, substitutions }) {
+export function readIngredients({ fields, catalog, tabs }) {
   const name = String(fields.name || '').trim();
   const questions = [];
   const found = [];
@@ -71,7 +71,7 @@ export function readIngredients({ fields, catalog, tabs, substitutions }) {
   // junta ingredientes repetidos dentro da mesma parte (massa e recheio ficam separados)
   const merged = [];
   for (const ing of found) {
-    const match = matchCatalog(ing.name, catalog, substitutions);
+    const match = matchCatalog(ing.name, catalog);
     const key = `${ing.section}|${match ? `m:${match.name}` : `n:${norm(ing.name)}`}`;
     const grams = toAmount(ing, match);
     const prev = !ing.noQty && merged.find((m) => !m._noQty && m.key === key && m.unidade_receita === grams.unit); // 150 g de gemas e 3 ovos ficam em linhas separadas
@@ -279,9 +279,7 @@ export function partTitle(line, afterName) {
   return cap(t);
 }
 
-function matchCatalog(name, catalog, substitutions) {
-  const sub = applySubstitution(name, substitutions);
-  if (sub) { const m = findExact(sub, catalog); if (m) return m; }
+function matchCatalog(name, catalog) {
   const exact = findExact(name, catalog);
   if (exact) return exact;
   // aceita o parecido só se todas as palavras do cadastrado aparecerem no texto

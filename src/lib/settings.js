@@ -14,11 +14,6 @@ export const DEFAULT_SETTINGS = {
   ingredientsTab: 'INGREDIENTES',
   paramsTab: 'PARÂMETROS',
   formulaSyntax: 'ptbr', // 'ptbr' (; e 0,5) | 'intl' (, e 0.5) — trocado sozinho se a planilha recusar
-  substitutions: [
-    { from: 'Creme de leite fresco', to: 'Nata' },
-    { from: 'Manteiga sem sal', to: 'Manteiga' },
-    { from: 'Açúcar de confeiteiro', to: 'Glaçucar' },
-  ],
   demo: false,
 };
 
@@ -29,9 +24,9 @@ function safeSet(storage, key, value) {
   try { storage.setItem(key, value); } catch { /* armazenamento indisponível */ }
 }
 
-/** Tira configurações de funções que saíram do app (Notion, Pluggy, IA, cliente do Google na tela e cópia no Drive). */
+/** Tira configurações de funções que saíram do app (Notion, Pluggy, IA, cliente do Google na tela, cópia no Drive e trocas fixas de ingrediente). */
 export function withoutRetired(s) {
-  const { notionToken, notionTarget, financeSheetId, financeItems, financeSyncedAt, financeFunctionUrl, googleClientId, googleClientSecret, updatedAt, provider, claudeKey, claudeModel, geminiKey, geminiModel, ...rest } = s;
+  const { notionToken, notionTarget, financeSheetId, financeItems, financeSyncedAt, financeFunctionUrl, googleClientId, googleClientSecret, updatedAt, provider, claudeKey, claudeModel, geminiKey, geminiModel, substitutions, ...rest } = s;
   return rest;
 }
 

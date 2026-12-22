@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import logo from '../assets/logo.svg';
-import { IconBag, IconBook, IconCalendar, IconCoins, IconExit, IconGear, IconHome, IconJar, IconMenu, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
+import { IconBag, IconBook, IconCalendar, IconCoins, IconExit, IconHome, IconJar, IconMenu, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
 
 const CRM = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers]];
 const COSTS = [['sheet', 'Planilha', IconSheet], ['ingredients', 'Ingredientes', IconJar], ['params', 'Parâmetros', IconCoins], ['new', 'Nova receita', IconBook], ['finance', 'Dinheiro', IconWallet]];
@@ -14,7 +14,7 @@ function Items({ items, view, onGo }) {
 }
 
 /** Menu lateral. No celular fica escondido e abre pelo botão de menu. */
-export function Sidebar({ view, crm, open, account, onGo, onClose, onSettings, onSignOut, onSignIn }) {
+export function Sidebar({ view, crm, open, account, onGo, onClose, onSignOut, onSignIn }) {
   useEffect(() => {
     if (!open) return undefined;
     const esc = (e) => { if (e.key === 'Escape') onClose(); };
@@ -33,7 +33,6 @@ export function Sidebar({ view, crm, open, account, onGo, onClose, onSettings, o
           {crm && <><p>Atendimento</p><Items items={CRM} view={view} onGo={onGo} /></>}
           <p>{crm ? 'Custos e dinheiro' : 'Custos'}</p><Items items={crm ? COSTS : GUEST} view={view} onGo={onGo} />
           <p>Conta</p>
-          <button onClick={onSettings}><IconGear /> Configurações</button>
           {account
             ? <button onClick={onSignOut}><IconExit /> Sair</button>
             : <button onClick={onSignIn}><IconExit /> Entrar</button>}

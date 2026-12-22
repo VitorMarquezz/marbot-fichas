@@ -130,7 +130,7 @@ npm run app
 ## Estrutura
 
 ```
-src/components/   telas: login, início, agenda, encomendas, clientes, receita, perguntas, revisão, planilha, financeiro, configurações
+src/components/   telas: login, início, agenda, encomendas, clientes, receita, perguntas, revisão, planilha, financeiro
 src/lib/          regras: leitura da receita, conversões, custos, fórmulas, Sheets, financeiro
 electron/         janela, login com o Google e proxy HTTPS
 supabase/         tabelas e regras de acesso do banco

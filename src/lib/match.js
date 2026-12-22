@@ -38,14 +38,6 @@ export function similar(name, catalog, limit = 3) {
     .map((x) => x.item);
 }
 
-export function applySubstitution(text, substitutions) {
-  const n = norm(text);
-  for (const s of substitutions) {
-    if (s.from && s.to && n.includes(norm(s.from))) return s.to;
-  }
-  return null;
-}
-
 export function isUnitBased(item) {
   return /^un/i.test(norm(item?.unit || ''));
 }

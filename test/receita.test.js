@@ -12,7 +12,7 @@ const catalog = [
   { name: 'Ovos', pack: 12, unit: 'un.', price: 12 },
 ];
 const read = (line) => {
-  const [i] = readIngredients({ fields: { name: 'Bolo', ingredients: line }, catalog, tabs: ['BOLOS'], substitutions: [] }).ingredientes;
+  const [i] = readIngredients({ fields: { name: 'Bolo', ingredients: line }, catalog, tabs: ['BOLOS'] }).ingredientes;
   return [i.quantidade, i.unidade_receita, i.ingrediente_cadastrado];
 };
 
@@ -43,7 +43,7 @@ test('leitor local: quantidades', () => {
 test('resposta digitada com milhar ou vírgula vale na ficha', () => {
   const tabs = [{ title: 'BOLOS' }];
   const raw = { nome_receita: 'Bolo', ingredientes: [{ texto_original: 'farinha', quantidade: 1, ingrediente_cadastrado: 'Farinha de trigo' }], perguntas: [{ pergunta: 'Quanto?', indice_ingrediente: 0, opcoes: [{ rotulo: '1', quantidade: 1 }] }] };
-  const a = prepareAnalysis(raw, catalog, { substitutions: [] }, tabs);
+  const a = prepareAnalysis(raw, catalog, tabs);
   const qs = buildQuestions(a, tabs);
   const answers = { tab: { value: 'BOLOS' }, yield: { value: '__other__', other: '1.200' }, 'q-0': { value: '__other__', other: '1.000,5' } };
   qs.forEach((q) => assert.ok(isAnswered(q, answers[q.id]), q.id));
