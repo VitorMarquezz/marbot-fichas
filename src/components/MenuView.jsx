@@ -1,0 +1,221 @@
+import { useEffect, useState } from 'react';
+import { siteUrl } from '../lib/account.js';
+import { knownProducts } from '../lib/crm.js';
+import { byPosition, itemProblem, menuProblem, menuSlug, menuUrl, moveItem, nextPosition, photoUrl, priceCents, priceLabel, publicView } from '../lib/menu.js';
+import { shrinkPhoto } from '../lib/photo.js';
+import Combo from './Combo.jsx';
+import FormDrawer from './FormDrawer.jsx';
+import { IconCake, IconExternal, IconPencil, IconPlus, IconX } from './Icons.jsx';
+import MenuShow from './MenuShow.jsx';
+
+/** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Não recebe pedidos. */
+export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store }) {
+  const [preview, setPreview] = useState(false);
+  const [note, setNote] = useState('');
+  if (!menus || !menu_items) {
+    return (
+      <section className="panel menu-start">
+        <h1 className="display browser-title">Cardápio</h1>
+        <p>Falta um passo no banco de dados: no SQL Editor do Supabase, rode o arquivo <strong>007_cardapio.sql</strong>, da pasta supabase/migrations. Nada é apagado. Depois, atualize esta página.</p>
+      </section>
+    );
+  }
+  const menu = menus[0];
+  if (!menu) {
+    return (
+      <section className="panel menu-start">
+        <IconCake width={40} height={40} />
+        <h1 className="display browser-title">Mostre seus produtos com um link</h1>
+        <p>Coloque fotos e preços uma vez só e mande o link para as clientes. Elas olham e chamam você no WhatsApp.</p>
+        <button className="btn primary" onClick={() => openDrawer('menu', {})} disabled={readOnly}>Montar meu cardápio</button>
+      </section>
+    );
+  }
+
+  const items = [...menu_items].sort(byPosition);
+  const shown = items.filter((i) => i.visible).length;
+  const link = store.demo ? '' : menuUrl(siteUrl(), menu.slug);
+  const publish = (published) => { setNote(''); attempt(() => onPatch('menus', menu.id, { published })); };
+  const copy = () => navigator.clipboard.writeText(link).then(() => setNote('Link copiado!'), () => setNote('Não consegui copiar. Selecione o link e copie.'));
+
+  return (
+    <div className="browser">
+      <div className="browser-bar">
+        <div>
+          <h1 className="display browser-title">Cardápio</h1>
+          <p className="muted small">{shown} {shown === 1 ? 'produto à mostra' : 'produtos à mostra'}</p>
+        </div>
+        <div className="browser-tools">
+          <button className="btn small" onClick={() => setPreview(true)}>Ver como a cliente vê</button>
+          <button className="btn small primary" onClick={() => openDrawer('menu_item', {})} disabled={readOnly}><IconPlus width={16} height={16} /> Novo produto</button>
+        </div>
+      </div>
+
+      <section className="panel menu-status">
+        <div className="menu-status-text">
+          <span className={`status ${menu.published ? 'ok' : ''}`}>{menu.published ? 'No ar' : 'Fora do ar'}</span>
+          <p>{menu.published ? 'Quem tem o link vê o cardápio. O que você mudar aqui aparece lá.' : shown ? 'Só você está vendo. Quando estiver pronto, coloque no ar para mandar o link.' : 'Coloque pelo menos um produto para poder mostrar.'}</p>
+        </div>
+        {menu.published && link && <input className="menu-link" aria-label="Link do cardápio" readOnly value={link} onFocus={(e) => e.target.select()} />}
+        {menu.published && !link && <p className="muted small">{store.demo ? 'Nos dados de exemplo não há link. Veja em “Ver como a cliente vê”.' : 'Para copiar o link, abra o Fornada pelo site.'}</p>}
+        <div className="inline">
+          {menu.published && link && (
+            <>
+              <button className="btn small primary" onClick={copy}>Copiar link</button>
+              <a className="btn small" href={link} target="_blank" rel="noreferrer"><IconExternal width={15} height={15} /> Abrir</a>
+            </>
+          )}
+          {!menu.published && <button className="btn small primary" onClick={() => publish(true)} disabled={readOnly || !shown}>Colocar no ar</button>}
+          <button className="btn small" onClick={() => openDrawer('menu', menu)} disabled={readOnly}><IconPencil width={15} height={15} /> Nome, WhatsApp e preços</button>
+          {menu.published && <button className="btn small ghost" onClick={() => publish(false)} disabled={readOnly}>Tirar do ar</button>}
+        </div>
+        <p className="small" role="status">{note}</p>
+      </section>
+
+      {items.length === 0 && <section className="panel browser-empty"><p>Nenhum produto ainda. Comece pelo que você mais vende.</p></section>}
+      <ul className="menu-list">
+        {items.map((i, n) => (
+          <li key={i.id} className={i.visible ? '' : 'off'}>
+            <div className="menu-thumb">{i.photo ? <img src={photoUrl(store.photoBase, i.photo)} alt="" loading="lazy" /> : <IconCake />}</div>
+            <div className="menu-list-text">
+              <strong>{i.name}</strong>
+              <span className="muted small">{priceLabel(i, true)}{!i.visible && ' · escondido'}</span>
+            </div>
+            <div className="inline">
+              <button className="icon-btn" aria-label={`Subir ${i.name}`} title="Subir" disabled={readOnly || n === 0} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, -1)))}>↑</button>
+              <button className="icon-btn" aria-label={`Descer ${i.name}`} title="Descer" disabled={readOnly || n === items.length - 1} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, 1)))}>↓</button>
+              <button className="btn small ghost" disabled={readOnly} onClick={() => attempt(() => onPatch('menu_items', i.id, { visible: !i.visible }))}>{i.visible ? 'Esconder' : 'Mostrar'}</button>
+              <button className="icon-btn" aria-label={`Editar ${i.name}`} disabled={readOnly} onClick={() => openDrawer('menu_item', i)}><IconPencil width={16} height={16} /></button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      {menu.published && !menu.show_prices && <p className="muted small">Os preços estão escondidos para as clientes.</p>}
+
+      {preview && <Preview menu={publicView(menu, items)} photoBase={store.photoBase} onClose={() => setPreview(false)} />}
+    </div>
+  );
+}
+
+function Preview({ menu, photoBase, onClose }) {
+  useEffect(() => {
+    const esc = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="menu-preview" role="dialog" aria-modal="true" aria-label="Como a cliente vê">
+      <div className="menu-preview-bar"><span>É assim que a cliente vê</span><button className="btn small" onClick={onClose} autoFocus><IconX width={15} height={15} /> Fechar</button></div>
+      <div className="menu-page"><MenuShow menu={menu} photoBase={photoBase} /></div>
+    </div>
+  );
+}
+
+export function MenuForm({ row, organizations, onSave, onClose }) {
+  const isNew = !row.id;
+  const org = organizations?.[0]?.name;
+  const [f, setF] = useState(() => ({
+    id: row.id || crypto.randomUUID(),
+    title: row.title ?? (org && org !== 'Minha empresa' ? org : ''), // "Minha empresa" é o nome de fábrica
+    intro: row.intro || '',
+    whatsapp: row.whatsapp || '',
+    show_prices: row.show_prices ?? true,
+  }));
+  const [code] = useState(() => crypto.randomUUID().slice(0, 4));
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  async function save() {
+    const problem = menuProblem(f);
+    if (problem) throw new Error(problem);
+    // o link não muda depois de criado: a cliente pode ter guardado
+    await onSave('menus', { ...f, title: f.title.trim(), intro: f.intro.trim(), whatsapp: f.whatsapp.trim(), slug: row.slug || menuSlug(f.title, code), published: !!row.published });
+  }
+
+  return (
+    <FormDrawer title={isNew ? 'Montar cardápio' : 'Nome, WhatsApp e preços'} onSave={save} onClose={onClose}>
+      <label className="field"><span>Nome da confeitaria</span><input value={f.title} onChange={set('title')} maxLength={80} autoFocus autoComplete="off" /></label>
+      <label className="field"><span>WhatsApp da confeitaria</span><input type="tel" value={f.whatsapp} onChange={set('whatsapp')} maxLength={30} placeholder="(31) 90000-0000" autoComplete="off" /><small>Quem abrir o link vai poder chamar você neste número.</small></label>
+      <label className="field"><span>Recado para as clientes</span><textarea rows={2} value={f.intro} onChange={set('intro')} maxLength={300} placeholder="Opcional. Ex.: encomendas com 3 dias de antecedência" /></label>
+      <label className="toggle"><input type="checkbox" checked={f.show_prices} onChange={(e) => setF({ ...f, show_prices: e.target.checked })} /><span>Mostrar os preços para as clientes</span></label>
+    </FormDrawer>
+  );
+}
+
+export function MenuItemForm({ row, menu_items, orders, store, onSave, onRemove, onClose }) {
+  const isNew = !row.id;
+  const products = knownProducts(orders);
+  const [f, setF] = useState(() => ({
+    id: row.id || crypto.randomUUID(),
+    name: row.name || '',
+    description: row.description || '',
+    price: row.price_cents ? (row.price_cents / 100).toFixed(2).replace('.', ',') : '',
+    price_per: row.price_per || '',
+    photo: row.photo || '',
+  }));
+  const [blob, setBlob] = useState(null); // foto nova, enviada só ao salvar
+  const [seen, setSeen] = useState('');
+  const [photoNote, setPhotoNote] = useState('');
+  const [reading, setReading] = useState(false);
+  useEffect(() => {
+    if (!blob) { setSeen(''); return undefined; }
+    const url = URL.createObjectURL(blob);
+    setSeen(url);
+    return () => URL.revokeObjectURL(url);
+  }, [blob]);
+  const patch = (x) => setF((old) => ({ ...old, ...x }));
+  const set = (k) => (e) => patch({ [k]: e.target.value });
+  const suggest = (v) => (products.get(v) > 0 ? Number(products.get(v)).toFixed(2).replace('.', ',') : '');
+
+  async function pick(e) {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoNote('');
+    setReading(true);
+    try { setBlob(await shrinkPhoto(file)); } catch (err) { setPhotoNote(err.message); } finally { setReading(false); }
+  }
+
+  async function save() {
+    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), price_cents: priceCents(f.price), price_per: f.price_per.trim(), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
+    const problem = itemProblem(item);
+    if (problem) throw new Error(problem);
+    const photo = blob ? await store.savePhoto(blob) : f.photo;
+    try {
+      await onSave('menu_items', { ...item, photo });
+    } catch (e) {
+      if (blob) store.removePhoto(photo); // o produto não foi salvo: a foto não pode ficar sobrando
+      throw e;
+    }
+    if (row.photo && row.photo !== photo) store.removePhoto(row.photo);
+  }
+  async function remove() {
+    await onRemove('menu_items', f.id);
+    if (row.photo) store.removePhoto(row.photo);
+  }
+
+  const photo = seen || photoUrl(store.photoBase, f.photo);
+  return (
+    <FormDrawer title={isNew ? 'Novo produto' : 'Editar produto'} onSave={save} onClose={onClose} onRemove={isNew ? null : remove} removeText={`Tirar ${row.name} do cardápio?`} saveDisabled={reading}>
+      <div className="field">
+        <span>Foto</span>
+        <div className="menu-pick">
+          <div className="menu-photo">{photo ? <img src={photo} alt="Foto escolhida" /> : <IconCake width={34} height={34} />}</div>
+          <div className="menu-pick-actions">
+            <label className="btn small">{reading ? 'Abrindo…' : photo ? 'Trocar foto' : 'Escolher foto'}<input className="sr-only" type="file" accept="image/*" onChange={pick} disabled={reading} /></label>
+            {photo && <button type="button" className="btn text" onClick={() => { setBlob(null); patch({ photo: '' }); }}>Tirar foto</button>}
+          </div>
+        </div>
+        {photoNote && <small className="warn-text" role="alert">{photoNote}</small>}
+      </div>
+      <div className="field">
+        <span>Nome do produto</span>
+        <Combo aria-label="Nome do produto" placeholder="Ex.: Brigadeiro" value={f.name} options={[...products.keys()]} onChange={(v) => patch({ name: v })} onPick={(v) => { if (!f.price) patch({ price: suggest(v) }); }} />
+      </div>
+      <label className="field"><span>Descrição</span><textarea rows={2} value={f.description} onChange={set('description')} maxLength={300} placeholder="Opcional. Ex.: massa de chocolate com recheio de ninho" /></label>
+      <div className="grid-2">
+        <label className="field"><span>Preço</span><input inputMode="decimal" placeholder="0,00" value={f.price} onChange={set('price')} /><small>Em branco, aparece “Preço a combinar”.</small></label>
+        <label className="field"><span>Esse preço é por</span><input value={f.price_per} onChange={set('price_per')} maxLength={30} placeholder="Ex.: unidade, cento, kg" autoComplete="off" /></label>
+      </div>
+    </FormDrawer>
+  );
+}

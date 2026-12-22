@@ -18,6 +18,12 @@ async function database(then) {
     create table auth.users (id uuid primary key);
     insert into auth.users values ('${A}'), ('${B}');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
+    -- o pedaço do Storage do Supabase que as migrações usam
+    create schema storage; grant usage on schema storage to anon, authenticated;
+    create table storage.buckets (id text primary key, name text not null, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+    create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text);
+    alter table storage.objects enable row level security;
+    grant all on storage.objects to anon, authenticated;
     -- o Supabase costuma liberar as tabelas novas para todos; o script precisa fechar
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `);
@@ -215,4 +221,44 @@ test('a 006 aceita orçamento e cancelada sem mexer no que existe; devolução s
   assert.equal((await as(B, "update orders set status = 'cancelada' returning id")).length, 0);
   assert.equal((await as(A, "update orders set status = 'cancelada', canceled_on = '2026-12-22', refund = 40, refund_on = '2026-12-22' returning id")).length, 1);
   await as(A, "update orders set status = 'orcamento', refund = 0, refund_on = null, canceled_on = null");
+});
+
+test('cardápio: o link só mostra o que está no ar, e cada conta só mexe no seu', async () => {
+  const as = await database();
+  const open = async (slug) => (await as(null, 'select public_menu($1) as m', [slug]))[0].m;
+  const [menu] = await as(A, "insert into menus (slug, title, whatsapp) values ('doceria-a1', 'Doceria', '31900000000') returning *");
+  const items = await as(A, `insert into menu_items (name, price_cents, price_per, visible, position) values
+    ('Bolo', null, '', true, 1), ('Brigadeiro', 250, 'unidade', true, 0), ('Segredo', 900, '', false, 2) returning *`);
+  assert.equal(await open('doceria-a1'), null); // nasce fora do ar
+
+  await as(A, 'update menus set published = true');
+  const shown = await open('doceria-a1');
+  assert.deepEqual(Object.keys(shown).sort(), ['intro', 'items', 'show_prices', 'title', 'whatsapp']); // nada de códigos da empresa
+  assert.deepEqual(shown.items.map((i) => [i.name, i.price_cents, i.price_per]), [['Brigadeiro', 250, 'unidade'], ['Bolo', null, '']]);
+  await as(A, 'update menus set show_prices = false');
+  assert.ok((await open('doceria-a1')).items.every((i) => i.price_cents === null && i.price_per === ''));
+  assert.equal(await open('outro'), null);
+
+  // sem conta não se lê a tabela; outra conta não vê nem muda
+  for (const t of ['menus', 'menu_items']) {
+    await assert.rejects(as(null, `select * from ${t}`), /permission denied/, t);
+    assert.equal((await as(B, `select * from ${t}`)).length, 0, t);
+    assert.equal((await as(B, `update ${t} set org_id = default_org() returning *`)).length, 0, t);
+    await assert.rejects(as(A, `update ${t} set org_id = gen_random_uuid()`), /row-level security/, t);
+  }
+  assert.equal((await as(B, 'delete from menu_items returning *')).length, 0);
+  await assert.rejects(as(B, "insert into menu_items (name, org_id) values ('x', $1)", [menu.org_id]), /row-level security/);
+  await assert.rejects(as(B, "insert into menus (slug, title) values ('doceria-a1', 'Cópia')"), /unique/);
+  await assert.rejects(as(A, "insert into menus (slug, title) values ('segundo', 'Dois')"), /unique/); // um por empresa
+  await assert.rejects(as(A, "update menu_items set photo = 'https://exemplo.com/x.jpg'"), /check constraint/);
+
+  // fotos: cada empresa só na própria pasta
+  const path = `${menu.org_id}/${items[0].id}.jpg`;
+  const put = "insert into storage.objects (bucket_id, name) values ('cardapio', $1)";
+  await as(A, put, [path]);
+  await as(A, 'update menu_items set photo = $1 where id = $2', [path, items[0].id]);
+  await assert.rejects(as(B, put, [`${menu.org_id}/y.jpg`]), /row-level security/);
+  await assert.rejects(as(null, put, [path]), /row-level security/);
+  assert.equal((await as(B, 'delete from storage.objects returning *')).length, 0);
+  assert.equal((await as(A, 'delete from storage.objects returning *')).length, 1);
 });
