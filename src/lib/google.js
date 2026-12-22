@@ -102,8 +102,12 @@ const calendar = googleReady ? {
 } : null;
 
 /** Pedido à API do Google Sheets. @param {string} path o que vem depois de /v4/spreadsheets */
-export async function sheetsRequest(path, { method = 'GET', body } = {}) {
+export const sheetsRequest = (path, opts) => apiRequest('sheet', path, opts);
+/** Leitura do Google, para achar a planilha. @param {'drive'|'sheet'} service */
+export const readGoogle = (service, path) => apiRequest(service, path);
+
+async function apiRequest(service, path, { method = 'GET', body } = {}) {
   if (!account) throw Object.assign(new Error('Conecte sua conta Google para continuar.'), { code: 'reconnect' });
-  const r = await account.request('sheet', { path, method, body: body ? JSON.stringify(body) : undefined });
+  const r = await account.request(service, { path, method, body: body ? JSON.stringify(body) : undefined });
   return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => JSON.parse(r.body) };
 }

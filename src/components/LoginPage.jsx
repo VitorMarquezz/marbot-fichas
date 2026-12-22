@@ -40,10 +40,6 @@ export default function LoginPage({ notice, onEnter, onEntered, onDemo }) {
               <button className="btn login-google" disabled={busy} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
             )}
             <p className="muted small">Primeira vez aqui? A sua conta é criada na hora. O Google também pergunta se o Fornada pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
-            <details className="login-old">
-              <summary>Eu entrava com e-mail e senha</summary>
-              <p className="muted small">Escolha a conta Google que tem o mesmo e-mail. Seus dados continuam lá. Se o seu e-mail não é do Google, peça ajuda a quem cuida do app antes de entrar.</p>
-            </details>
           </>
         ) : (
           <>

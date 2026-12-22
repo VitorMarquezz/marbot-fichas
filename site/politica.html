@@ -6,14 +6,14 @@
 <h2 style="font-size:21px;margin-top:28px">Dados da sua conta Google</h2>
 <p>Você entra no Fornada com a sua conta Google. O app recebe a sua identificação: o e-mail e o código da conta, usados para abrir a sua conta do Fornada. A senha é digitada só na página do Google.</p>
 <p>Na mesma autorização, o Google pergunta sobre dois usos. Você pode desmarcar o que não quiser e continuar usando o resto do app.</p>
-<p><strong>Planilha de receitas:</strong> o app lê e grava <strong>somente a planilha que você escolher ou que ele criar</strong>: abas, ingredientes, preços, receitas e modo de preparo. Ele não vê seus outros arquivos do Google Drive, nem e-mails ou contatos.</p>
+<p><strong>Planilha de receitas:</strong> o app lê e grava <strong>somente a planilha que você escolher ou que ele criar</strong>: abas, ingredientes, preços, receitas e modo de preparo. Para achar essa planilha quando você entra em outro aparelho, ele pede ao Google a lista das planilhas que criou ou que você escolheu nele. Ele não vê seus outros arquivos do Google Drive, nem e-mails ou contatos.</p>
 <p><strong>Encomendas no Google Agenda:</strong> só depois que você liga essa opção na tela Agenda, o app cria um calendário próprio na sua conta e grava nele as encomendas: nome do cliente, produtos, data, hora e endereço da entrega. Com essa autorização, ele só tem acesso aos calendários que ele mesmo criou.</p>
 <p>Se você pedir para ver os seus compromissos no Fornada, o app pede mais uma autorização, só de leitura, para os eventos das suas agendas. Ele lê apenas a sua agenda principal e mostra o título e o horário na tela. Não altera, não guarda e não envia esses compromissos a ninguém. Para parar, desmarque a opção na tela Agenda; para retirar a autorização, use myaccount.google.com/connections.</p>
 <p>Esses dados servem apenas para mostrar, calcular e gravar as suas receitas e encomendas. O app não os vende, não os usa para publicidade e não os envia a terceiros.</p>
 <p>O uso das informações recebidas das APIs do Google segue a <a href="https://developers.google.com/terms/api-services-user-data-policy" style="color:#5b3fd6">Política de Dados do Usuário dos Serviços de API do Google</a>, incluindo os requisitos de uso limitado.</p>
 <h2 style="font-size:21px;margin-top:28px">Onde ficam os dados do Google</h2>
 <ul>
-<li>As receitas ficam na sua planilha, na sua conta Google. Elas não vão para o banco de dados do Fornada.</li>
+<li>As receitas ficam na sua planilha, na sua conta Google. Elas não vão para o banco de dados do Fornada, que guarda só o código da última planilha usada.</li>
 <li>Para você não precisar autorizar toda hora, o Fornada guarda o acesso autorizado no servidor (Supabase), cifrado e separado por conta. Ele serve só para os usos descritos aqui. O acesso é apagado quando você desconecta ou quando a conta é excluída.</li>
 <li>O seu aparelho recebe apenas um acesso temporário, de cerca de uma hora. As receitas não passam pelo servidor do Fornada.</li>
 <li>As encomendas enviadas ao Google Agenda ficam também na sua conta Google. O Fornada guarda só o código do calendário que criou.</li>

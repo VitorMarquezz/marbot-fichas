@@ -39,7 +39,7 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 ### Para quem usa
 
 1. Entre no Fornada com **Continuar com Google**. A mesma autorização já vale para a planilha e para a agenda. A senha é digitada só na página do Google.
-2. Na tela **Planilha**, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
+2. O app procura sozinho a planilha que você já usa nele, inclusive em outro aparelho. Se houver mais de uma, abre a última usada. Se não houver nenhuma, na tela **Planilha**, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
 3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo de R$ 0,60 por unidade, que é só uma estimativa. Ajuste na aba **Parâmetros**, no botão **Editar parâmetros**. Se quiser, o botão **Quero detalhar meus gastos** ajuda a fazer a conta.
 
 A ligação continua entre um dia e outro, e em todos os aparelhos. O Google só aparece de novo se você retirar o acesso, ficar seis meses sem usar, escolher uma planilha que já tem ou pedir para ver seus compromissos, ou se o próprio Google exigir.
@@ -60,7 +60,7 @@ Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu G
 ### Para quem cuida do app (uma vez só)
 
 1. Acesse **https://console.cloud.google.com**. No topo, clique no seletor de projeto → **Novo projeto** → nome "Fornada" → **Criar**. Confira que esse projeto está selecionado.
-2. Menu ☰ → **APIs e serviços → Biblioteca** → ative **Google Sheets API**, **Google Picker API** (é a tela de escolher a planilha) e **Google Calendar API** (a agenda).
+2. Menu ☰ → **APIs e serviços → Biblioteca** → ative **Google Sheets API**, **Google Picker API** (é a tela de escolher a planilha), **Google Drive API** (é como o app acha a planilha que ele já criou) e **Google Calendar API** (a agenda).
 3. Menu ☰ → **Google Auth Platform** → **Começar**: nome do app `Fornada`, seu e-mail de suporte, público **Externo**, seu e-mail de contato → **Criar**.
 4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha), `.../auth/calendar.app.created` (só os calendários criados pelo app), `.../auth/calendar.events.owned.readonly` (ver os compromissos, só para quem pedir) e `openid` e `email` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
 5. Em **Público-alvo**, clique em **Publicar app**. Em "Teste", só entram até 100 pessoas cadastradas à mão, e o Google desliga cada uma depois de 7 dias.

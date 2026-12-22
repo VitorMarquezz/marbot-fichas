@@ -10,13 +10,14 @@ import { PublishStep, ResultStep } from './components/PublishStep.jsx';
 import { IconAlert, IconMenu, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
-import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, refreshGoogle, signOutGoogle } from './lib/google.js';
+import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, readGoogle, refreshGoogle, signOutGoogle } from './lib/google.js';
 import { SheetsClient, createSpreadsheet, publishRecipe } from './lib/sheets.js';
+import { findSheet } from './lib/findSheet.js';
 import { readIngredients } from './lib/localParser.js';
 import { buildQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
 import { toNum } from './lib/number.js';
 import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
-import { supabase } from './lib/account.js';
+import { sheetLink, supabase } from './lib/account.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 
@@ -41,8 +42,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [settings, setSettings] = useState(loadSettings);
   const [googleOn, setGoogleOn] = useState(() => googleStatus().connected);
   const [sheetIssue, setSheetIssue] = useState(''); // 'no-access' | 'setup' | 'change' (a pessoa pediu para trocar)
-  const [linked, setLinked] = useState(null); // planilha que acabou de ficar pronta: { title, made }
+  const [linked, setLinked] = useState(null); // planilha que acabou de ficar pronta: { title, how: 'made' | 'found' | '' }
   const [linking, setLinking] = useState(''); // 'browser' | 'work'
+  const [search, setSearch] = useState('wait'); // procurar a planilha que a pessoa já usa: 'wait' | 'done' | 'failed'
   const [catalog, setCatalog] = useState(null);
   const [step, setStep] = useState('recipe');
   const [text, setText] = useState('');
@@ -65,12 +67,18 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [prefetched, setPrefetched] = useState(false);
   const attempt = useRef({}); // onde a última tentativa de gravação parou (evita ficha duplicada ao tentar de novo)
 
+  const searching = useRef(false);
+  const remembered = useRef(''); // planilha já anotada na conta
+  const alive = useRef(true);
+
   const demo = settings.demo;
   // a ligação pode cair no meio de qualquer pedido: o app avisa e mantém na tela o que a pessoa estava fazendo
   const onIssue = useCallback((code) => (code === 'reconnect' ? setGoogleOn(false) : setSheetIssue(code)), []);
   const client = useMemo(() => (demo ? new DemoClient(settings) : new SheetsClient(settings, onIssue)), [settings, demo, onIssue]);
   const stage = demo ? '' : connectStage();
   const sheetsOk = !stage;
+  // conectada, mas sem saber qual é a planilha: aparelho novo, ou a pessoa saiu e entrou
+  const shouldFind = !!account && !offline && stage === 'choose' && !settings.spreadsheetId && !sheetIssue && search === 'wait';
 
   const readOnly = offline && !demo;
   const crm = useMemo(() => (demo ? new DemoCrmStore() : account ? new CrmStore(supabase, account.id) : null), [demo, account]);
@@ -106,6 +114,37 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     return () => { closed = true; };
   }, [account, demo, offline]);
 
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+
+  // acha sozinho a planilha que a pessoa já usa, sem abrir o Google
+  useEffect(() => { if (shouldFind && !linking) findMine(); }, [shouldFind, linking]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function findMine() {
+    if (searching.current) return;
+    searching.current = true;
+    let end = 'done';
+    try {
+      const last = await sheetLink.read().catch(() => '');
+      const id = await findSheet({ remembered: last, read: readGoogle, tabs: { ingredientsTab: settings.ingredientsTab, paramsTab: settings.paramsTab } });
+      if (id && alive.current) await openSheet(id, 'found'); // quem saiu no meio não deixa a planilha no aparelho
+    } catch (e) {
+      if (e.code === 'reconnect') setGoogleOn(false);
+      end = e.code === 'reconnect' ? 'wait' : 'failed';
+    } finally {
+      searching.current = false;
+      setSearch(end);
+      setLinking('');
+    }
+  }
+
+  // a planilha abriu: anota na conta qual é, para os outros aparelhos
+  useEffect(() => {
+    const id = settings.spreadsheetId;
+    if (!catalog || !account || demo || offline || !id || remembered.current === id) return;
+    remembered.current = id;
+    sheetLink.read().then((old) => (old === id ? null : sheetLink.write(id))).catch(() => { remembered.current = ''; });
+  }, [catalog]); // eslint-disable-line react-hooks/exhaustive-deps
+
   async function link(kind, fn) {
     setError('');
     setLinked(null);
@@ -121,7 +160,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   }
 
   /** Passa a usar esta planilha e confere se o app consegue ler. */
-  async function openSheet(id, made = false) {
+  async function openSheet(id, how = '') {
     setLinking('work');
     setSheetIssue('');
     let next = settings;
@@ -134,7 +173,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     }
     const c = await new SheetsClient(next, onIssue).loadCatalog();
     setCatalog(c);
-    if (next !== settings || made) setLinked({ title: c.title, made }); // sem isto, a tela só trocava e parecia que nada aconteceu
+    if (next !== settings || how) setLinked({ title: c.title, how }); // sem isto, a tela só trocava e parecia que nada aconteceu
     // na mesma planilha, não recarrega a tela: pode haver uma edição aberta
     if (next !== settings) setDataVersion((v) => v + 1);
   }
@@ -147,11 +186,12 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const pickSheet = () => link('browser', async () => {
     await openSheet((await pickGoogleSheet()).fileId);
   });
-  const createSheet = () => link('work', async () => openSheet(await createSpreadsheet(settings), true));
+  const createSheet = () => link('work', async () => openSheet(await createSpreadsheet(settings), 'made'));
   const prepareSheet = () => link('work', async () => { await client.prepare(); await openSheet(settings.spreadsheetId); });
 
   async function disconnect() {
     setGoogleOn(false);
+    setSearch('wait'); // ao conectar de novo, procura a planilha
     setLinked(null);
     setSheetIssue('');
     setCatalog(null);
@@ -269,7 +309,8 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     <ConnectSheet
       stage={stage}
       desktop={isDesktop}
-      busy={linking}
+      busy={linking || (shouldFind ? 'find' : '')}
+      onFind={search === 'failed' && !settings.spreadsheetId ? () => setSearch('wait') : null}
       lost={!!settings.spreadsheetId && sheetIssue !== 'change'}
       onConnect={connect}
       onCreate={createSheet}
@@ -285,7 +326,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const linkedNote = linked && sheetsOk && !demo && (
     <div className="callout good" role="status">
       <p>
-        <strong>{linked.made ? 'Sua planilha foi criada!' : 'Sua planilha está conectada!'}</strong> Ela se chama “{linked.title}” e fica no seu Google. Suas receitas vão ser guardadas nela.{' '}
+        <strong>{linked.how === 'made' ? 'Sua planilha foi criada!' : linked.how === 'found' ? 'Achamos a sua planilha!' : 'Sua planilha está conectada!'}</strong> Ela se chama “{linked.title}” e fica no seu Google. {linked.how === 'found' ? 'Não é essa? Troque no fim da tela Planilha.' : 'Suas receitas vão ser guardadas nela.'}{' '}
         <a href={`https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit`} target="_blank" rel="noreferrer">Abrir a planilha</a>
       </p>
       <button className="icon-btn" onClick={() => setLinked(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
@@ -357,7 +398,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
               onNewInTab={(tab) => { setPresetTab(tab); reset(); setPresetTab(tab); setView('new'); }}
             />
           )}
-          {view === 'sheet' && !demo && googleOn && !linking && (
+          {view === 'sheet' && !demo && googleOn && !linking && !shouldFind && (
             <SheetLink
               title={catalog?.title}
               url={settings.spreadsheetId ? `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit` : ''}

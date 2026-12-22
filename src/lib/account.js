@@ -102,6 +102,12 @@ export const calendarLink = {
   write: async (link) => { check(await supabase.auth.updateUser({ data: { google_calendar: link } })); },
 };
 
+/** Última planilha usada nesta conta: só o ID, para abrir a mesma em qualquer aparelho. */
+export const sheetLink = {
+  read: async () => check(await supabase.auth.getUser()).user?.user_metadata?.google_sheet || '',
+  write: async (id) => { check(await supabase.auth.updateUser({ data: { google_sheet: id } })); },
+};
+
 /** Sem internet, a conta que já estava aberta neste aparelho continua valendo (só para consulta). */
 export function savedUser() {
   try { return JSON.parse(localStorage.getItem(SESSION) || 'null')?.user || null; } catch { return null; }

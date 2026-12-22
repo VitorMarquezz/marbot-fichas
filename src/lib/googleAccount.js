@@ -9,7 +9,12 @@ export const SCOPES = {
 /** Pedidos já na entrada. Ver os compromissos fica de fora: só quando a pessoa marcar a opção na Agenda. */
 export const AT_LOGIN = ['sheet', 'calendar'];
 
-const APIS = { sheet: 'https://sheets.googleapis.com/v4/spreadsheets', calendar: 'https://www.googleapis.com/calendar/v3/calendars' };
+const APIS = {
+  sheet: 'https://sheets.googleapis.com/v4/spreadsheets',
+  drive: 'https://www.googleapis.com/drive/v3/files', // só para achar a planilha do app
+  calendar: 'https://www.googleapis.com/calendar/v3/calendars',
+};
+const PERMISSION = { sheet: 'sheet', drive: 'sheet', calendar: 'calendar' }; // o que precisa estar autorizado
 const fail = (code, message, extra) => Object.assign(new Error(message), { code, ...extra });
 const RECONNECT = 'A ligação com o Google venceu ou foi retirada. Conecte de novo para continuar.';
 const SETUP = 'Falta um ajuste no login do Google. Avise quem cuida do app.';
@@ -81,10 +86,11 @@ export function createGoogleAccount({ server, authorize, cancel, memo, fetch, on
     const root = new URL(APIS[service]);
     const url = new URL(APIS[service] + path);
     if (url.origin !== root.origin || (url.pathname !== root.pathname && !url.pathname.startsWith(`${root.pathname}/`))) throw new Error('Endereço não permitido.');
-    if (!services()[service]) throw fail('reconnect', RECONNECT);
+    const allowed = () => services()[PERMISSION[service]];
+    if (!allowed()) throw fail('reconnect', RECONNECT);
     const send = async () => {
       const bearer = await token();
-      if (!services()[service]) throw fail('reconnect', RECONNECT); // a renovação mostrou que a permissão foi retirada
+      if (!allowed()) throw fail('reconnect', RECONNECT); // a renovação mostrou que a permissão foi retirada
       try {
         return await fetch(url.href, { method, headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' }, body });
       } catch { throw fail('offline', 'Sem conexão com o Google. Verifique a internet.'); }

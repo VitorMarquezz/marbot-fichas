@@ -9,7 +9,6 @@
 .login-brand img { width: 40px; height: 40px; border-radius: 9px; }
 .login-google { justify-content: center; gap: 10px; }
 .login-wait { display: grid; gap: 12px; }
-.login-old summary { cursor: pointer; font-size: 14px; color: var(--ink-2); padding: 6px 0; }
 .login-demo { justify-self: center; }
 .btn.text.login-demo { color: var(--ink-2); }
 
