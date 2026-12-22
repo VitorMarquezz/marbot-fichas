@@ -4,10 +4,13 @@ import { toNum } from './number.js';
 
 const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 
+/** Venda paga em notas e moedas: não passa pelo banco, então nunca é comparada com o extrato (veja joinBank). */
+export const CASH_SALE = 'Venda em dinheiro';
+
 /** Dinheiro que entrou e saiu, do mais novo para o mais antigo. Saldo a receber não aparece: ainda não entrou. */
 export function cashFlow(orders, entries, clients = []) {
   const name = new Map(clients.map((c) => [c.id, c.name]));
-  const out = entries.map((e) => ({ id: e.id, date: e.date, kind: e.kind, description: e.description, category: e.category, amount: toNum(e.amount), entry: e }));
+  const out = entries.map((e) => ({ id: e.id, date: e.date, kind: e.kind, description: e.description, category: e.category, amount: toNum(e.amount), entry: e, ...(e.kind === 'entrada' && e.category === CASH_SALE ? { cash: true } : {}) }));
   orders.forEach((o) => {
     const deposit = toNum(o.deposit);
     const rest = cents(orderTotal(o) - deposit);

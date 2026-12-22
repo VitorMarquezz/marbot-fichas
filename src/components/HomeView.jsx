@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { STATUS, byDue, chartBuckets, dateBr, isoDate, orderBalance, orderTotal, salesBetween, shiftMonth, topProducts } from '../lib/crm.js';
+import { STATUS, birthdaysSoon, byDue, chartBuckets, dateBr, isoDate, orderBalance, orderTotal, parseDate, salesBetween, shiftMonth, topProducts } from '../lib/crm.js';
 import { IconBag, IconCoins, IconPlus, IconUsers, IconWallet } from './Icons.jsx';
 
 const br = (n) => String(n).replace('.', ',');
@@ -20,6 +20,8 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
   const sales = salesBetween(orders, buckets[0].from, buckets[buckets.length - 1].to);
   const products = topProducts(sales.list);
   const byId = new Map(clients.map((c) => [c.id, c]));
+  const birthdays = birthdaysSoon(clients, today);
+  const bdayWhen = (iso) => (iso === today ? 'hoje' : `${parseDate(iso).toLocaleDateString('pt-BR', { weekday: 'long' })}, ${dateBr(iso).slice(0, 5)}`);
 
   return (
     <div className="browser">
@@ -28,8 +30,23 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
           <h1 className="display browser-title">Início</h1>
           <p className="muted small">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
         </div>
-        <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Nova encomenda</button>
+        {orders.length > 0 && <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Nova encomenda</button>}
       </div>
+
+      {orders.length === 0 && (
+        <section className="panel first-step" aria-label="Por onde começar">
+          <h2 className="section-title">Comece pela sua primeira encomenda</h2>
+          <p>Anote o cliente, os produtos e a data. O cliente novo já fica cadastrado, e esta tela passa a mostrar suas vendas e o que falta receber.</p>
+          <button className="btn primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Cadastrar a primeira encomenda</button>
+        </section>
+      )}
+
+      {birthdays.length > 0 && (
+        <section className="bday-note" aria-label="Aniversários da semana">
+          <strong>Aniversários nos próximos 7 dias</strong>
+          <ul>{birthdays.map(({ client, date }) => <li key={client.id}>{client.name}: {bdayWhen(date)}</li>)}</ul>
+        </section>
+      )}
 
       <div className="kpis">
         <Kpi label="Vendas do mês" value={money(month.total)} note={`Mês passado: ${money(before.total)}`} Icon={IconCoins} link="Ver agenda" onClick={() => onGo('agenda')} />

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { cashFlow, cashOfMonth, cleanEntry, entryProblem } from '../lib/cash.js';
+import { CASH_SALE, cashFlow, cashOfMonth, cleanEntry, entryProblem } from '../lib/cash.js';
 import { dateBr, isoDate, orderBalance, parseDate, shiftMonth } from '../lib/crm.js';
 import { active, categoryNames, groupsFor, missingCategories, newCategory } from '../lib/finance/base.js';
 import { friendly, joinBank, namesFor, quickCategories, readable, shortBank } from '../lib/finance/join.js';
@@ -10,7 +10,7 @@ import ImportForm from './finance/ImportForm.jsx';
 import { BalanceChart, MonthsChart, SharesChart, Tips } from './finance/MoneyCharts.jsx';
 import SetupView from './finance/SetupView.jsx';
 import FormDrawer from './FormDrawer.jsx';
-import { IconAlert, IconCoins } from './Icons.jsx';
+import { IconAlert, IconCoins, IconWallet } from './Icons.jsx';
 
 const monthOnly = (ym) => parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long' });
 const monthName = (ym) => `${monthOnly(ym).replace(/^./, (c) => c.toUpperCase())} ${ym.slice(0, 4)}`;
@@ -163,12 +163,18 @@ export default function CashView(props) {
         <span className="money-bring-go" aria-hidden="true">›</span>
       </button>
 
+      <button className="money-bring" onClick={() => { setNote(null); openEntry({ kind: 'entrada', category: CASH_SALE }); }} disabled={readOnly}>
+        <span className="money-bring-icon"><IconWallet /></span>
+        <span><strong>Anotar venda em dinheiro</strong><small>Feira, balcão: o que pagaram em notas e moedas</small></span>
+        <span className="money-bring-go" aria-hidden="true">›</span>
+      </button>
+
       {note && <div className="money-note" role="status"><span>{note.text}</span>{note.undo && <button className="btn text small" onClick={() => undo(note.undo)}>Desfazer</button>}</div>}
 
       {question && !readOnly && (org?.onboarded_at || focused) && (
         <div ref={ask}>
           <Question
-            key={`${question.type}${question.line.id}`} question={question} current={current} items={items} categories={categories} busy={busy} onAnswer={answer} onCreate={createAndAnswer}
+            key={`${question.type}${question.line.id}`} cashSales={entries.some((e) => e.category === CASH_SALE)} question={question} current={current} items={items} categories={categories} busy={busy} onAnswer={answer} onCreate={createAndAnswer}
             left={focused ? 0 : waiting.length}
             onLater={() => (focused ? setFocus(null) : setLater([...later, question.line.id]))}
           />
@@ -206,7 +212,7 @@ export default function CashView(props) {
         {shown.length === 0 && !query && (
           <div className="money-empty">
             <p>Nada de {monthOnly(month)} ainda.</p>
-            <p className="muted small">Traga o extrato do banco deste mês para ver o que entrou e o que saiu.</p>
+            <p className="muted small">Traga o extrato do banco deste mês ou anote uma venda em dinheiro.</p>
             {!readOnly && accounts && <button className="btn small" onClick={() => { setNote(null); setImporting(true); }}>Trazer do banco</button>}
           </div>
         )}
@@ -253,7 +259,7 @@ export default function CashView(props) {
 }
 
 /** Uma pergunta por vez, com a resposta em botões. */
-function Question({ question, current, left, items, categories, busy, onAnswer, onCreate, onLater }) {
+function Question({ cashSales, question, current, left, items, categories, busy, onAnswer, onCreate, onLater }) {
   const { type, line, item } = question;
   const [creating, setCreating] = useState(null); // { name, group } enquanto a pessoa cria um tipo novo
   const [problem, setProblem] = useState('');
@@ -277,6 +283,7 @@ function Question({ question, current, left, items, categories, busy, onAnswer, 
         <>
           <h2>{came ? `De onde vieram estes ${value}?` : `Com o que foram estes ${value}?`}</h2>
           <p className="muted">{readable(line.description)}, {shortDay(line.date)}</p>
+          {came && cashSales && <p className="muted small">Se é dinheiro de venda que você já anotou e depois depositou, toque em “Só mudei de conta”.</p>}
           <div className="picks">
             {picks.map((n) => <button key={n} {...on(n)} onClick={() => onAnswer(n)} disabled={busy}>{friendly(n)}</button>)}
             <button {...on('moved')} onClick={() => onAnswer('moved')} disabled={busy}>Só mudei de conta</button>
@@ -315,6 +322,7 @@ export function EntryForm({ row, cash_entries: entries, categories, onSave, onRe
   const isNew = !row.id;
   const kind = row.kind || 'saida';
   const out = kind === 'saida';
+  const cash = !out && row.category === CASH_SALE; // venda em notas e moedas: não pergunta de onde veio
   const yesterday = plusDays(isoDate(), -1);
   const [f, setF] = useState(() => ({
     id: row.id || crypto.randomUUID(), kind, date: row.date || isoDate(),
@@ -337,10 +345,10 @@ export function EntryForm({ row, cash_entries: entries, categories, onSave, onRe
   }
 
   return (
-    <FormDrawer title={isNew ? (out ? 'Anotar gasto' : 'Anotar venda') : out ? 'Gasto' : 'Venda'} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('cash_entries', f.id)} removeText="Excluir esta anotação?">
-      {!out && <p className="muted small">Pagamento de encomenda já entra sozinho. Anote aqui só as outras vendas.</p>}
+    <FormDrawer title={cash ? (isNew ? 'Anotar venda em dinheiro' : CASH_SALE) : isNew ? (out ? 'Anotar gasto' : 'Anotar venda') : out ? 'Gasto' : 'Venda'} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('cash_entries', f.id)} removeText="Excluir esta anotação?">
+      {!out && <p className="muted small">{cash ? 'Só o que pagaram em notas e moedas. Pix e cartão chegam pelo extrato do banco, e pagamento de encomenda já entra sozinho.' : 'Pagamento de encomenda já entra sozinho. Anote aqui só as outras vendas.'}</p>}
       <label className="field value-big"><span>Quanto foi? (R$)</span><input inputMode="decimal" placeholder="0,00" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus autoComplete="off" /></label>
-      <div className="field" role="group" aria-label="O que foi?">
+      {!cash && <div className="field" role="group" aria-label="O que foi?">
         <span>{out ? 'Com o que você gastou?' : 'De onde veio?'}</span>
         <div className="picks">
           {picks.map((n) => <button type="button" key={n} className={f.category === n ? 'on' : ''} aria-pressed={f.category === n} onClick={() => setF({ ...f, category: f.category === n ? '' : n })}>{friendly(n)}</button>)}
@@ -349,7 +357,7 @@ export function EntryForm({ row, cash_entries: entries, categories, onSave, onRe
             {names.filter((n) => !picks.includes(n)).map((n) => <option key={n} value={n}>{friendly(n)}</option>)}
           </select>
         </div>
-      </div>
+      </div>}
       <div className="field" role="group" aria-label="Quando?">
         <span>Quando?</span>
         <div className="picks">

@@ -29,7 +29,7 @@ Criei este app para a **Marbot Ateliê**, a confeitaria da minha namorada. Calcu
 
 - **Precificar uma receita passou de horas para poucos minutos:** cola o texto, responde 2 ou 3 perguntas e a ficha é gravada na planilha.
 - **Está em uso de verdade:** mais de 50 receitas em 7 categorias já foram organizadas com o app.
-- **Custo zero para operar:** todas as integrações usam planos gratuitos, e sem internet o app continua abrindo para consulta.
+- **Custo zero para operar:** todas as integrações usam planos gratuitos, e, se a internet cair com o app aberto, dá para continuar consultando.
 
 ## Funcionalidades
 
@@ -50,7 +50,7 @@ Criei este app para a **Marbot Ateliê**, a confeitaria da minha namorada. Calcu
 
 **Dinheiro (financeiro)**
 - Uma tela só, para quem não entende de finanças: quanto sobrou no mês, o que entrou e o que saiu.
-- Sinais e saldos das encomendas entram sozinhos; gastos e vendas são anotados em três toques.
+- Sinais e saldos das encomendas entram sozinhos; as vendas em dinheiro vivo são anotadas em poucos toques.
 - Traz o extrato do banco por arquivo OFX ou CSV, descobre o banco e a conta sozinho e não repete o que já está no app.
 - Junta o que foi anotado e o que veio do banco sem contar o mesmo dinheiro duas vezes, e pergunta só o que não sabe, uma coisa por vez.
 
@@ -81,7 +81,7 @@ flowchart LR
 - **Cada conta só vê o que é dela.** A separação é feita por regras no próprio banco (Row Level Security), não só na tela, e há testes que tentam ler e alterar dados de outra conta.
 - **Login do Google com acesso mínimo.** Código de autorização com PKCE no navegador padrão e o escopo `drive.file`: o app só vê a planilha que a pessoa escolheu no seletor do Google ou que ele criou. Tokens e chave do cliente ficam no processo principal, criptografados; a tela nunca os recebe. No site, uma função do Supabase guarda a chave e troca o código; o navegador recebe só um acesso de cerca de uma hora.
 - **Importação que pode ser repetida.** O extrato entra numa transação só e cada lançamento tem uma chave única no banco: importar o mesmo período duas vezes não duplica nada.
-- **Offline.** Respostas de leitura ficam em cache local; sem internet, o app abre em modo somente leitura e bloqueia gravações com uma mensagem clara.
+- **Offline.** Respostas de leitura ficam em cache local; se a internet cair, o app fica em modo somente leitura e bloqueia gravações com uma mensagem clara. O site precisa de internet para abrir.
 
 ## Stack
 

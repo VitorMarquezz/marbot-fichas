@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { money, salePrice, validateParams } from '../lib/costs.js';
+import { money, salePrice, savedNotice, validateParams } from '../lib/costs.js';
 import { EXAMPLE, SUGGESTION } from '../lib/fixedCost.js';
 import { toNum } from '../lib/number.js';
 import FixedCostHelper from './FixedCostHelper.jsx';
@@ -53,10 +53,11 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
     if (problem || busy) return;
     setBusy(true);
     try {
+      const text = savedNotice(params, now, tabs.map((t) => t.title));
       await client.saveParams(now);
       await reload();
       setEditing(false);
-      setNotice('Salvo. As receitas já usam os valores novos.');
+      setNotice(text);
     } catch (err) {
       onError(err.message);
     } finally {
@@ -84,7 +85,7 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
         <div className="section-head">
           <div>
             <h2 className="section-title">Como o preço é calculado</h2>
-            <p className="muted small">Estes valores valem para todas as receitas. Mudou aqui, o preço delas muda.</p>
+            <p className="muted small">Estes valores valem para as receitas de todas as abas, menos onde a aba tem valor próprio.</p>
           </div>
           {!editing && <button type="button" className="btn primary" onClick={start} disabled={readOnly}><IconPencil width={16} height={16} /> Editar parâmetros</button>}
         </div>

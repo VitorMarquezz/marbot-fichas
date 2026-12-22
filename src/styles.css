@@ -646,3 +646,9 @@ textarea {
 .connect-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 12px; }
 .btn.connect-option { display: grid; grid-template-columns: 1fr; gap: 4px; justify-items: start; align-content: start; padding: 16px 18px; text-align: left; white-space: normal; }
 .connect-option span { font-weight: 400; color: var(--ink-2); font-size: 14px; }
+
+/* fazer mais ou menos receita (só na tela) */
+.ficha-times { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.ficha-times .segmented.mini { grid-template-columns: repeat(4, auto); }
+.ficha-times p { flex-basis: 100%; margin: 0; }
+.ficha-sum .total dt, .ficha-sum .total dd { color: #fff; font-weight: 600; }

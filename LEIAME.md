@@ -110,7 +110,6 @@ O app não usa IA em nenhuma tela. Os ingredientes são cadastrados e editados �
 ## Segurança
 
 - As receitas são lidas no aparelho; nenhum serviço de IA recebe o texto.
-- As chaves da IA ficam salvas só neste computador.
 - O login do Google fica guardado criptografado pelo Windows e nunca passa pela tela do app. O app só tem acesso à planilha escolhida.
 - Suas configurações ficam em `%APPDATA%\Marbot Fichas`, fora da pasta do app. Por isso, ao trocar a pasta por uma versão nova, nada se perde. Para zerar tudo, apague essa pasta.
 
@@ -173,16 +172,21 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 ### Bom saber
 
 - No plano grátis, o Supabase **pausa o projeto depois de 1 semana sem uso**. Os dados continuam lá: basta reativar no painel.
-- Sem internet, dá para consultar a última cópia guardada no aparelho, mas não para gravar.
+- Se a internet cair com o app aberto, dá para consultar a última cópia guardada no aparelho, mas não para gravar. No site, a página precisa de internet para abrir.
 - **Sair** pelo site apaga os dados guardados naquele navegador. No app do Windows, eles são apagados quando outra conta entra.
 - **O Dinheiro funciona sem Google:** veja a seção abaixo. A conta Google só é usada na **Planilha** e na **Nova receita**.
+- **WhatsApp:** nas encomendas, **Enviar confirmação** e **Avisar que está pronta** abrem a conversa com a mensagem escrita. Nada é enviado sozinho: confira e envie. Alergias, observações e endereço não vão na mensagem.
+- **O que preparar**, na Agenda, soma os produtos das encomendas confirmadas do dia ou da semana.
+- **Pedir de novo**, numa encomenda entregue, copia os produtos para uma encomenda nova, sem a data, o sinal e o pagamento.
+- Na ficha da receita, **½, 1x, 2x e 3x** mostram as medidas para fazer mais ou menos. A planilha não muda.
 - O limite da agenda é opcional e começa desligado. Ligado, ele só avisa: a encomenda pode ser salva do mesmo jeito.
 
 ## Dinheiro
 
 A tela mostra quanto **sobrou** no mês, o que entrou e o que saiu. Sinais e saldos das encomendas entram sozinhos.
 
-- **Anotar gasto** e **Anotar venda:** valor, o que foi e o dia.
+- **Anotar venda em dinheiro:** o que pagaram em notas e moedas, na feira ou no balcão. Escreva o valor e o dia. Pix, cartão e os gastos chegam pelo extrato do banco.
+- Se depois você depositar esse dinheiro, o depósito aparece no extrato. Quando o app perguntar de onde veio, toque em **Só mudei de conta**, para não contar duas vezes.
 - **Trazer do banco:** no app ou site do banco, abra o extrato, salve em **OFX** (ou **CSV**) e escolha esse arquivo no Fornada. Excel e PDF não servem.
 - O que já está no app não entra de novo, e o mesmo dinheiro anotado e visto no banco conta uma vez só.
 - Se o app não souber o que foi alguma coisa, ele pergunta. A resposta vale para as próximas vezes.

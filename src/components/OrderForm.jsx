@@ -7,6 +7,8 @@ import FormDrawer from './FormDrawer.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
 const br = (n) => (n ? String(n).replace('.', ',') : '');
+/** Dinheiro no campo: 2.5 vira "2,50"; centavos quebrados ficam como estão. */
+const cash = (n) => (n ? (Math.round(n * 100) / 100 === Number(n) ? Number(n).toFixed(2) : String(n)).replace('.', ',') : '');
 const LINE = { name: '', qty: '', price: '' };
 
 export default function OrderForm({ row, clients, orders, settings, onSave, onRemove, onClose }) {
@@ -21,13 +23,13 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
   const [f, setF] = useState(() => ({
     id: row.id || crypto.randomUUID(),
     status: row.status || 'confirmada',
-    due_date: row.due_date || isoDate(),
+    due_date: row.due_date ?? isoDate(),
     due_time: row.due_time || '',
-    items: row.items?.length ? row.items.map((i) => ({ name: i.name, qty: br(i.qty), price: br(i.price) })) : [LINE],
+    items: row.items?.length ? row.items.map((i) => ({ name: i.name, qty: br(i.qty), price: cash(i.price) })) : [LINE],
     delivery: !!row.delivery,
     address: row.address || '',
-    delivery_fee: br(row.delivery_fee),
-    deposit: br(row.deposit),
+    delivery_fee: cash(row.delivery_fee),
+    deposit: cash(row.deposit),
     balance_paid: !!row.balance_paid,
     deposit_on: row.id && Number(row.deposit) > 0 ? receivedOn(row).deposit : isoDate(),
     balance_on: row.id && row.balance_paid ? receivedOn(row).balance : isoDate(),
@@ -57,6 +59,7 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
 
   return (
     <FormDrawer title={isNew ? 'Nova encomenda' : 'Editar encomenda'} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText="Excluir esta encomenda?">
+      {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
       <div className="field">
         <span>Cliente</span>
         <Combo aria-label="Cliente" placeholder="Nome do cliente" value={who} options={clients.map(label).sort((a, b) => a.localeCompare(b, 'pt-BR'))} onChange={setWho} />
@@ -81,9 +84,9 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
         <div className="crm-item head" aria-hidden="true"><span>Produto</span><span>Qtd.</span><span>Preço un.</span><span /></div>
         {f.items.map((it, i) => (
           <div className="crm-item" key={i}>
-            <Combo aria-label="Produto" placeholder="Ex.: Brigadeiro" value={it.name} options={[...products.keys()]} onChange={(v) => setItem(i, { name: v })} onPick={(v) => { if (!it.price) setItem(i, { price: br(products.get(v)) }); }} />
-            <input aria-label="Quantidade" inputMode="decimal" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} />
-            <input aria-label="Preço por unidade" inputMode="decimal" placeholder="0,00" value={it.price} onChange={(e) => setItem(i, { price: e.target.value })} />
+            <Combo aria-label="Produto" placeholder="Ex.: Brigadeiro" value={it.name} options={[...products.keys()]} onChange={(v) => setItem(i, { name: v })} onPick={(v) => { if (!it.price) setItem(i, { price: cash(products.get(v)) }); }} />
+            <label><small aria-hidden="true">Qtd.</small><input aria-label="Quantidade" inputMode="decimal" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} /></label>
+            <label><small aria-hidden="true">Preço un.</small><input aria-label="Preço por unidade" inputMode="decimal" placeholder="0,00" value={it.price} onChange={(e) => setItem(i, { price: e.target.value })} /></label>
             <button type="button" className="icon-btn trash" aria-label="Remover produto" onClick={() => patch({ items: f.items.length > 1 ? f.items.filter((_, j) => j !== i) : [LINE] })}><IconTrash width={15} height={15} /></button>
           </div>
         ))}

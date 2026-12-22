@@ -40,6 +40,8 @@ fieldset.birth { grid-template-columns: 90px 1fr; }
 fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-size: 13.5px; font-weight: 500; color: var(--ink-2); }
 .grid-address { display: grid; grid-template-columns: 1fr 96px; gap: 12px; }
 .crm-item { display: grid; grid-template-columns: minmax(0, 1fr) 64px 84px 34px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.crm-item label { display: grid; gap: 3px; min-width: 0; }
+.crm-item label small { display: none; font-size: 12px; color: var(--ink-2); }
 .crm-item.head { font-size: 12px; color: var(--ink-2); margin-bottom: 4px; }
 .crm-item input { width: 100%; border: 1px solid var(--line); background: #fff; border-radius: var(--r-sm); padding: 9px 10px; }
 .crm-item input:focus { outline: none; border-color: var(--brand); box-shadow: var(--focus); }
@@ -52,7 +54,8 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .board-col h2 span { font-size: 12.5px; color: var(--ink-2); background: var(--bg-2); border-radius: 999px; padding: 1px 9px; }
 .board-empty { margin: 0; padding: 16px; border: 1px dashed var(--line); border-radius: var(--r-md); }
 .order-card { display: grid; gap: 8px; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); min-width: 0; box-shadow: var(--shadow); }
-.order-card header { display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
+.order-card header { position: relative; display: flex; justify-content: space-between; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-height: 34px; padding-right: 40px; }
+.order-card header .icon-btn { position: absolute; top: 0; right: 0; }
 /* o nome só quebra entre palavras; o selo desce para a linha de baixo se faltar espaço */
 .order-card header strong { flex: 1 1 auto; min-width: 0; font-size: 16px; overflow-wrap: break-word; }
 .order-card .inline .btn { flex: 1 1 auto; }
@@ -71,6 +74,10 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .agenda-month { display: grid; gap: 14px; }
 .agenda-day { display: grid; gap: 10px; }
 .agenda-day .section-title, .agenda-day > p { margin: 0; }
+.prepare { display: grid; gap: 10px; padding: 16px; }
+.prepare .section-title, .prepare p { margin: 0; }
+.prepare ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; overflow-wrap: anywhere; }
+.prepare li strong { display: inline-block; min-width: 34px; font-variant-numeric: tabular-nums; }
 .cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .cal-week { text-align: center; font-size: 12px; color: var(--ink-2); font-weight: 600; }
 .cal-day { min-height: 62px; display: flex; flex-direction: column; justify-content: space-between; align-items: flex-start; gap: 2px; padding: 6px 7px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; cursor: pointer; font-size: 14px; min-width: 0; }
@@ -100,6 +107,11 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 @media (max-width: 600px) {
   .agenda-month { padding: 14px 12px; }
   .cal-day { min-height: 52px; padding: 5px; }
+  /* no celular o produto ocupa a linha toda; quantidade e preço ficam embaixo, com o nome de cada campo */
+  .crm-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 34px; align-items: end; margin-bottom: 14px; }
+  .crm-item.head { display: none; }
+  .crm-item .combo { grid-column: 1 / -1; }
+  .crm-item label small { display: block; }
   /* campos menores que 16px fazem o iPhone dar zoom na página */
   .field input, .field select, textarea, .crm-item input, .search input, .limit select, .limit .limit-value { font-size: 16px; }
 }

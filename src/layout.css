@@ -26,7 +26,6 @@
 .pill { display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--warn-soft); color: var(--warn); }
 .pill.s-pronta { background: var(--brand-soft); color: var(--brand-dark); }
 .pill.s-entregue { background: var(--ok-soft); color: var(--ok); }
-.order-card header strong { flex: 1; min-width: 0; }
 
 /* ---------- início ---------- */
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
@@ -247,3 +246,8 @@
 }
 .money .fin-cols { grid-template-columns: 1fr; } /* a tela Dinheiro é estreita: um cartão embaixo do outro, títulos e botões alinhados igual */
 .money .section-head { flex-wrap: nowrap; align-items: flex-start; }
+
+/* ---------- início: primeiro passo e aniversários ---------- */
+.first-step { display: grid; gap: 10px; justify-items: start; }
+.first-step .section-title, .first-step p { margin: 0; }
+.bday-note ul { margin: 4px 0 0; padding: 0; list-style: none; }

@@ -1,4 +1,5 @@
 // Regras de clientes, encomendas e agenda (sem tela e sem banco).
+import { norm } from './match.js';
 import { toNum } from './number.js';
 
 export const STATUS = [
@@ -29,6 +30,7 @@ export const receivedOn = (o) => ({
 const pad = (n) => String(n).padStart(2, '0');
 export const isoDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const parseDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
+const addDays = (iso, n) => { const d = parseDate(iso); return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
 export const dateBr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 export const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); return isoDate(new Date(y, m - 1 + n, 1)).slice(0, 7); };
 
@@ -60,6 +62,30 @@ export const birthdaysOn = (clients, iso) => {
   return clients.filter((c) => c.birth_month === m && c.birth_day === d);
 };
 
+/** Aniversários de hoje e dos próximos dias, em ordem: [{ client, date }]. */
+export const birthdaysSoon = (clients, today = isoDate(), days = 7) => Array.from({ length: days }, (_, i) => addDays(today, i))
+  .flatMap((date) => birthdaysOn(clients, date).map((client) => ({ client, date })));
+
+/** Primeiro e último dia da semana (domingo a sábado) em que a data cai. */
+export function weekOf(iso) {
+  const from = addDays(iso, -parseDate(iso).getDay());
+  return { from, to: addDays(from, 6) };
+}
+
+/**
+ * O que ainda falta fazer entre duas datas: soma os produtos das encomendas confirmadas.
+ * Prontas e entregues não entram. Nomes iguais se juntam mesmo com acento ou maiúscula diferente.
+ */
+export function toPrepare(orders, from, to) {
+  const map = new Map();
+  orders.filter((o) => o.status === 'confirmada' && o.due_date >= from && o.due_date <= to).forEach((o) => o.items.forEach((i) => {
+    const key = norm(i.name);
+    const p = map.get(key) || { name: i.name.trim(), qty: 0 };
+    map.set(key, { ...p, qty: Math.round((p.qty + toNum(i.qty)) * 1000) / 1000 });
+  }));
+  return [...map.values()].sort((a, b) => b.qty - a.qty || a.name.localeCompare(b.name, 'pt-BR'));
+}
+
 // ---------- clientes ----------
 
 /** Histórico de compras: encomendas do cliente, da mais nova para a mais antiga, e os totais. */
@@ -73,15 +99,40 @@ export function clientHistory(orders, clientId) {
   };
 }
 
-/** Link que abre a conversa no WhatsApp; '' se o número estiver incompleto. Sem o código do país, usa o do Brasil. */
-export function whatsappLink(phone) {
+/** Link que abre a conversa no WhatsApp; '' se o número estiver incompleto. Sem o código do país, usa o do Brasil. Com `text`, a mensagem já vem escrita. */
+export function whatsappLink(phone, text = '') {
   const raw = String(phone || '').trim();
   let d = raw.replace(/\D/g, '');
   if (!raw.startsWith('+')) {
     d = d.replace(/^0+/, '');
     if (d.length === 10 || d.length === 11) d = `55${d}`;
   }
-  return d.length >= 11 && d.length <= 15 ? `https://wa.me/${d}` : '';
+  if (d.length < 11 || d.length > 15) return '';
+  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ''}`;
+}
+
+const brl = (v) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+/**
+ * Mensagem pronta para o cliente, conforme a etapa; a pessoa confere no WhatsApp antes de enviar.
+ * Alergias, observações e endereço ficam de fora de propósito: são anotações internas ou dados pessoais.
+ * @returns {{ label:string, text:string }} text vazio = só abre a conversa
+ */
+export function orderMessage(o, clientName = '') {
+  if (o.status === 'entregue') return { label: 'WhatsApp', text: '' };
+  const ready = o.status === 'pronta';
+  const deposit = toNum(o.deposit);
+  const balance = orderBalance(o);
+  const when = `${dateBr(o.due_date)}${o.due_time ? ` às ${o.due_time}` : ''}`;
+  const lines = [
+    `Olá${clientName ? `, ${clientName}` : ''}! ${ready ? 'Sua encomenda está pronta:' : 'Sua encomenda está confirmada:'}`,
+    ...o.items.map((i) => `• ${String(i.qty).replace('.', ',')} × ${i.name}`),
+    `${o.delivery ? 'Entrega' : 'Retirada'}: ${when}`,
+    `Total: ${brl(orderTotal(o))}`,
+    ...(deposit > 0 && balance > 0 ? [`Sinal recebido: ${brl(deposit)}`] : []),
+    balance > 0 ? `Falta pagar: ${brl(balance)}` : 'Já está tudo pago.',
+  ];
+  return { label: ready ? 'Avisar que está pronta' : 'Enviar confirmação', text: lines.join('\n') };
 }
 
 /** Mensagem do que falta no cadastro, ou ''. */
@@ -119,6 +170,12 @@ export function orderProblem(o) {
   return '';
 }
 
+/** Ponto de partida de "Pedir de novo": produtos, entrega e observações. Data, sinal e pagamento são da encomenda antiga e não vêm. */
+export const repeatOrder = (o) => ({
+  repeated: true, client_id: o.client_id, due_date: '', items: o.items.map((i) => ({ ...i })),
+  delivery: !!o.delivery, address: o.address || '', delivery_fee: o.delivery_fee || 0, notes: o.notes || '',
+});
+
 /** Produtos já vendidos, com o último preço cobrado, para completar ao digitar. */
 export function knownProducts(orders) {
   const map = new Map();
@@ -128,7 +185,6 @@ export function knownProducts(orders) {
 
 // ---------- início ----------
 
-const addDays = (iso, n) => { const d = parseDate(iso); return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
 const WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
 /** Barras do gráfico: os 7 dias da semana de hoje (domingo a sábado) ou os últimos 6 meses. `to` entra na conta. */

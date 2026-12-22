@@ -53,6 +53,7 @@ export function joinBank(flow, lines, categories) {
   for (const line of lines) {
     if (line.category_id || !['pendente', 'conciliado'].includes(line.status)) continue;
     for (const item of flow) {
+      if (item.cash) continue; // dinheiro vivo não aparece no extrato: um Pix de mesmo valor é outra venda
       if ((item.kind === 'entrada') !== (line.amount_cents > 0) || Math.round(item.amount * 100) !== Math.abs(line.amount_cents) || gap(item.date, line.date) > NEAR) continue;
       const said = line.status === 'conciliado';
       const names = words(line.description);

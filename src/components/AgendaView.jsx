@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { birthdaysOn, byDue, dayLoad, isoDate, monthDays, parseDate, shiftMonth } from '../lib/crm.js';
+import { birthdaysOn, byDue, dayLoad, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
 import { OrderCard } from './OrdersView.jsx';
 
@@ -60,11 +60,35 @@ export default function AgendaView({ clients, orders, settings, readOnly, openOr
           <h2 className="section-title">{cap(long(day))}</h2>
           {load.limit != null && <p className={load.full ? 'limit-note small' : 'muted small'}>{br(load.used)} de {load.limit} {settings.limit_kind}{load.over ? ': passou do seu limite.' : load.full ? ': chegou no seu limite.' : '.'}</p>}
           {birthdays.length > 0 && <p className="bday-note small">Aniversário de {birthdays.map((c) => c.name).join(' e ')}.</p>}
+          <Prepare orders={orders} day={day} />
           {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} patchOrder={patchOrder} />)}
           {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}
         </section>
       </div>
     </div>
+  );
+}
+
+/** Soma do que falta fazer, no dia escolhido ou na semana dele. */
+function Prepare({ orders, day }) {
+  const [week, setWeek] = useState(false);
+  const range = weekOf(day);
+  const list = week ? toPrepare(orders, range.from, range.to) : toPrepare(orders, day, day);
+  const short = (iso) => iso.split('-').reverse().slice(0, 2).join('/');
+  return (
+    <section className="panel prepare" aria-label="O que preparar">
+      <h3 className="section-title">O que preparar</h3>
+      <div className="segmented" role="radiogroup" aria-label="Período">
+        {[[false, 'Este dia'], [true, 'Semana toda']].map(([v, l]) => <button key={l} role="radio" aria-checked={week === v} className={week === v ? 'on' : ''} onClick={() => setWeek(v)}>{l}</button>)}
+      </div>
+      {week && <p className="muted small">De {short(range.from)} a {short(range.to)}</p>}
+      {list.length === 0 ? <p className="muted small">Nada para preparar {week ? 'nesta semana' : 'neste dia'}.</p> : (
+        <>
+          <ul>{list.map((p) => <li key={p.name}><strong>{br(p.qty)}</strong> {p.name}</li>)}</ul>
+          <p className="muted small">Soma só as encomendas confirmadas. As prontas e entregues já saíram da conta.</p>
+        </>
+      )}
+    </section>
   );
 }
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { STATUS, byDue, dateBr, isoDate, nextStatus, orderBalance, orderTotal, whatsappLink } from '../lib/crm.js';
+import { STATUS, byDue, dateBr, isoDate, nextStatus, orderBalance, orderMessage, orderTotal, repeatOrder, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import { IconPencil, IconPlus } from './Icons.jsx';
 
@@ -59,7 +59,8 @@ export function OrderCard({ o, client, readOnly, openOrder, patchOrder }) {
   const next = nextStatus(o.status);
   const balance = orderBalance(o);
   const late = o.status !== 'entregue' && o.due_date < isoDate();
-  const wa = whatsappLink(client?.whatsapp);
+  const message = orderMessage(o, client?.name);
+  const wa = whatsappLink(client?.whatsapp, message.text);
   const change = async (x) => { setBusy(true); await patchOrder(o.id, x); setBusy(false); };
   return (
     <article className={`order-card s-${o.status}`}>
@@ -84,7 +85,8 @@ export function OrderCard({ o, client, readOnly, openOrder, patchOrder }) {
       <div className="inline">
         {next && <button className="btn small primary" disabled={busy || readOnly} onClick={() => change({ status: next })}>{status.next}</button>}
         {balance > 0 && <button className="btn small" disabled={busy || readOnly} onClick={() => change({ balance_paid: true, balance_on: isoDate() })}>Recebi o saldo</button>}
-        {wa && <a className="btn small ghost" href={wa} target="_blank" rel="noreferrer">WhatsApp</a>}
+        {wa && <a className="btn small ghost" href={wa} target="_blank" rel="noreferrer" title={message.text ? 'Abre o WhatsApp com a mensagem pronta. Você confere e envia.' : undefined}>{message.label}</a>}
+        {o.status === 'entregue' && <button className="btn small ghost" disabled={readOnly} onClick={() => openOrder(repeatOrder(o))}>Pedir de novo</button>}
       </div>
     </article>
   );

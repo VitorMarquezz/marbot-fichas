@@ -18,6 +18,32 @@ export function salePrice(unitCost, margin, card) {
   return 1 - margin - card < 1e-9 ? 0 : unitCost / (1 - margin - card); // folga para as sobras de arredondamento
 }
 
+/**
+ * As partes que somam o custo total de uma ficha lida da planilha: [[nome, valor]].
+ * Se a perda ou o custo fixo não vierem escritos, ou a soma não fechar (ficha antiga ou mexida à mão),
+ * a diferença aparece numa linha só, para a conta na tela sempre bater com o total.
+ */
+export function costParts(t) {
+  const base = [['Custo dos ingredientes', t.ingredients], ['Embalagens', t.packaging]];
+  const extra = [['Perda de ingredientes', t.loss], ['Custo fixo', t.fixed]];
+  const sum = (list) => list.reduce((a, [, v]) => a + (v ?? 0), 0);
+  if (t.total == null) return base;
+  if (extra.some(([, v]) => v != null) && Math.abs(sum([...base, ...extra]) - t.total) < 0.02) return [base[0], ...extra.filter(([, v]) => v != null), base[1]];
+  const rest = t.total - sum(base);
+  return Math.abs(rest) < 0.02 ? base : [...base, ['Outros custos da ficha', rest]];
+}
+
+/** Aviso depois de salvar os parâmetros: diz quais abas têm valor próprio e por isso não seguem o geral que mudou. */
+export function savedNotice(before, after, tabTitles) {
+  const real = new Set(tabTitles.map((t) => t.toLowerCase()));
+  const own = [['margin', 'margem'], ['fixed', 'custo fixo']].filter(([k]) => Math.abs((before[k] ?? 0) - (after[k] ?? 0)) > 1e-9)
+    .map(([k, label]) => [label, after.perTab.filter((x) => x[k] != null && real.has(x.tab.toLowerCase())).map((x) => x.tab)])
+    .filter(([, tabs]) => tabs.length);
+  if (!own.length) return 'Salvo. As receitas já usam os valores novos.';
+  const list = own.map(([label, tabs]) => `${tabs.join(', ')} (${label})`).join('; ');
+  return `Salvo. Estas abas têm valor próprio e não seguem o geral: ${list}. Para mudar, toque em “Editar parâmetros” e veja “Valores por aba”.`;
+}
+
 /** O que impede de salvar os parâmetros, em palavras simples; '' quando está tudo certo. */
 export function validateParams(p) {
   const values = [p.loss, p.card, p.margin, p.fixed, ...p.perTab.flatMap((x) => [x.fixed ?? 0, x.margin ?? 0])];

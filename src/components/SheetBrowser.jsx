@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { money, qtyFmt } from '../lib/costs.js';
+import { costParts, money, qtyFmt } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
 import FichaEditor from './FichaEditor.jsx';
@@ -155,12 +155,16 @@ export default function SheetBrowser({ section = 'sheet', client, catalog, loadC
   );
 }
 
+const TIMES = [[0.5, '½', 'Meia receita'], [1, '1x', 'Uma receita'], [2, '2x', 'Duas receitas'], [3, '3x', 'Três receitas']];
+
 function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly }) {
   const t = f.totals;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [editing, setEditing] = useState(false);
+  const [times, setTimes] = useState(1); // fazer mais ou menos receita: só na tela, nada é gravado
+  const x = (v) => (v == null ? v : v * times);
   const unitOf = (name) => {
     const u = catalog.ingredients.find((i) => i.name === name)?.unit || 'g';
     return /^un/i.test(u) ? 'un.' : u;
@@ -187,6 +191,15 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
 
   return (
     <div className="ficha-body">
+      <div className="ficha-times">
+        <span className="small" id={`times-${f.row}`}>Quanto vai fazer?</span>
+        <div className="segmented mini" role="radiogroup" aria-labelledby={`times-${f.row}`}>
+          {TIMES.map(([n, label, spoken]) => (
+            <button key={n} role="radio" aria-checked={times === n} aria-label={spoken} className={times === n ? 'on' : ''} onClick={() => setTimes(n)}>{label}</button>
+          ))}
+        </div>
+        {times !== 1 && <p className="muted small" role="status">Conta só para olhar: a planilha não muda. As observações e o modo de preparo continuam com as medidas de 1 receita, e o tempo de forno pode ser outro.</p>}
+      </div>
       <div className="ficha-cols">
         <div className="ficha-ings">
           <table className="mini-table">
@@ -200,9 +213,9 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
                 <tr key={i} className="note"><td /><td colSpan={2} className="muted small">{l.name}</td></tr>
               ) : (
                 <tr key={i} className={l.price == null ? 'row-bad' : ''}>
-                  <td className="num">{l.qty != null ? <>{qtyFmt(l.qty)} <span className="unit">{unitOf(l.name)}</span></> : '—'}</td>
+                  <td className="num">{l.qty != null ? <>{qtyFmt(x(l.qty))} <span className="unit">{unitOf(l.name)}</span></> : '—'}</td>
                   <td>{l.name}{l.price == null && <span className="tag bad">sem preço</span>}</td>
-                  <td className="num">{money(l.cost)}</td>
+                  <td className="num">{money(x(l.cost))}</td>
                 </tr>
               )))}
               {f.packaging.length > 0 && (
@@ -212,22 +225,21 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
                 <tr key={`p${i}`} className="note"><td /><td colSpan={2} className="muted small">{l.name}</td></tr>
               ) : (
                 <tr key={`p${i}`}>
-                  <td className="num">{l.qty != null ? qtyFmt(l.qty) : '—'}</td>
+                  <td className="num">{l.qty != null ? qtyFmt(x(l.qty)) : '—'}</td>
                   <td>{l.name}</td>
-                  <td className="num">{money(l.cost)}</td>
+                  <td className="num">{money(x(l.cost))}</td>
                 </tr>
               )))}
             </tbody>
           </table>
         </div>
         <dl className="ficha-sum">
-          <div><dt>Custo dos ingredientes</dt><dd>{money(t.ingredients)}</dd></div>
-          <div><dt>Embalagens</dt><dd>{money(t.packaging)}</dd></div>
-          <div><dt>Custo total</dt><dd>{money(t.total)}</dd></div>
-          <div><dt>Rendimento</dt><dd>{t.yieldUnits != null ? `${qtyFmt(t.yieldUnits)} un.` : '—'}</dd></div>
+          {costParts(t).map(([label, v]) => <div key={label}><dt>{label}</dt><dd>{money(x(v))}</dd></div>)}
+          <div className="total"><dt>Custo total</dt><dd>{money(x(t.total))}</dd></div>
+          <div><dt>Rendimento</dt><dd>{t.yieldUnits != null ? `${qtyFmt(x(t.yieldUnits))} un.` : '—'}</dd></div>
           <div className="big"><dt>Preço por unidade</dt><dd>{money(t.unitPrice)}</dd></div>
-          <div><dt>Preço da receita</dt><dd>{money(t.recipePrice)}</dd></div>
-          <div className="profit"><dt>Sobra estimada</dt><dd>{money(t.profit)}</dd></div>
+          <div><dt>Preço da receita</dt><dd>{money(x(t.recipePrice))}</dd></div>
+          <div className="profit"><dt>Sobra estimada</dt><dd>{money(x(t.profit))}</dd></div>
         </dl>
       </div>
       {f.method && (
