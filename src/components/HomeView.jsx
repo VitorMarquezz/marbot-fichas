@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, orderBalance, orderTotal, parseDate, salesBetween, shiftMonth, statusOf, topProducts } from '../lib/crm.js';
+import { QUOTE, birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, orderBalance, orderTotal, parseDate, salesBetween, shiftMonth, statusOf, topProducts } from '../lib/crm.js';
 import { IconBag, IconCoins, IconPlus, IconUsers, IconWallet } from './Icons.jsx';
 
 const br = (n) => String(n).replace('.', ',');
@@ -13,6 +13,7 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
   const month = salesBetween(orders, `${ym}-01`, `${ym}-31`);
   const before = salesBetween(orders, `${last}-01`, `${last}-31`);
   const open = orders.filter((o) => isLive(o) && o.status !== 'entregue').sort(byDue);
+  const quotes = orders.filter((o) => o.status === QUOTE.id).length;
   const dueToday = open.filter((o) => o.due_date === today).length;
   const late = open.filter((o) => o.due_date < today).length;
   const owing = orders.filter((o) => orderBalance(o) > 0);
@@ -30,14 +31,14 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
           <h1 className="display browser-title">Início</h1>
           <p className="muted small">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
         </div>
-        {orders.length > 0 && <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Nova encomenda</button>}
+        {orders.length > 0 && <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Novo orçamento</button>}
       </div>
 
       {orders.length === 0 && (
         <section className="panel first-step" aria-label="Por onde começar">
-          <h2 className="section-title">Comece pela sua primeira encomenda</h2>
-          <p>Anote o cliente, os produtos e a data. O cliente novo já fica cadastrado, e esta tela passa a mostrar suas vendas e o que falta receber.</p>
-          <button className="btn primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Cadastrar a primeira encomenda</button>
+          <h2 className="section-title">Comece pelo seu primeiro orçamento</h2>
+          <p>Anote o cliente, os produtos e a data. Quando o cliente aprovar, o orçamento vira encomenda, e esta tela passa a mostrar suas vendas e o que falta receber.</p>
+          <button className="btn primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Fazer o primeiro orçamento</button>
         </section>
       )}
 
@@ -94,6 +95,7 @@ export default function HomeView({ clients, orders, readOnly, openOrder, onGo })
           <h2 className="section-title">Próximas encomendas</h2>
           <button className="btn text" onClick={() => onGo('agenda')}>Ver agenda</button>
         </div>
+        {quotes > 0 && <p className="limit-note small">{quotes === 1 ? '1 orçamento esperando' : `${quotes} orçamentos esperando`} a resposta do cliente. <button className="btn text small" onClick={() => onGo('orders')}>Ver orçamentos</button></p>}
         {open.length === 0 ? <p className="muted">Nenhuma encomenda aberta.</p> : (
           <div className="table-wrap">
             <table className="mini-table">

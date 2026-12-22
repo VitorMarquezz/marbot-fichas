@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
 import { CANCELED, QUOTE, STATUS, byDue, dateBr, isLive, isoDate, nextStatus, orderBalance, orderMessage, orderReceived, orderTotal, repeatOrder, statusOf, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
@@ -12,6 +12,10 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, openC
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
   const [stage, setStage] = useState('confirmada'); // coluna aberta no celular
+  // orçamento recém-criado aparece na hora, mesmo com outra etapa aberta no celular
+  const quotes = orders.filter((o) => o.status === QUOTE.id).length;
+  const before = useRef(quotes);
+  useEffect(() => { if (quotes > before.current) setStage(QUOTE.id); before.current = quotes; }, [quotes]);
   const byId = new Map(clients.map((c) => [c.id, c]));
   const found = orders.filter((o) => !query.trim() || norm(`${byId.get(o.client_id)?.name} ${o.items.map((i) => i.name).join(' ')}`).includes(norm(query)));
   const owed = orders.reduce((a, o) => a + orderBalance(o), 0);
@@ -31,7 +35,7 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, openC
         </div>
         <div className="browser-tools">
           <label className="search"><span className="sr-only">Buscar encomenda</span><input type="search" placeholder="Cliente ou produto" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-          <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Nova encomenda</button>
+          <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Novo orçamento</button>
         </div>
       </div>
       <div className="segmented stage-tabs" role="radiogroup" aria-label="Etapa">

@@ -22,7 +22,7 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
   const [newId] = useState(() => crypto.randomUUID()); // cliente criado junto: salvar de novo não duplica
   const [f, setF] = useState(() => ({
     id: row.id || crypto.randomUUID(),
-    status: row.status || 'confirmada',
+    status: row.status || QUOTE.id, // tudo começa como orçamento; a aprovação do cliente é que vira encomenda
     due_date: row.due_date ?? isoDate(),
     due_time: row.due_time || '',
     items: row.items?.length ? row.items.map((i) => ({ name: i.name, qty: br(i.qty), price: cash(i.price) })) : [LINE],
@@ -64,15 +64,9 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
   }
 
   return (
-    <FormDrawer title={row.approved ? 'Orçamento aprovado' : `${isNew ? (quote ? 'Novo' : 'Nova') : 'Editar'} ${quote ? 'orçamento' : 'encomenda'}`} saveText={row.approved ? 'Confirmar encomenda' : undefined} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou, e o Dinheiro muda. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}>
+    <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou, e o Dinheiro muda. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}>
       {row.approved && <p className="limit-note small">Confira a data e os produtos. Se o cliente já pagou o sinal, anote aqui embaixo.</p>}
-      {canQuote && (
-        <div className="segmented" role="radiogroup" aria-label="O que você está anotando">
-          {[['confirmada', 'Encomenda'], [QUOTE.id, 'Orçamento']].map(([id, l]) => <button type="button" key={id} role="radio" aria-checked={quote === (id === QUOTE.id)} className={quote === (id === QUOTE.id) ? 'on' : ''} onClick={() => patch({ status: id })}>{l}</button>)}
-        </div>
-      )}
-      {quote && <p className="muted small">O cliente ainda não confirmou. O orçamento não ocupa a agenda nem conta como venda.</p>}
-      {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
+      {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior para um orçamento novo. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
       <div className="field">
         <span>Cliente</span>
         <Combo aria-label="Cliente" placeholder="Nome do cliente" value={who} options={clients.map(label).sort((a, b) => a.localeCompare(b, 'pt-BR'))} onChange={setWho} />
@@ -118,6 +112,15 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
         </div>
       )}
 
+      {canQuote && (
+        <div className="field approved-ask">
+          <span>O cliente já aprovou?</span>
+          <div className="segmented" role="radiogroup" aria-label="O cliente já aprovou?">
+            {[[QUOTE.id, 'Ainda não'], ['confirmada', 'Sim, aprovou']].map(([id, l]) => <button type="button" key={id} role="radio" aria-checked={f.status === id} className={f.status === id ? 'on' : ''} onClick={() => patch({ status: id })}>{l}</button>)}
+          </div>
+          <small>{quote ? 'Fica em Orçamentos, esperando a resposta. Não conta como venda.' : 'Vira encomenda: entra na agenda e nas vendas. Se já recebeu o sinal, anote abaixo.'}</small>
+        </div>
+      )}
       {!quote && <div className="grid-2">
         <label className="field"><span>Sinal pago</span><input inputMode="decimal" placeholder="0,00" value={f.deposit} onChange={set('deposit')} /></label>
         {o.deposit > 0 && <label className="field"><span>Sinal recebido em</span><input type="date" value={f.deposit_on} onChange={set('deposit_on')} /></label>}
@@ -129,14 +132,14 @@ export default function OrderForm({ row, clients, orders, settings, onSave, onRe
         {!quote && <div className={orderBalance(o) > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{money(orderBalance(o))}</dd></div>}
       </dl>
 
-      {!quote && <div className="segmented three" role="radiogroup" aria-label="Etapa">
+      {!isNew && !canQuote && !row.approved && <div className="segmented three" role="radiogroup" aria-label="Etapa">
         {STATUS.map((s) => (
           <button type="button" key={s.id} role="radio" aria-checked={f.status === s.id} className={f.status === s.id ? 'on' : ''} onClick={() => patch({ status: s.id })}>{s.label}</button>
         ))}
       </div>}
       <label className="field"><span>Observações</span><textarea rows={2} value={f.notes} onChange={set('notes')} placeholder="Ex.: tema, escrita no bolo, cor" /></label>
       {canCancel && <button type="button" className="btn small" disabled={changed} onClick={() => onCancelOrder(row)}>{row.status === QUOTE.id ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
-      {canCancel && changed && <small className="muted">Para cancelar a encomenda, salve antes o que você mudou.</small>}
+      {canCancel && changed && <small className="muted">{row.status === QUOTE.id ? 'Para encerrar o orçamento' : 'Para cancelar a encomenda'}, salve antes o que você mudou.</small>}
     </FormDrawer>
   );
 }

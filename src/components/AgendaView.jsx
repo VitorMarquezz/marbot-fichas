@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { birthdaysOn, byDue, dayLoad, isLive, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
+import { QUOTE, birthdaysOn, byDue, dayLoad, isLive, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
 import { OrderCard } from './OrdersView.jsx';
 import GoogleAgenda, { useMyEvents } from './GoogleAgenda.jsx';
@@ -17,6 +17,7 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
   const [day, setDay] = useState(today);
   const byId = new Map(clients.map((c) => [c.id, c]));
   const list = orders.filter((o) => isLive(o) && o.due_date === day).sort(byDue);
+  const quotes = orders.filter((o) => o.status === QUOTE.id && o.due_date === day).sort(byDue);
   const load = dayLoad(orders, day, settings);
   const birthdays = birthdaysOn(clients, day);
   const mine = useMyEvents(agenda, month);
@@ -30,7 +31,7 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
           <h1 className="display browser-title">Agenda</h1>
           <p className="muted small">Entregas e retiradas de cada dia</p>
         </div>
-        <button className="btn small primary" onClick={() => openOrder({ due_date: day })} disabled={readOnly}><IconPlus width={16} height={16} /> Nova encomenda</button>
+        <button className="btn small primary" onClick={() => openOrder({ due_date: day })} disabled={readOnly}><IconPlus width={16} height={16} /> Novo orçamento</button>
       </div>
 
       <div className="agenda">
@@ -76,6 +77,12 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
           <Prepare orders={orders} day={day} />
           {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} patchOrder={patchOrder} />)}
           {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}
+          {quotes.length > 0 && (
+            <>
+              <h3 className="section-title">Orçamentos esperando resposta</h3>
+              {quotes.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} patchOrder={patchOrder} />)}
+            </>
+          )}
         </section>
       </div>
     </div>

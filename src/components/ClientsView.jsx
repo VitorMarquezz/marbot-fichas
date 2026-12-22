@@ -64,7 +64,7 @@ function ClientBody({ c, h, readOnly, openClient, openOrder }) {
       <div className="inline">
         {wa && <a className="btn small" href={wa} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
         <button className="btn small" onClick={() => openClient(c)} disabled={readOnly}><IconPencil width={15} height={15} /> Editar</button>
-        <button className="btn small primary" onClick={() => openOrder({ client_id: c.id })} disabled={readOnly}><IconPlus width={15} height={15} /> Nova encomenda</button>
+        <button className="btn small primary" onClick={() => openOrder({ client_id: c.id })} disabled={readOnly}><IconPlus width={15} height={15} /> Novo orçamento</button>
       </div>
       <h3 className="section-title">Histórico de compras</h3>
       {h.list.length === 0 ? <p className="muted small">Nenhuma encomenda ainda.</p> : (

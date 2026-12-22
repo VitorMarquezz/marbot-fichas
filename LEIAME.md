@@ -190,9 +190,9 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 - **O Dinheiro funciona sem Google:** veja a seção abaixo. A conta Google só é usada na **Planilha**, na **Nova receita** e, se você quiser, na **Agenda**.
 - **WhatsApp:** nas encomendas, **Enviar confirmação** e **Avisar que está pronta** abrem a conversa com a mensagem escrita. Nada é enviado sozinho: confira e envie. Alergias, observações e endereço não vão na mensagem.
 - **O que preparar**, na Agenda, soma os produtos das encomendas confirmadas do dia ou da semana.
-- **Orçamento:** em **Nova encomenda**, escolha **Orçamento**. Ele não ocupa a agenda nem conta como venda. Quando o cliente responder, clique em **Cliente aprovou** (vira encomenda e dá para anotar o sinal) ou em **Cliente não quis**.
+- **Tudo começa em Novo orçamento.** No formulário, o app pergunta se o cliente já aprovou. **Ainda não:** fica em Orçamentos e não conta como venda. **Sim, aprovou:** vira encomenda na hora e dá para anotar o sinal. Se a resposta vier depois, use **Cliente aprovou** ou **Cliente não quis** no cartão do orçamento.
 - **Cancelar encomenda:** se o cliente já pagou alguma coisa, o app pergunta se você vai devolver. Se sim, a devolução aparece como saída no Dinheiro, no dia escolhido; se não, o valor continua como entrada. O app só anota, não faz o pagamento. As canceladas ficam em **Ver canceladas**, no fim da tela, onde dá para desfazer. Excluir é diferente: apaga a encomenda e o dinheiro dela.
-- **Pedir de novo**, numa encomenda entregue ou cancelada, copia os produtos para uma encomenda nova, sem a data, o sinal e o pagamento.
+- **Pedir de novo**, numa encomenda entregue ou cancelada, copia os produtos para um orçamento novo, sem a data, o sinal e o pagamento.
 - Na ficha da receita, **½, 1x, 2x e 3x** mostram as medidas para fazer mais ou menos. A planilha não muda.
 - O limite da agenda é opcional e começa desligado. Ligado, ele só avisa: a encomenda pode ser salva do mesmo jeito.
 
