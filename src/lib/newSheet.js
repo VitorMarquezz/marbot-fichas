@@ -1,4 +1,6 @@
 // Planilha de receitas criada pelo app: as abas de que as fichas precisam, no mesmo lugar em que o app lê e grava.
+import { SUGGESTION } from './fixedCost.js';
+
 const text = (v) => ({ userEnteredValue: { stringValue: v } });
 const bold = (v, extra) => ({ ...text(v), userEnteredFormat: { textFormat: { bold: true, ...extra } } });
 const number = (v, type, pattern) => ({ userEnteredValue: { numberValue: v }, userEnteredFormat: { numberFormat: { type, pattern } } });
@@ -22,7 +24,7 @@ const ingredients = (title) => ({
   ],
 });
 
-const params = (title, tabs) => ({
+const params = (title) => ({
   title,
   widths: widths([24, 330, 130, 130]),
   rows: [
@@ -34,11 +36,10 @@ const params = (title, tabs) => ({
     row(none, text('Perda de ingredientes'), number(0.05, 'PERCENT', '0%')),
     row(none, text('Taxa do cartão'), number(0, 'PERCENT', '0.00%')),
     row(none, text('Margem (sobre o preço de venda)'), number(0.5, 'PERCENT', '0%')),
-    row(none, text('Custo fixo por unidade'), number(0, 'CURRENCY', MONEY)),
+    row(none, text('Custo fixo por unidade (0,60 é só uma estimativa para começar: troque pelo seu)'), number(SUGGESTION, 'CURRENCY', MONEY)),
     row(),
     row(none, bold('Valores por aba')),
     row(none, bold('Aba'), bold('Custo fixo por unidade'), bold('Margem')),
-    ...tabs.map((t) => row(none, text(t), number(0, 'CURRENCY', MONEY), number(0.5, 'PERCENT', '0%'))),
   ],
 });
 
@@ -72,7 +73,7 @@ const addTabs = (specs, firstId) => specs.flatMap((t, i) => {
 
 /** Corpo do pedido que cria a planilha dedicada às receitas. */
 export function newSpreadsheet({ ingredientsTab, paramsTab }, title = 'Fornada: minhas receitas') {
-  const specs = [recipes('RECEITAS'), ingredients(ingredientsTab), params(paramsTab, ['RECEITAS'])];
+  const specs = [recipes('RECEITAS'), ingredients(ingredientsTab), params(paramsTab)];
   return {
     properties: { title, locale: 'pt_BR', timeZone: 'America/Sao_Paulo' },
     sheets: specs.map((t, i) => ({
@@ -98,7 +99,7 @@ export function prepareRequests(sheets, tabs) {
   const specs = [];
   if (!titles.includes('RECEITAS') && !titles.includes(tabs.templateTab)) specs.push(recipes('RECEITAS'));
   if (missing.includes(tabs.ingredientsTab)) specs.push(ingredients(tabs.ingredientsTab));
-  if (missing.includes(tabs.paramsTab)) specs.push(params(tabs.paramsTab, specs.length && specs[0].title === 'RECEITAS' ? ['RECEITAS'] : []));
+  if (missing.includes(tabs.paramsTab)) specs.push(params(tabs.paramsTab));
   return addTabs(specs, 1 + Math.max(0, ...sheets.map((s) => s.sheetId)));
 }
 

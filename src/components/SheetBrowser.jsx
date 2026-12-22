@@ -3,6 +3,7 @@ import { money, qtyFmt } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
 import FichaEditor from './FichaEditor.jsx';
+import PackagingPanel from './PackagingPanel.jsx';
 import ParamsView from './ParamsView.jsx';
 import TabCarousel from './TabCarousel.jsx';
 import { IconAlert, IconCheck, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
@@ -10,22 +11,23 @@ import { IconAlert, IconCheck, IconExternal, IconPencil, IconPlus, IconTrash, Ic
 const Caret = ({ open }) => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}><path d="M9 18l6-6-6-6" /></svg>);
 
 /**
- * Navegação pela planilha: uma aba por botão no topo e, abaixo,
- * as receitas da aba em cartões que abrem e fecham.
+ * Telas que leem a planilha. section 'sheet': uma aba de receitas por botão no topo, com as receitas em cartões;
+ * 'ingredients' e 'params': as abas de apoio, cada uma com seu item no menu.
  */
-export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, onNewInTab, onError, settings, readOnly, onSyntax }) {
+export default function SheetBrowser({ section = 'sheet', client, catalog, loadCatalog, sheetUrl, onNewInTab, onError, settings, readOnly, onSyntax }) {
   const tabs = useMemo(() => {
     if (!catalog) return [];
     const ing = catalog.allSheets.find((s) => s.title === client.s.ingredientsTab);
     const par = catalog.params && catalog.allSheets.find((s) => s.title === client.paramsTab);
-    return [
-      ...(ing ? [{ title: ing.title, sheetId: ing.sheetId, isIngredients: true, kind: 'ing' }] : []),
-      ...(par ? [{ title: par.title, sheetId: par.sheetId, isParams: true, kind: 'par' }] : []),
-      ...catalog.tabs,
-    ].map((t) => ({ ...t, label: pretty(t.title) }));
-  }, [catalog, client]);
+    const list = section === 'ingredients' ? (ing ? [{ title: ing.title, sheetId: ing.sheetId, isIngredients: true }] : [])
+      : section === 'params' ? (par ? [{ title: par.title, sheetId: par.sheetId, isParams: true }] : [])
+        : catalog.tabs;
+    return list.map((t) => ({ ...t, label: pretty(t.title) }));
+  }, [catalog, client, section]);
+  const recipes = section === 'sheet';
 
-  const [active, setActive] = useState(() => safeRead('marbot.tab'));
+  const [chosen, setActive] = useState(() => safeRead('marbot.tab'));
+  const active = recipes ? chosen : tabs[0]?.title || '';
   const [cache, setCache] = useState({});
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(() => new Set());
@@ -36,8 +38,8 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
   }, [catalog]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (tabs.length && !tabs.some((t) => t.title === active)) setActive(tabs.find((t) => !t.isIngredients && !t.isParams)?.title || tabs[0].title);
-  }, [tabs, active]);
+    if (recipes && tabs.length && !tabs.some((t) => t.title === active)) setActive(tabs[0].title);
+  }, [recipes, tabs, active]);
 
   useEffect(() => { setCache({}); }, [client]);
 
@@ -57,7 +59,7 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
     }
   }
 
-  useEffect(() => { load(); setQuery(''); safeWrite('marbot.tab', active); }, [active, tab?.sheetId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { load(); setQuery(''); if (recipes) safeWrite('marbot.tab', active); }, [active, tab?.sheetId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function refresh() {
     if (tab?.isIngredients || tab?.isParams) await loadCatalog(true).catch((e) => onError(e.message));
@@ -80,13 +82,21 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
     return <section className="panel browser-empty"><span className="spinner" aria-hidden="true" /> Lendo a planilha…</section>;
   }
 
+  if (!tab && (!recipes || !catalog.tabs.length)) {
+    return (
+      <section className="panel browser-empty muted">
+        {section === 'params' ? 'Sua planilha ainda não tem a aba PARÂMETROS.' : section === 'ingredients' ? 'Sua planilha ainda não tem a aba de ingredientes.' : 'Sua planilha ainda não tem abas de receitas. Use “Nova receita” para começar.'}
+      </section>
+    );
+  }
+
   const fichas = cache[active] || [];
   const filtered = query ? fichas.filter((f) => norm(f.name).includes(norm(query))) : fichas;
   const toggle = (key) => setOpen((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
   return (
     <div className="browser">
-      <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Abas da planilha" />
+      {recipes && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Abas de receitas" />}
 
       <div className="browser-bar">
         <div>
@@ -113,7 +123,7 @@ export default function SheetBrowser({ client, catalog, loadCatalog, sheetUrl, o
       </div>
 
       {tab?.isParams ? (
-        <ParamsView params={catalog.params} tabs={catalog.tabs} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
+        <ParamsView params={catalog.params} tabs={catalog.tabs} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} storageKey={settings.demo ? 'demo' : settings.spreadsheetId} />
       ) : tab?.isIngredients ? (
         <IngredientsView catalog={catalog} query={query} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
       ) : (
@@ -217,7 +227,7 @@ function FichaBody({ f, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readO
           <div><dt>Rendimento</dt><dd>{t.yieldUnits != null ? `${qtyFmt(t.yieldUnits)} un.` : '—'}</dd></div>
           <div className="big"><dt>Preço por unidade</dt><dd>{money(t.unitPrice)}</dd></div>
           <div><dt>Preço da receita</dt><dd>{money(t.recipePrice)}</dd></div>
-          <div className="profit"><dt>Lucro</dt><dd>{money(t.profit)}</dd></div>
+          <div className="profit"><dt>Sobra estimada</dt><dd>{money(t.profit)}</dd></div>
         </dl>
       </div>
       {f.method && (
@@ -293,7 +303,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
   const editRow = (key) => (
     <tr key={key} className="row-edit">
       <td><input aria-label="Nome do ingrediente" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></td>
-      <td className="num">
+      <td className="num" data-label="Pacote">
         <span className="pack-edit">
           <input aria-label="Peso ou quantidade do pacote" inputMode="decimal" value={form.pack} onChange={(e) => setForm({ ...form, pack: e.target.value })} placeholder="500" />
           <select aria-label="Medida" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })}>
@@ -301,7 +311,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
           </select>
         </span>
       </td>
-      <td className="num"><input aria-label="Preço do pacote" inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="29,90" /></td>
+      <td className="num" data-label="Preço do pacote"><input aria-label="Preço do pacote" inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="29,90" /></td>
       <td className="num row-tools">
         <button className="icon-btn" aria-label="Cancelar" onClick={() => setEditing(null)} disabled={busy}><IconX width={16} height={16} /></button>
         <button className="icon-btn ok" aria-label="Salvar" onClick={save} disabled={busy || !valid || dup(form.name, editing)}><IconCheck width={16} height={16} /></button>
@@ -339,8 +349,8 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
               {ings.map((i) => (editing === i.row ? editRow(i.row) : (
                 <tr key={i.row} className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
-                  <td className="num">{qtyFmt(i.pack)} {i.unit || 'g'}</td>
-                  <td className="num">{money(i.price)}</td>
+                  <td className="num" data-label="Pacote">{qtyFmt(i.pack)} {i.unit || 'g'}</td>
+                  <td className="num" data-label="Preço do pacote">{money(i.price)}</td>
                   <td className="num muted row-tools">
                     {removing === i.row ? (
                       <span className="confirm-del">
@@ -349,7 +359,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
                         <button className="btn small danger" onClick={() => remove(i)} disabled={busy}>{busy ? '…' : 'Remover'}</button>
                       </span>
                     ) : (<>
-                      <span>{i.pack ? perUnit(i.price / i.pack) : '—'}</span>
+                      <span className="each">{i.pack ? perUnit(i.price / i.pack) : '—'}</span>
                       {!readOnly && <button className="icon-btn" aria-label={`Editar ${i.name}`} onClick={() => startEdit(i)} disabled={busy}><IconPencil width={15} height={15} /></button>}
                       {!readOnly && <button className="icon-btn trash" aria-label={`Remover ${i.name}`} onClick={() => { setRemoving(i.row); setEditing(null); }} disabled={busy}><IconTrash width={15} height={15} /></button>}
                     </>)}
@@ -366,24 +376,10 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
         </>)}
       </section>
 
-      <section className="panel">
-        <div className="section-head">
-          <button className="collapse-head" aria-expanded={!shut.has('pack')} onClick={() => toggleShut('pack')}>
-            <Caret open={!shut.has('pack')} /> <h2 className="section-title">Embalagens</h2> <span className="muted small">{packs.length}</span>
-          </button>
-        </div>
-        {!shut.has('pack') && <div className="table-wrap"><table className="mini-table wide">
-          <thead>
-            <tr><th scope="col">Produto</th><th scope="col" className="num">Qt.</th><th scope="col" className="num">Preço</th></tr>
-          </thead>
-          <tbody>
-            {packs.map((p, k) => (
-              <tr key={k}><td>{p.name}</td><td className="num">{qtyFmt(p.qty)}</td><td className="num">{money(p.price)}</td></tr>
-            ))}
-            {packs.length === 0 && <tr><td colSpan={3} className="muted">Nenhuma embalagem encontrada.</td></tr>}
-          </tbody>
-        </table></div>}
-      </section>
+      <PackagingPanel
+        catalog={catalog} packs={packs} client={client} reload={reload} onError={onError} readOnly={readOnly}
+        open={!shut.has('pack')} onToggle={() => toggleShut('pack')}
+      />
       <p className="muted small"><IconAlert width={14} height={14} /> As fichas usam os preços da aba INGREDIENTES e se atualizam sozinhas quando um preço muda.</p>
     </div>
   );

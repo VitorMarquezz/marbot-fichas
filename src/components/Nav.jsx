@@ -1,9 +1,11 @@
 import { useEffect } from 'react';
 import logo from '../assets/logo.svg';
-import { IconBag, IconBook, IconCalendar, IconExit, IconGear, IconHome, IconMenu, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
+import { IconBag, IconBook, IconCalendar, IconCoins, IconExit, IconGear, IconHome, IconJar, IconMenu, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
 
 const CRM = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers]];
-const COSTS = [['sheet', 'Planilha', IconSheet], ['new', 'Nova receita', IconBook], ['finance', 'Dinheiro', IconWallet]];
+const COSTS = [['sheet', 'Planilha', IconSheet], ['ingredients', 'Ingredientes', IconJar], ['params', 'Parâmetros', IconCoins], ['new', 'Nova receita', IconBook], ['finance', 'Dinheiro', IconWallet]];
+const GUEST = COSTS.filter(([k]) => k !== 'finance'); // sem conta não há Dinheiro
+const GUEST_SHORTCUTS = COSTS.filter(([k]) => k === 'sheet' || k === 'new');
 
 function Items({ items, view, onGo }) {
   return items.map(([k, label, Icon]) => (
@@ -29,7 +31,7 @@ export function Sidebar({ view, crm, open, account, onGo, onClose, onSettings, o
         </div>
         <nav className="side-nav" aria-label="Seções">
           {crm && <><p>Atendimento</p><Items items={CRM} view={view} onGo={onGo} /></>}
-          <p>{crm ? 'Custos e dinheiro' : 'Custos'}</p><Items items={crm ? COSTS : COSTS.slice(0, 2)} view={view} onGo={onGo} />
+          <p>{crm ? 'Custos e dinheiro' : 'Custos'}</p><Items items={crm ? COSTS : GUEST} view={view} onGo={onGo} />
           <p>Conta</p>
           <button onClick={onSettings}><IconGear /> Configurações</button>
           {account
@@ -46,9 +48,9 @@ export function Sidebar({ view, crm, open, account, onGo, onClose, onSettings, o
 export function BottomNav({ view, crm, onGo, onMenu }) {
   return (
     <nav className="bottom-nav" aria-label="Atalhos">
-      <Items items={crm ? CRM : COSTS.slice(0, 2)} view={view} onGo={onGo} />
-      {/* fora dos atalhos (Dinheiro, Planilha, Nova receita), o Menu fica marcado para a pessoa saber onde está */}
-      <button className={(crm ? CRM : COSTS.slice(0, 2)).some(([k]) => k === view) ? '' : 'on'} onClick={onMenu}><IconMenu /> Menu</button>
+      <Items items={crm ? CRM : GUEST_SHORTCUTS} view={view} onGo={onGo} />
+      {/* fora dos atalhos, o Menu fica marcado para a pessoa saber onde está */}
+      <button className={(crm ? CRM : GUEST_SHORTCUTS).some(([k]) => k === view) ? '' : 'on'} onClick={onMenu}><IconMenu /> Menu</button>
     </nav>
   );
 }

@@ -13,6 +13,20 @@ export function paramsFor(params, tab) {
   };
 }
 
+/** Preço de venda em que a margem e a taxa do cartão são partes do próprio preço (não um acréscimo sobre o custo). */
+export function salePrice(unitCost, margin, card) {
+  return 1 - margin - card < 1e-9 ? 0 : unitCost / (1 - margin - card); // folga para as sobras de arredondamento
+}
+
+/** O que impede de salvar os parâmetros, em palavras simples; '' quando está tudo certo. */
+export function validateParams(p) {
+  const values = [p.loss, p.card, p.margin, p.fixed, ...p.perTab.flatMap((x) => [x.fixed ?? 0, x.margin ?? 0])];
+  if (values.some((v) => v < 0)) return 'Nenhum valor pode ser negativo.';
+  const margins = [p.margin, ...p.perTab.map((x) => x.margin ?? p.margin)];
+  if (margins.some((m) => 1 - m - p.card < 1e-9)) return 'Margem e taxa do cartão somadas precisam ficar abaixo de 100%. Senão não existe preço que dê certo.';
+  return '';
+}
+
 /**
  * @param {object[]} ingredients [{ qty, name, newIng? }]
  * @param {object[]} catalog ingredientes cadastrados
@@ -40,7 +54,7 @@ export function computeCosts(ingredients, catalog, yieldUnits, opts = {}) {
   const packaging = packLines.reduce((a, l) => a + l.cost, 0);
   const total = ingCost + loss + fixed + packaging;
   const unit = y ? total / y : 0;
-  const sale = 1 - margin - card <= 0 ? 0 : unit / (1 - margin - card);
+  const sale = salePrice(unit, margin, card);
   const recipe = sale * y;
   const cardFee = recipe * card;
   const profit = recipe - total - cardFee;

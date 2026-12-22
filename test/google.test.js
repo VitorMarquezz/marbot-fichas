@@ -141,8 +141,8 @@ test('planilha nova: as contas ficam nas células que as fórmulas das fichas le
   const s = newSpreadsheet(TABS);
   assert.deepEqual(s.sheets.map((x) => x.properties.title), ['RECEITAS', 'INGREDIENTES', 'PARÂMETROS']);
   const cell = (i, r, c) => { const v = s.sheets[i].data[0].rowData[r - 1]?.values?.[c]?.userEnteredValue; return v?.stringValue ?? v?.numberValue; };
-  assert.deepEqual([5, 6, 7, 8].map((r) => cell(2, r, 2)), [0.05, 0, 0.5, 0]); // C5:C8
-  assert.deepEqual([1, 2, 3].map((c) => cell(2, 12, c)), ['RECEITAS', 0, 0.5]); // B12:D12
+  assert.deepEqual([5, 6, 7, 8].map((r) => cell(2, r, 2)), [0.05, 0, 0.5, 0.6]); // C5:C8 (custo fixo: a sugestão)
+  assert.equal(cell(2, 12, 1), undefined); // sem valor próprio por aba: vale o geral
   assert.deepEqual([1, 2, 3, 4, 6, 7, 8].map((c) => cell(1, 5, c)), ['Ingrediente', 'Quanto vem na embalagem', 'Medida', 'Preço', 'Produto', 'Quanto vem', 'Preço']);
   assert.deepEqual(parseFichas([['RECEITAS']]), []);
 });

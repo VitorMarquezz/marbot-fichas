@@ -120,8 +120,8 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
           <div><dt>Custo total</dt><dd>{money(c.total)}</dd></div>
           <div className="big"><dt>Preço por unidade</dt><dd>{money(c.sale)}</dd></div>
           <div><dt>Preço da receita</dt><dd>{money(c.recipe)}</dd></div>
-          <div className="profit"><dt>Lucro</dt><dd>{money(c.profit)}</dd></div>
-          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; a planilha confere ao gravar.</dt></div>
+          <div className="profit"><dt>Sobra estimada</dt><dd>{money(c.profit)}</dd></div>
+          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; a planilha confere ao gravar. Não entram seu tempo de trabalho, impostos, entrega ou taxa de aplicativo.</dt></div>
         </dl>
       </div>
 

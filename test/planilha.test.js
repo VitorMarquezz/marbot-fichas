@@ -213,3 +213,21 @@ test('as chaves de IA antigas saem das configurações guardadas', () => {
   const s = withoutRetired({ provider: 'gemini', geminiKey: 'zz', geminiModel: 'x', claudeKey: 'zz', claudeModel: 'x', spreadsheetId: 'zz-plan' });
   assert.deepEqual(s, { spreadsheetId: 'zz-plan' });
 });
+
+test('embalagens: cadastrar, editar e remover sem mexer nos ingredientes', async () => {
+  const rows = [[], [], [], [], ['', 'Ingrediente', 'Quanto', 'Medida', 'Preço', '', 'Produto', 'Quanto vem', 'Preço'], ['', 'Açúcar', 1000, 'g', 5]];
+  const s = new FakeSheet([{ title: 'INGREDIENTES', sheetId: 1, rows }]);
+  s.ingredientsSheetId = async () => 1;
+  s.batch = async ([{ deleteRange: { range: r } }]) => {
+    const col = (y) => rows[y]?.slice(r.startColumnIndex, r.endColumnIndex) ?? [];
+    for (let y = r.startRowIndex; y < rows.length; y++) for (let x = r.startColumnIndex; x < r.endColumnIndex; x++) rows[y][x] = col(y + 1)[x - r.startColumnIndex] ?? '';
+  };
+  await s.addPackaging({ name: 'Caixa 4 doces', qty: 50, price: 42 }, 6);
+  await s.addPackaging({ name: 'Fita de cetim', qty: 10, price: 8.5 }, 7);
+  await s.updatePackaging(6, 'Caixa 4 doces', { name: 'Caixa 4 doces', qty: 50, price: 45 });
+  assert.deepEqual(rows[5].slice(6), ['Caixa 4 doces', 50, 45]);
+  await assert.rejects(s.updatePackaging(6, 'Outra', { name: 'x', qty: 1, price: 1 }), /mudou na planilha/);
+  await s.removePackaging(6, 'Caixa 4 doces');
+  assert.deepEqual(rows[5].slice(6), ['Fita de cetim', 10, 8.5]);
+  assert.deepEqual(rows[5].slice(1, 5), ['Açúcar', 1000, 'g', 5]);
+});

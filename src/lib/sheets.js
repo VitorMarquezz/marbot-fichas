@@ -8,6 +8,9 @@ import { assertOnline, cacheGet, cacheSet, isNetworkError, setOffline } from './
 const P_GENERAL = 'C5:C8'; // perda, taxa do cartão, margem padrão, custo fixo padrão
 const P_TABLE_FIRST = 12; // tabela "Valores por aba": B=aba, C=custo fixo, D=margem
 const P_TABLE_LAST = 60;
+const SAME_MARGIN = '=$C$7';
+const SAME_FIXED = '=$C$8';
+const FOLLOWS_GENERAL = /^=\s*\$?C\$?[78]\s*$/i;
 
 /** Cliente fino da API do Google Sheets (v4). Leituras ficam guardadas para uso offline. */
 export class SheetsClient {
@@ -108,6 +111,7 @@ export class SheetsClient {
       ingredients,
       packaging,
       nextIngredientRow: 5 + ing.length,
+      nextPackagingRow: Math.max(6, 5 + pack.length), // a linha 5 é o cabeçalho
       params: hasParams ? await this.loadParams() : null,
     };
   }
@@ -117,8 +121,11 @@ export class SheetsClient {
     const t = quoteTab(this.paramsTab);
     const [gen, table] = await this.getValues([`${t}!${P_GENERAL}`, `${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`]);
     const g = (i) => num(gen[i]?.[0]);
+    // célula que só repete o valor geral (=$C$8) ou vazia: a aba não tem valor próprio
+    const [formulas] = await this.getValues([`${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`], 'FORMULA');
+    const own = (r, i, c) => (r[c] === '' || r[c] == null || FOLLOWS_GENERAL.test(String(formulas[i]?.[c] ?? '')) ? null : num(r[c]));
     const perTab = table
-      .map((r, i) => ({ tab: str(r[0]), fixed: r[1] === '' || r[1] == null ? null : num(r[1]), margin: r[2] === '' || r[2] == null ? null : num(r[2]), row: P_TABLE_FIRST + i }))
+      .map((r, i) => ({ tab: str(r[0]), fixed: own(r, i, 1), margin: own(r, i, 2), row: P_TABLE_FIRST + i }))
       .filter((x) => x.tab);
     return { loss: g(0), card: g(1), margin: g(2), fixed: g(3), perTab, nextRow: P_TABLE_FIRST + table.length };
   }
@@ -127,7 +134,8 @@ export class SheetsClient {
   async saveParams(p) {
     const t = quoteTab(this.paramsTab);
     const data = [{ range: `${t}!${P_GENERAL}`, values: [[p.loss], [p.card], [p.margin], [p.fixed]] }];
-    const rows = p.perTab.map((x) => [x.tab, x.fixed ?? '', x.margin ?? '']);
+    // "em branco" vira uma referência ao valor geral: célula vazia valeria zero nas fórmulas das fichas
+    const rows = p.perTab.map((x) => [x.tab, x.fixed ?? SAME_FIXED, x.margin ?? SAME_MARGIN]);
     // reescreve a tabela inteira (linhas removidas ficam em branco)
     while (rows.length < P_TABLE_LAST - P_TABLE_FIRST + 1) rows.push(['', '', '']);
     data.push({ range: `${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`, values: rows });
@@ -164,7 +172,7 @@ export class SheetsClient {
     // a aba nova ganha sua linha em PARÂMETROS, com os valores padrão
     const params = catalog.params;
     if (params && !params.perTab.some((x) => x.tab.toLowerCase() === newName.toLowerCase()) && params.nextRow <= P_TABLE_LAST) {
-      await this.setValues([{ range: `${quoteTab(this.paramsTab)}!B${params.nextRow}:D${params.nextRow}`, values: [[newName, params.fixed, params.margin]] }]);
+      await this.setValues([{ range: `${quoteTab(this.paramsTab)}!B${params.nextRow}:D${params.nextRow}`, values: [[newName, SAME_FIXED, SAME_MARGIN]] }]);
     }
     return sheetId;
   }
@@ -331,6 +339,36 @@ export class SheetsClient {
     const sheetId = await this.ingredientsSheetId();
     await this.batch([
       { deleteRange: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: 1, endColumnIndex: 5 }, shiftDimension: 'ROWS' } },
+    ]);
+  }
+
+  // ---------- embalagens (G:I da mesma aba): nome, quanto vem e preço ----------
+
+  async addPackaging(x, row) {
+    assertOnline();
+    await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!G${row}:I${row}`, values: [[x.name, Number(x.qty), Number(x.price)]] }]);
+  }
+
+  async checkPackagingRow(row, name) {
+    const [vals] = await this.getValues([`${quoteTab(this.s.ingredientsTab)}!G${row}:G${row}`]);
+    if (str(vals?.[0]?.[0]).toLowerCase() !== String(name).trim().toLowerCase()) {
+      throw new Error('A lista de embalagens mudou na planilha. Clique em Atualizar e tente de novo.');
+    }
+  }
+
+  async updatePackaging(row, oldName, x) {
+    assertOnline();
+    await this.checkPackagingRow(row, oldName);
+    await this.addPackaging(x, row);
+  }
+
+  /** Remove só as células G:I da linha (os ingredientes, em B:E, ficam onde estão). */
+  async removePackaging(row, name) {
+    assertOnline();
+    await this.checkPackagingRow(row, name);
+    const sheetId = await this.ingredientsSheetId();
+    await this.batch([
+      { deleteRange: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: 6, endColumnIndex: 9 }, shiftDimension: 'ROWS' } },
     ]);
   }
 }

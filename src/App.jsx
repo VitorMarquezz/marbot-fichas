@@ -8,7 +8,7 @@ import ConnectSheet from './components/ConnectSheet.jsx';
 import SettingsDrawer from './components/SettingsDrawer.jsx';
 import { PublishStep, ResultStep } from './components/PublishStep.jsx';
 import { IconAlert, IconMenu, IconX } from './components/Icons.jsx';
-import { DEFAULT_SETTINGS, clearHistory, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
+import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
 import { cancelGoogle, connectGoogle, googleStatus, isDesktop, signOutGoogle } from './lib/google.js';
 import { SheetsClient, createSpreadsheet, publishRecipe } from './lib/sheets.js';
@@ -21,6 +21,8 @@ import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 
 const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'finance'];
+
+const SHEET_VIEWS = ['sheet', 'ingredients', 'params']; // telas que leem a planilha
 
 const STEP_LABELS = [
   ['recipe', 'Receita'],
@@ -153,6 +155,7 @@ export default function App({ account, onSignOut, onSignIn }) {
     attempt.current = {};
     cacheClear();
     setHistory(clearHistory());
+    saveExpenses('', null);
     save({ ...settings, spreadsheetId: '' });
     const { revoked } = await signOutGoogle();
     setError(revoked ? '' : 'A conta foi desconectada neste aparelho, mas não consegui avisar o Google. Para retirar o acesso por lá, abra myaccount.google.com/connections.');
@@ -309,7 +312,7 @@ export default function App({ account, onSignOut, onSignIn }) {
       )}
       {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} onGo={go} />}
 
-      {view === 'sheet' && (
+      {SHEET_VIEWS.includes(view) && (
         <main className="main">
           {error && (
             <div className="callout bad" role="alert">
@@ -322,7 +325,8 @@ export default function App({ account, onSignOut, onSignIn }) {
           {linkedNote}
           {(sheetsOk || catalog) && (
             <SheetBrowser
-              key={`${demo}-${dataVersion}`}
+              key={`${demo}-${dataVersion}-${view}`}
+              section={view}
               client={client}
               catalog={catalog}
               loadCatalog={(force) => ensureCatalog(force)}

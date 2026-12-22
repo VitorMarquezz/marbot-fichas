@@ -476,6 +476,23 @@ textarea {
 .pack-edit input { width: 80px; }
 .pack-edit select { width: 64px; }
 .row-edit .row-tools .icon-btn { opacity: 1; }
+/* no celular, cada item vira um bloco: nada fica escondido para o lado */
+@media (max-width: 600px) {
+  .mini-table.ing-edit, .ing-edit tbody { display: block; width: 100%; min-width: 0; }
+  .ing-edit thead { display: none; }
+  .ing-edit tr { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .ing-edit td, .ing-edit td.num { display: block; border: 0; padding: 0; text-align: left; white-space: normal; }
+  .ing-edit td:first-child, .ing-edit td.row-tools, .ing-edit td[colspan] { grid-column: 1 / -1; }
+  .ing-edit td.row-tools { display: flex; }
+  .ing-edit td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--ink-3); }
+  .ing-edit .each { margin-right: auto; }
+  .ing-edit .each::before { content: 'Preço de cada: '; font-size: 12px; }
+  .ing-edit .row-tools .icon-btn { width: 40px; height: 40px; opacity: 1; }
+  .ing-edit .row-edit { padding: 10px; background: var(--brand-soft); border-radius: var(--r-sm); }
+  .row-edit .num input { max-width: none; text-align: left; }
+  .ing-edit .pack-edit { display: flex; }
+  .ing-edit .pack-edit input { width: 100%; min-width: 0; }
+}
 .icon-btn.ok { color: var(--ok); }
 .icon-btn.trash:hover { color: var(--bad); background: var(--bad-soft); }
 .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
@@ -531,16 +548,46 @@ textarea {
 @media (max-width: 760px) { .fe-head, .fe-cols { grid-template-columns: 1fr; } }
 
 /* ---------- parâmetros ---------- */
-.params-view { display: grid; gap: 18px; }
-.params-grid { margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
-.param { border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; background: #fff; display: grid; gap: 8px; }
-.param dt { font-weight: 600; display: grid; gap: 2px; }
-.param dt small { font-weight: 400; color: var(--ink-3); font-size: 12.5px; }
-.param dd { margin: 0; font-family: var(--display); font-weight: 700; font-size: 26px; }
-.unit-in { display: inline-flex; align-items: center; gap: 6px; font-family: var(--ui); font-size: 15px; }
-.unit-in input { width: 90px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; text-align: right; background: #fff; }
-.params-view td input { padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+.params-view { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
+.params-view input { min-width: 0; padding: 9px 12px; border: 1.5px solid var(--ink-3); border-radius: 8px; background: #fff; font-size: 16px; }
+.params-view input:focus-visible { outline: 3px solid var(--brand); outline-offset: 1px; border-color: var(--brand); }
+.params-grid { margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
+.param { border: 1px solid var(--line); border-radius: var(--r-md); padding: 14px; background: #fff; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; min-width: 0; }
+.param.wide { grid-column: 1 / -1; justify-items: start; }
+.param p { margin: 0; }
+.param > label { font-weight: 600; }
+.param-value { font-family: var(--display); font-weight: 700; font-size: 26px; }
+.unit-in { display: inline-flex; align-items: center; gap: 6px; font-family: var(--ui); font-size: 15px; font-weight: 400; }
+.unit-in input { width: 110px; text-align: right; }
+.unit-in.big input { font-weight: 700; font-size: 20px; }
+.param-head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.param-value .tag { font-family: var(--ui); vertical-align: middle; }
+.help-btn { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px solid var(--brand); background: #fff; color: var(--brand); font-weight: 700; cursor: pointer; }
+.help-btn[aria-expanded="true"] { background: var(--brand); color: #fff; }
+.help-box { position: relative; justify-self: stretch; display: grid; gap: 8px; justify-items: start; padding: 12px 44px 12px 12px; border-radius: var(--r-md); background: var(--brand-soft); }
+.help-close { position: absolute; top: 6px; right: 6px; }
+.params-notice { margin: 8px 0; padding: 10px 12px; border-radius: var(--r-md); background: var(--ok-soft); font-size: 14px; }
+.fixed-help { justify-self: stretch; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-items: start; border-top: 1px solid var(--line); padding-top: 12px; }
+.fixed-rows { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; justify-self: stretch; }
+.fixed-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.fixed-row .fixed-name { flex: 0 1 220px; font-weight: 600; }
+.fixed-ask { margin-top: 6px; padding: 10px 12px; border-radius: var(--r-md); background: var(--warn-soft); }
+.fixed-ask p { margin-bottom: 8px; font-weight: 600; font-size: 14px; }
+.fixed-ask .chip { white-space: normal; text-align: left; }
+.fixed-part { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.fixed-part .unit-in input { width: 70px; padding: 5px 8px; }
+.fixed-units { justify-self: stretch; }
+.fixed-units input { max-width: 180px; }
+.fixed-result { justify-self: stretch; display: grid; gap: 6px; justify-items: start; padding: 12px; border-radius: var(--r-md); background: var(--bg); }
+.tab-values { list-style: none; margin: 8px 0 0; padding: 0; }
+.tab-values li { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 8px 18px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.tab-values label { display: grid; gap: 4px; font-size: 12.5px; color: var(--ink-2); }
+.tab-values .tab-name { flex: 1 1 160px; }
+.tab-tools { display: flex; align-items: center; gap: 8px; }
 .params-add { margin-top: 10px; }
+.params-actions { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); }
+.params-actions p { margin: 0 auto 0 0; }
+@media (max-width: 860px) { .params-actions { bottom: calc(68px + env(safe-area-inset-bottom)); } }
 
 /* ---------- ingredientes: ordem e seções que recolhem ---------- */
 .ing-toolbar { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }

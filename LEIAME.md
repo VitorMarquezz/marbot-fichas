@@ -4,7 +4,9 @@ App da confeitaria, no Windows (**Electron.js**, versão portátil) e no navegad
 
 Ele também cadastra receitas na planilha de precificação **Claude Marbot** (Google Sheets), com leitura da receita sem IA.
 
-Na seção **Planilha**, cada aba vira um botão no topo e as receitas aparecem em cartões que abrem com a ficha completa (ingredientes, custos, preço por unidade e lucro). A aba **Ingredientes** mostra preços e embalagens.
+Na seção **Planilha**, cada aba vira um botão no topo e as receitas aparecem em cartões que abrem com a ficha completa (ingredientes, custos, preço por unidade e sobra estimada).
+
+No menu, **Ingredientes** mostra preços e embalagens, e **Parâmetros** mostra os valores que entram no preço.
 
 Na seção **Nova receita**, o fluxo é o mesmo que usamos no chat:
 
@@ -38,7 +40,7 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 
 1. Na tela **Planilha**, clique em **Conectar com o Google**. O login abre no navegador, e a senha é digitada só na página do Google.
 2. De volta ao app, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
-3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo zero. Ajuste na aba **Parâmetros**.
+3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo de R$ 0,60 por unidade, que é só uma estimativa. Ajuste na aba **Parâmetros**, no botão **Editar parâmetros**. Se quiser, o botão **Quero detalhar meus gastos** ajuda a fazer a conta.
 
 No site, é preciso entrar na conta do Fornada antes, e o Google pede para conectar de novo mais ou menos a cada hora. No app do Windows, a ligação continua.
 

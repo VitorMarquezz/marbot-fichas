@@ -40,6 +40,7 @@ const CATALOG = {
     { name: 'Caixa brownie individual', qty: 50, price: 42, row: 7 },
   ],
   nextIngredientRow: 19,
+  nextPackagingRow: 8,
   params: {
     loss: 0.05, card: 0, margin: 0.5, fixed: 0.6, nextRow: 19,
     perTab: [['BRIGADEIROS', 0.6, 0.5], ['BOMBONS', 1.3, 0.5], ['TARTELETE', 0.6, 0.5], ['CHOUX', 0.9, 0.5], ['OUTROS', 0.9, 0.5], ['BROWNIES', 0, 0.5], ['BISCOITOS', 0.6, 0.5]]
@@ -84,6 +85,19 @@ export class DemoClient {
   async addIngredients(list) {
     await this.wait();
     list.forEach((x) => this.catalog.ingredients.push({ ...x, row: this.catalog.nextIngredientRow++ }));
+  }
+  async addPackaging(x) {
+    await this.wait();
+    this.catalog.packaging = [...this.catalog.packaging, { ...x, row: this.catalog.nextPackagingRow++ }];
+  }
+  async updatePackaging(row, _old, x) {
+    await this.wait();
+    this.catalog.packaging = this.catalog.packaging.map((i) => (i.row === row ? { ...x, row } : i));
+  }
+  async removePackaging(row) {
+    await this.wait();
+    this.catalog.packaging = this.catalog.packaging.filter((i) => i.row !== row).map((i) => (i.row > row ? { ...i, row: i.row - 1 } : i));
+    this.catalog.nextPackagingRow--;
   }
   async createTabFromTemplate(name) {
     await this.wait();

@@ -54,6 +54,16 @@ export function saveSettings(s) {
   safeSet(localStorage, KEY, JSON.stringify(s));
 }
 
+const EXPENSES_KEY = 'marbot.expenses.v1';
+
+/** Gastos detalhados do custo fixo: só um apoio para a conta, fica neste aparelho (o resultado vai para a planilha). */
+export function loadExpenses(sheet) {
+  try { const s = JSON.parse(safeGet(localStorage, EXPENSES_KEY) || 'null'); return s?.sheet === sheet ? s.data : null; } catch { return null; }
+}
+export function saveExpenses(sheet, data) {
+  safeSet(localStorage, EXPENSES_KEY, data ? JSON.stringify({ sheet, data }) : 'null');
+}
+
 export function loadHistory() {
   try { return JSON.parse(safeGet(localStorage, HISTORY_KEY) || '[]'); } catch { return []; }
 }
