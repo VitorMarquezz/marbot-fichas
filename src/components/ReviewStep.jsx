@@ -60,7 +60,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
                     <td colSpan={3}>
                       <input aria-label="Nome da parte da receita" placeholder="Nome da parte (ex.: Massa, Recheio)" value={sec(l)} onChange={(e) => renamePart(sec(l), e.target.value)} />
                     </td>
-                    <td className="num muted small">{money(c.lines.filter((x) => sec(x) === sec(l)).reduce((a, x) => a + x.cost, 0))}</td>
+                    <td className="num muted small" data-label="Custo desta parte: ">{money(c.lines.filter((x) => sec(x) === sec(l)).reduce((a, x) => a + x.cost, 0))}</td>
                     <td>
                       <button className="icon-btn" aria-label={`Adicionar ingrediente em ${sec(l) || 'esta parte'}`} title="Adicionar ingrediente nesta parte" onClick={() => addToPart(sec(l))}>
                         <IconPlus width={16} height={16} />
@@ -102,8 +102,8 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
                         </label>
                       )}
                     </td>
-                    <td className="num muted">{l.found ? `${qtyFmt(l.pack)} ${unit} · ${money(l.price)}` : '—'}</td>
-                    <td className="num strong">{l.found ? money(l.cost) : '—'}</td>
+                    <td className="num muted" data-label="Pacote">{l.found ? `${qtyFmt(l.pack)} ${unit} · ${money(l.price)}` : '—'}</td>
+                    <td className="num strong" data-label="Custo">{l.found ? money(l.cost) : '—'}</td>
                     <td>
                       <button className="icon-btn" aria-label={`Remover ${l.name}`} onClick={() => setDraft({ ...draft, ingredients: draft.ingredients.filter((_, j) => j !== i) })}>
                         <IconTrash width={16} height={16} />
@@ -135,7 +135,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
                   <tr key={i} className={l.name && !l.found ? 'row-bad' : ''}>
                     <td className="num"><div className="qty"><input aria-label="Quantidade" inputMode="decimal" value={l.qty} onChange={(e) => setPack(i, { qty: e.target.value })} /></div></td>
                     <td><Combo className="ing-name" aria-label="Embalagem" value={l.name} options={catalog.packaging.map((p) => p.name)} onChange={(v) => setPack(i, { name: v })} /></td>
-                    <td className="num strong">{l.found ? money(l.cost) : '—'}</td>
+                    <td className="num strong" data-label="Custo">{l.found ? money(l.cost) : '—'}</td>
                     <td><button className="icon-btn" aria-label={`Remover ${l.name || 'embalagem'}`} onClick={() => setDraft({ ...draft, packaging: packaging.filter((_, j) => j !== i) })}><IconTrash width={16} height={16} /></button></td>
                   </tr>
                 ))}
@@ -192,7 +192,8 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
       </aside>
 
       <footer className="actions review-actions">
-        <button className="btn ghost" onClick={onBack}><IconArrowLeft /> Voltar às perguntas</button>
+        <p className="review-price">Preço por unidade: <strong>{money(c.sale)}</strong></p>
+        <button className="btn ghost" onClick={onBack}><IconArrowLeft /> Voltar</button>
         <div className="actions-right">
           {problems.length > 0 && <span className="warn-text">Escolha um ingrediente cadastrado em {problems.length === 1 ? '1 linha' : `${problems.length} linhas`}.</span>}
           {badPack.length > 0 && <span className="warn-text">Escolha uma embalagem cadastrada ou remova a linha.</span>}

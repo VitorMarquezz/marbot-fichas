@@ -1,11 +1,22 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { money, qtyFmt } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
-import { IconAlert, IconCheck, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
+import { IconAlert, IconPencil, IconPlus, IconTrash } from './Icons.jsx';
 
 const EMPTY = { name: '', qty: '', price: '' };
 const perUnit = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(v || 0);
+
+/** Aviso numa linha própria, logo abaixo da linha que está sendo mudada: no fim da lista ninguém via. */
+export const RowNote = ({ children }) => (
+  <tr className="row-note"><td colSpan={4}><p className="warn-text small" role="alert"><IconAlert width={14} height={14} /> <span>{children}</span></p></td></tr>
+);
+
+/** Na linha em edição, Enter num campo salva e Esc cancela. */
+export const rowKeys = (save, cancel) => (e) => {
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') { e.preventDefault(); save(); }
+  if (e.key === 'Escape') cancel();
+};
 
 /** Caixas, formas, laços, fitas e o que mais for junto no produto: cadastrar, editar e remover. */
 export default function PackagingPanel({ catalog, packs, client, reload, onError, readOnly, open, onToggle }) {
@@ -34,8 +45,7 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
     }
   }
 
-  const save = (e) => {
-    e?.preventDefault();
+  const save = () => {
     if (busy || !valid || dup) return;
     run(async () => {
       const x = { name: form.name.trim(), qty: toNum(form.qty), price: toNum(form.price) };
@@ -46,21 +56,24 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
   };
   const remove = (i) => run(async () => { await client.removePackaging(i.row, i.name); setRemoving(null); });
 
-  const onEnter = (e) => { if (e.key === 'Enter') save(e); };
   const field = (k, label, props) => (
-    <input aria-label={label} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} onKeyDown={onEnter} {...props} />
+    <input aria-label={label} value={form[k]} onChange={(e) => setForm({ ...form, [k]: e.target.value })} {...props} />
   );
 
   const editRow = (key) => (
-    <tr key={key} className="row-edit">
+    <Fragment key={key}>
+    <tr className="row-edit" onKeyDown={rowKeys(save, () => !busy && setEditing(null))}>
       <td>{field('name', 'Nome da embalagem', { autoFocus: true, placeholder: 'Ex.: Caixa para 4 doces' })}</td>
       <td className="num" data-label="Vem no pacote">{field('qty', 'Quanto vem no pacote', { inputMode: 'decimal', placeholder: '50' })}</td>
       <td className="num" data-label="Preço do pacote">{field('price', 'Preço do pacote', { inputMode: 'decimal', placeholder: '29,90' })}</td>
       <td className="num row-tools">
-        <button className="icon-btn" aria-label="Cancelar" onClick={() => setEditing(null)} disabled={busy}><IconX width={16} height={16} /></button>
-        <button className="icon-btn ok" aria-label="Salvar" onClick={save} disabled={busy || !valid || dup}><IconCheck width={16} height={16} /></button>
+        <button className="btn small ghost" onClick={() => setEditing(null)} disabled={busy}>Cancelar</button>
+        <button className="btn small primary" onClick={save} disabled={busy || !valid || dup}>{busy ? 'Salvando…' : 'Salvar'}</button>
       </td>
     </tr>
+    {dup && <RowNote>Já existe uma embalagem com esse nome.</RowNote>}
+    {renamed && <RowNote>As receitas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</RowNote>}
+    </Fragment>
   );
 
   return (
@@ -82,7 +95,8 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
             <tbody>
               {editing === 'new' && editRow('new')}
               {packs.map((i) => (editing === i.row ? editRow(i.row) : (
-                <tr key={i.row} className={removing === i.row ? 'row-bad' : ''}>
+                <Fragment key={i.row}>
+                <tr className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
                   <td className="num" data-label="Vem no pacote">{qtyFmt(i.qty)}</td>
                   <td className="num" data-label="Preço do pacote">{money(i.price)}</td>
@@ -94,20 +108,19 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
                         <button className="btn small danger" onClick={() => remove(i)} disabled={busy}>{busy ? '…' : 'Remover'}</button>
                       </span>
                     ) : (<>
-                      <span className="each">{i.qty ? perUnit(i.price / i.qty) : '—'}</span>
+                      <span className="each" data-label="Preço de cada: ">{i.qty ? perUnit(i.price / i.qty) : '—'}</span>
                       {!readOnly && <button className="icon-btn" aria-label={`Editar ${i.name}`} onClick={() => startEdit(i)} disabled={busy}><IconPencil width={15} height={15} /></button>}
                       {!readOnly && <button className="icon-btn trash" aria-label={`Remover ${i.name}`} onClick={() => { setRemoving(i.row); setEditing(null); }} disabled={busy}><IconTrash width={15} height={15} /></button>}
                     </>)}
                   </td>
                 </tr>
+                {removing === i.row && <RowNote>As receitas que usam “{i.name}” vão ficar sem esse preço.</RowNote>}
+                </Fragment>
               )))}
               {packs.length === 0 && editing !== 'new' && <tr><td colSpan={4} className="muted">Nenhuma embalagem cadastrada.</td></tr>}
             </tbody>
           </table>
         </div>
-        {dup && <p className="warn-text small">Já existe uma embalagem com esse nome.</p>}
-        {renamed && <p className="warn-text small"><IconAlert width={14} height={14} /> As receitas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</p>}
-        {removing && <p className="warn-text small"><IconAlert width={14} height={14} /> As receitas que usam essa embalagem vão ficar sem preço nessa linha.</p>}
       </>)}
     </section>
   );

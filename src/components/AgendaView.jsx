@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { QUOTE, birthdaysOn, byDue, dayLoad, isLive, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
 import { OrderCard } from './OrdersView.jsx';
@@ -22,6 +22,16 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
   const birthdays = birthdaysOn(clients, day);
   const mine = useMyEvents(agenda, month);
   const mineToday = myEventsOn(mine.events, day);
+  const dayBox = useRef(null);
+  /** No celular o dia escolhido fica abaixo do calendário: rola até ele aparecer, com parte do calendário ainda à vista. */
+  const pickDay = (d) => {
+    setDay(d);
+    if (!matchMedia('(max-width: 900px)').matches) return;
+    requestAnimationFrame(() => {
+      const top = dayBox.current?.getBoundingClientRect().top;
+      if (top > window.innerHeight * 0.55) window.scrollBy({ top: top - window.innerHeight * 0.45, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    });
+  };
   const go = (ym) => { setMonth(ym); setDay(ym === today.slice(0, 7) ? today : `${ym}-01`); };
 
   return (
@@ -51,7 +61,7 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
               const state = l.over ? 'over' : l.full ? 'full' : '';
               const spoken = `${long(d)}, ${l.count} ${l.count === 1 ? 'encomenda' : 'encomendas'}${l.over ? ', passou do limite' : l.full ? ', no limite' : ''}${bday ? ', aniversário de cliente' : ''}${busyDay ? ', compromisso no Google Agenda' : ''}`;
               return (
-                <button key={d} className={`cal-day ${d.slice(0, 7) !== month ? 'out' : ''} ${d === today ? 'today' : ''} ${d === day ? 'on' : ''} ${state}`} aria-pressed={d === day} aria-label={spoken} onClick={() => setDay(d)}>
+                <button key={d} className={`cal-day ${d.slice(0, 7) !== month ? 'out' : ''} ${d === today ? 'today' : ''} ${d === day ? 'on' : ''} ${state}`} aria-pressed={d === day} aria-label={spoken} onClick={() => pickDay(d)}>
                   <span>{Number(d.slice(8))}{bday && <i className="cal-bday" />}{busyDay && <i className="cal-bday mine" />}</span>
                   {l.count > 0 && <b>{l.limit != null ? `${br(l.used)}/${l.limit}` : l.count}</b>}
                 </button>
@@ -63,7 +73,7 @@ export default function AgendaView({ clients, orders, settings, readOnly, agenda
           {agenda && <GoogleAgenda {...agenda} readOnly={readOnly} />}
         </section>
 
-        <section className="agenda-day" aria-label="Encomendas do dia">
+        <section className="agenda-day" ref={dayBox} aria-label="Encomendas do dia">
           <h2 className="section-title">{cap(long(day))}</h2>
           {load.limit != null && <p className={load.full ? 'limit-note small' : 'muted small'}>{br(load.used)} de {load.limit} {settings.limit_kind}{load.over ? ': passou do seu limite.' : load.full ? ': chegou no seu limite.' : '.'}</p>}
           {birthdays.length > 0 && <p className="bday-note small">Aniversário de {birthdays.map((c) => c.name).join(' e ')}.</p>}

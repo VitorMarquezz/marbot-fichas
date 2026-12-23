@@ -101,7 +101,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
   );
 
   return (
-    <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} onSave={() => save()} dirty={changed || !!phone.trim()} question={pricing && askPrice} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou, e o Dinheiro muda. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}>
+    <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} closeText="Voltar" onSave={() => save()} dirty={changed || !!phone.trim()} question={pricing && askPrice} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou, e o Dinheiro muda. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}>
       {row.approved && <p className="limit-note small">Confira a data e os produtos. Se o cliente já pagou o sinal, anote aqui embaixo.</p>}
       {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior para um orçamento novo. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
       <div className="field">

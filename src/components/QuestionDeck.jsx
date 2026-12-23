@@ -1,17 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NEW, PICK, isAnswered, yieldInfo } from '../lib/flow.js';
 import { yieldFromMessage } from '../lib/yieldCalc.js';
 import Combo from './Combo.jsx';
 import RecalcBox from './RecalcBox.jsx';
 import { IconArrowLeft, IconCheck } from './Icons.jsx';
 
+/** Respondida de verdade: o ingrediente escolhido da lista precisa existir no cadastro, senão a revisão trava no fim. */
+const isReady = (q, ans, catalog) => isAnswered(q, ans) && (q.kind !== 'ingredient' || ans.value !== PICK || isListed(ans.pick, catalog));
+const isListed = (name, catalog) => (catalog?.ingredients || []).some((i) => i.name === name.trim());
+
 /** Uma pergunta por vez. O que o app consegue sugerir já vem marcado, e a pessoa só confere. */
 export default function QuestionDeck({ questions, answers, setAnswer, analysis, onBack, onDone, catalog }) {
   const [at, setAt] = useState(0);
   const page = Math.min(at, questions.length - 1); // a pergunta do tamanho pode sair quando a pessoa troca o tipo de doce
   const q = questions[page];
-  const done = isAnswered(q, answers[q.id]);
+  const done = isReady(q, answers[q.id], catalog);
   const last = page === questions.length - 1;
+  const box = useRef(null);
+  const seen = useRef(page);
+  useEffect(() => {
+    if (seen.current === page) return; // só ao trocar de pergunta
+    seen.current = page;
+    window.scrollTo(0, 0);
+    if (!box.current.contains(document.activeElement)) box.current.querySelector('.q-title').focus({ preventScroll: true });
+  }, [page]);
   const next = () => (last ? onDone() : setAt(page + 1));
 
   return (
@@ -38,7 +50,7 @@ export default function QuestionDeck({ questions, answers, setAnswer, analysis, 
         </div>
       )}
 
-      <div className="questions">
+      <div className="questions" ref={box}>
         <Question key={q.id} q={q} ans={answers[q.id]} onChange={(v) => setAnswer(q.id, v)} analysis={analysis} catalog={catalog} />
       </div>
 
@@ -61,10 +73,10 @@ function Question({ q, ans, onChange, analysis, catalog }) {
   const item = q.kind === 'ingredient' ? analysis.items[q.ingIndex] : null;
 
   return (
-    <fieldset className={`question ${isAnswered(q, ans) ? 'is-done' : ''}`}>
+    <fieldset className={`question ${isReady(q, ans, catalog) ? 'is-done' : ''}`}>
       <legend>
         <span className="q-chip">{q.header}</span>
-        <span className="q-title">{q.title}</span>
+        <span className="q-title" tabIndex={-1}>{q.title}</span>
       </legend>
       {q.hint && <p className="q-hint">{q.hint}</p>}
 
@@ -156,7 +168,7 @@ function Question({ q, ans, onChange, analysis, catalog }) {
               onChange={(v) => onChange({ ...ans, pick: v })}
             />
           </label>
-          {ans.pick && !(catalog?.ingredients || []).some((i) => i.name === ans.pick) && <small className="warn-text">Escolha um nome da lista.</small>}
+          {ans.pick && !isListed(ans.pick, catalog) && <small className="warn-text">Escolha um nome da lista.</small>}
         </div>
       )}
 

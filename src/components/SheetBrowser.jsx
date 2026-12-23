@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { costParts, money, qtyFmt, unitSummary } from '../lib/costs.js';
 import { lacksUnitProfit } from '../lib/browse.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
 import FichaEditor from './FichaEditor.jsx';
-import PackagingPanel from './PackagingPanel.jsx';
+import PackagingPanel, { RowNote, rowKeys } from './PackagingPanel.jsx';
 import ParamsView from './ParamsView.jsx';
 import TabCarousel from './TabCarousel.jsx';
-import { IconAlert, IconCheck, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
+import { IconAlert, IconExternal, IconPencil, IconPlus, IconTrash } from './Icons.jsx';
 
 const Caret = ({ open }) => (<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ transform: open ? 'rotate(90deg)' : 'none', transition: 'transform .15s' }}><path d="M9 18l6-6-6-6" /></svg>);
 
@@ -373,7 +373,8 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
     }
   }
 
-  const save = () => run(async () => {
+  const canSave = !busy && valid && !dup(form.name, editing);
+  const save = () => canSave && run(async () => {
     const x = { name: form.name.trim(), pack: toNum(form.pack), unit: form.unit, price: toNum(form.price) };
     if (editing === 'new') await client.addIngredients([x], catalog.nextIngredientRow);
     else await client.updateIngredient(editing, catalog.ingredients.find((i) => i.row === editing).name, x);
@@ -382,8 +383,11 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
 
   const remove = (i) => run(async () => { await client.removeIngredient(i.row, i.name); setRemoving(null); });
 
+  const renamed = editing && editing !== 'new' && form.name.trim() && catalog.ingredients.find((i) => i.row === editing)?.name !== form.name.trim();
+
   const editRow = (key) => (
-    <tr key={key} className="row-edit">
+    <Fragment key={key}>
+    <tr className="row-edit" onKeyDown={rowKeys(save, () => !busy && setEditing(null))}>
       <td><input aria-label="Nome do ingrediente" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} autoFocus /></td>
       <td className="num" data-label="Pacote">
         <span className="pack-edit">
@@ -395,13 +399,14 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
       </td>
       <td className="num" data-label="Preço do pacote"><input aria-label="Preço do pacote" inputMode="decimal" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} placeholder="29,90" /></td>
       <td className="num row-tools">
-        <button className="icon-btn" aria-label="Cancelar" onClick={() => setEditing(null)} disabled={busy}><IconX width={16} height={16} /></button>
-        <button className="icon-btn ok" aria-label="Salvar" onClick={save} disabled={busy || !valid || dup(form.name, editing)}><IconCheck width={16} height={16} /></button>
+        <button className="btn small ghost" onClick={() => setEditing(null)} disabled={busy}>Cancelar</button>
+        <button className="btn small primary" onClick={save} disabled={!canSave}>{busy ? 'Salvando…' : 'Salvar'}</button>
       </td>
     </tr>
+    {dup(form.name, editing) && <RowNote>Já existe um ingrediente com esse nome.</RowNote>}
+    {renamed && <RowNote>As receitas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</RowNote>}
+    </Fragment>
   );
-
-  const renamed = editing && editing !== 'new' && form.name.trim() && catalog.ingredients.find((i) => i.row === editing)?.name !== form.name.trim();
 
   return (
     <div className="ing-view">
@@ -429,7 +434,8 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
             <tbody>
               {editing === 'new' && editRow('new')}
               {ings.map((i) => (editing === i.row ? editRow(i.row) : (
-                <tr key={i.row} className={removing === i.row ? 'row-bad' : ''}>
+                <Fragment key={i.row}>
+                <tr className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
                   <td className="num" data-label="Pacote">{qtyFmt(i.pack)} {i.unit || 'g'}</td>
                   <td className="num" data-label="Preço do pacote">{money(i.price)}</td>
@@ -441,20 +447,19 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
                         <button className="btn small danger" onClick={() => remove(i)} disabled={busy}>{busy ? '…' : 'Remover'}</button>
                       </span>
                     ) : (<>
-                      <span className="each">{i.pack ? perUnit(i.price / i.pack) : '—'}</span>
+                      <span className="each" data-label={`Preço por ${/^un/i.test(i.unit) ? 'un.' : i.unit || 'g'}: `}>{i.pack ? perUnit(i.price / i.pack) : '—'}</span>
                       {!readOnly && <button className="icon-btn" aria-label={`Editar ${i.name}`} onClick={() => startEdit(i)} disabled={busy}><IconPencil width={15} height={15} /></button>}
                       {!readOnly && <button className="icon-btn trash" aria-label={`Remover ${i.name}`} onClick={() => { setRemoving(i.row); setEditing(null); }} disabled={busy}><IconTrash width={15} height={15} /></button>}
                     </>)}
                   </td>
                 </tr>
+                {removing === i.row && <RowNote>As receitas que usam “{i.name}” vão ficar sem esse preço.</RowNote>}
+                </Fragment>
               )))}
               {ings.length === 0 && editing !== 'new' && <tr><td colSpan={4} className="muted">Nenhum ingrediente encontrado.</td></tr>}
             </tbody>
           </table>
         </div>
-        {editing && dup(form.name, editing) && <p className="warn-text small">Já existe um ingrediente com esse nome.</p>}
-        {renamed && <p className="warn-text small"><IconAlert width={14} height={14} /> As receitas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</p>}
-        {removing && <p className="warn-text small"><IconAlert width={14} height={14} /> As receitas que usam esse ingrediente vão ficar sem preço nessa linha.</p>}
         </>)}
       </section>
 

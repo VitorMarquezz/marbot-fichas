@@ -10,14 +10,15 @@ import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
-import { CANCELED, changeNote, undoChanges } from '../lib/crm.js';
+import { CANCELED, changeNote, savedNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
 export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_item', row }
-  const [done, setDone] = useState(null); // aviso do que acabou de mudar, com "Desfazer": { text, id, back }
+  const [done, setDone] = useState(null); // aviso do que acabou de mudar: { text, id, back }; só com `back` aparece "Desfazer"
+  const [startStage, setStartStage] = useState(''); // etapa pedida por um link ("Ver orçamentos"): vale só para a próxima abertura de Encomendas
   const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
   const loadedAt = useRef(0);
   const writes = useRef(0); // uma leitura iniciada antes de uma gravação não pode apagar o resultado dela
@@ -51,7 +52,13 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const agenda = useGoogleAgenda({ store, data, readOnly });
 
   const put = (table, row) => { writes.current++; setData((d) => ({ ...d, [table]: [...d[table].filter((x) => x.id !== row.id), row] })); };
-  const save = async (table, row) => { const r = await store.save(table, row); put(table, r); return r; };
+  const save = async (table, row) => {
+    const before = table === 'orders' && data.orders.find((o) => o.id === row.id);
+    const r = await store.save(table, row);
+    put(table, r);
+    if (table === 'orders') setDone({ text: savedNote(before, r) });
+    return r;
+  };
   const saveMany = async (table, rows) => (await store.saveMany(table, rows)).forEach((r) => put(table, r));
   const patch = async (table, id, changes) => put(table, await store.patch(table, id, changes));
   const archive = (table, id) => patch(table, id, { deleted_at: new Date().toISOString() }); // some das listas, fica no histórico
@@ -73,6 +80,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     const t = setTimeout(() => setDone(null), 10_000);
     return () => clearTimeout(t);
   }, [done]);
+  useEffect(() => { if (view === 'orders') setStartStage(''); }, [view]);
   const saveSettings = (s) => attempt(async () => { await store.saveSettings(s); writes.current++; setData((d) => ({ ...d, settings: s })); });
 
   const openOrder = (row = {}) => {
@@ -99,16 +107,16 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
       {!data && !error && <section className="panel browser-empty"><span className="spinner" aria-hidden="true" /> Carregando…</section>}
       {data && (
         <>
-          {view === 'home' && <HomeView {...shared} answers={answers} onGo={onGo} />}
+          {view === 'home' && <HomeView {...shared} answers={answers} onGo={(v, stage = '') => { setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
-          {view === 'orders' && <OrdersView {...shared} />}
+          {view === 'orders' && <OrdersView {...shared} startStage={startStage} />}
           {view === 'clients' && <ClientsView {...shared} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {done && (
             <div className="undo-note" role="status">
               <span>{done.text}</span>
-              <button className="btn text small" onClick={undo}>Desfazer</button>
+              {done.back && <button className="btn text small" onClick={undo}>Desfazer</button>}
               <button className="icon-btn" onClick={() => setDone(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
             </div>
           )}

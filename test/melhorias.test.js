@@ -1,7 +1,7 @@
 // O que preparar, mensagem do WhatsApp, pedir de novo, aniversários, soma da ficha, aviso dos parâmetros e venda em dinheiro.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { birthdaysSoon, orderMessage, repeatOrder, toPrepare, weekOf, whatsappLink } from '../src/lib/crm.js';
+import { birthdaysSoon, orderMessage, repeatOrder, savedNote, toPrepare, weekOf, whatsappLink } from '../src/lib/crm.js';
 import { costParts, savedNotice } from '../src/lib/costs.js';
 import { CASH_SALE, cashFlow } from '../src/lib/cash.js';
 import { joinBank } from '../src/lib/finance/join.js';
@@ -80,4 +80,14 @@ test('venda em dinheiro conta uma vez e nunca se mistura com um Pix de mesmo val
   // dinheiro depositado depois: "Depositei ou veio de outra conta minha" não soma de novo
   const kept = joinBank(cashFlow([], [entry(CASH_SALE)]), [{ ...pix, status: 'transferencia' }], []);
   assert.equal(total(kept), 50);
+});
+
+test('aviso depois de salvar diz onde a encomenda foi parar', () => {
+  const quote = { id: '1', status: 'orcamento' };
+  const live = { id: '1', status: 'confirmada' };
+  assert.equal(savedNote(undefined, quote), 'Orçamento salvo. Está em Encomendas, em Orçamentos.');
+  assert.equal(savedNote(undefined, live), 'Encomenda confirmada. Está em Confirmadas.');
+  assert.equal(savedNote(quote, live), 'Aprovada. Foi para Confirmadas.');
+  assert.equal(savedNote(quote, quote), 'Alterações salvas.');
+  assert.equal(savedNote(live, { ...live, status: 'pronta' }), 'Alterações salvas.');
 });

@@ -56,7 +56,8 @@ export default function Combo({ value, onChange, options, className = '', placeh
     if (e.key === 'ArrowDown') { e.preventDefault(); setOpen(true); setActive((i) => Math.min(shown.length - 1, i + 1)); }
     else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((i) => Math.max(0, i - 1)); }
     else if (e.key === 'Enter' && open && shown[active]) { e.preventDefault(); pick(shown[active]); }
-    else if (e.key === 'Escape') setOpen(false);
+    else if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); } // o primeiro Esc fecha só a lista, não o formulário
+    else if (e.key === 'Tab') setOpen(false);
   }
 
   return (

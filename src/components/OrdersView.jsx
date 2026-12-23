@@ -7,11 +7,11 @@ import { IconPencil, IconPlus } from './Icons.jsx';
 const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, readOnly, openOrder, openCancel, openClient, patchOrder }) {
+export default function OrdersView({ clients, orders, readOnly, openOrder, openCancel, openClient, patchOrder, startStage }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
-  const [stage, setStage] = useState('confirmada'); // coluna aberta no celular
+  const [stage, setStage] = useState(startStage || 'confirmada'); // coluna aberta no celular
   // orçamento recém-criado aparece na hora, mesmo com outra etapa aberta no celular
   const quotes = orders.filter((o) => o.status === QUOTE.id).length;
   const before = useRef(quotes);
@@ -24,6 +24,20 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, openC
     return id === 'entregue' || id === CANCELED.id ? list.reverse() : list;
   };
   const canceled = column(CANCELED.id);
+  const search = query.trim();
+  /** Etapa vazia. Buscando, diz em quais outras etapas está o que a pessoa procura. */
+  const nothing = (s) => {
+    if (!search) return <p className="muted small board-empty">{s.id === QUOTE.id ? 'Nenhum orçamento esperando resposta.' : 'Nenhuma encomenda aqui.'}</p>;
+    if (!found.length) return <p className="muted small board-empty">Nenhuma encomenda com “{search}”.</p>;
+    return (
+      <div className="muted small board-empty">
+        <p>Nada em {s.plural} com “{search}”.</p>
+        <div className="inline stage-jump">
+          {COLUMNS.filter((x) => column(x.id).length > 0).map((x) => <button key={x.id} className="btn small" onClick={() => setStage(x.id)}>Ver em {x.plural} ({column(x.id).length})</button>)}
+        </div>
+      </div>
+    );
+  };
   const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />;
 
   return (
@@ -51,7 +65,7 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, openC
             <section key={s.id} className={`board-col ${stage === s.id ? 'current' : ''}`} aria-label={s.plural}>
               <h2>{s.plural} <span>{list.length}</span></h2>
               {cut.map(card)}
-              {list.length === 0 && <p className="muted small board-empty">{s.id === QUOTE.id ? 'Nenhum orçamento esperando resposta.' : 'Nenhuma encomenda aqui.'}</p>}
+              {list.length === 0 && nothing(s)}
               {cut.length < list.length && <button className="btn text" onClick={() => setAll(true)}>Ver todas as {list.length}</button>}
             </section>
           );

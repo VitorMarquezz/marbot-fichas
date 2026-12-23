@@ -75,6 +75,35 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
         </section>
       )}
 
+      {orders.length > 0 && (
+        <section className="panel next-orders" aria-label="Próximas encomendas">
+          <div className="section-head">
+            <h2 className="section-title">Próximas encomendas</h2>
+            <button className="btn text" onClick={() => onGo('agenda')}>Ver agenda</button>
+          </div>
+          {quotes > 0 && <p className="limit-note small">{quotes === 1 ? '1 orçamento esperando' : `${quotes} orçamentos esperando`} a resposta do cliente. <button className="btn text small" onClick={() => onGo('orders', QUOTE.id)}>Ver orçamentos</button></p>}
+          {open.length === 0 ? <p className="muted">Nenhuma encomenda aberta.</p> : (
+            <div className="table-wrap">
+              <table className="mini-table">
+                <thead><tr><th scope="col">Cliente</th><th scope="col" className="wide-only">Produtos</th><th scope="col">Data</th><th scope="col" className="num">Total</th><th scope="col" className="wide-only num">A receber</th><th scope="col">Etapa</th></tr></thead>
+                <tbody>
+                  {open.slice(0, 6).map((o) => (
+                    <tr key={o.id}>
+                      <td><button className="hist-open row-link" onClick={() => openOrder(o)} disabled={readOnly}>{byId.get(o.client_id)?.name || 'Cliente'}</button></td>
+                      <td className="wide-only muted">{o.items.map((i) => `${br(i.qty)} ${i.name}`).join(', ')}</td>
+                      <td className={o.due_date < today ? 'warn-text' : ''}>{dateBr(o.due_date).slice(0, 5)}{o.due_time && ` ${o.due_time}`}</td>
+                      <td className="num">{totalLabel(o)}</td>
+                      <td className="num wide-only">{orderBalance(o) > 0 ? money(orderBalance(o)) : 'Pago'}</td>
+                      <td><span className={`pill s-${o.status}`}>{statusOf(o).label}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+
       <div className="kpis">
         <Kpi label={`Encomendas de ${parseDate(today).toLocaleDateString('pt-BR', { month: 'long' })}, com as agendadas`} value={money(month.total)} note={`Mês passado: ${money(before.total)}`} Icon={IconCoins} link="Ver agenda" onClick={() => onGo('agenda')} />
         <Kpi label="Encomendas abertas" value={open.length} note={late ? `${late} ${late === 1 ? 'atrasada' : 'atrasadas'}` : `${dueToday} para hoje`} bad={late > 0} Icon={IconBag} link="Ver encomendas" onClick={() => onGo('orders')} />
@@ -117,33 +146,6 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
           )}
         </section>
       </div>
-
-      <section className="panel next-orders" aria-label="Próximas encomendas">
-        <div className="section-head">
-          <h2 className="section-title">Próximas encomendas</h2>
-          <button className="btn text" onClick={() => onGo('agenda')}>Ver agenda</button>
-        </div>
-        {quotes > 0 && <p className="limit-note small">{quotes === 1 ? '1 orçamento esperando' : `${quotes} orçamentos esperando`} a resposta do cliente. <button className="btn text small" onClick={() => onGo('orders')}>Ver orçamentos</button></p>}
-        {open.length === 0 ? <p className="muted">Nenhuma encomenda aberta.</p> : (
-          <div className="table-wrap">
-            <table className="mini-table">
-              <thead><tr><th scope="col">Cliente</th><th scope="col" className="wide-only">Produtos</th><th scope="col">Data</th><th scope="col" className="num">Total</th><th scope="col" className="wide-only num">A receber</th><th scope="col">Etapa</th></tr></thead>
-              <tbody>
-                {open.slice(0, 6).map((o) => (
-                  <tr key={o.id}>
-                    <td><button className="hist-open row-link" onClick={() => openOrder(o)} disabled={readOnly}>{byId.get(o.client_id)?.name || 'Cliente'}</button></td>
-                    <td className="wide-only muted">{o.items.map((i) => `${br(i.qty)} ${i.name}`).join(', ')}</td>
-                    <td className={o.due_date < today ? 'warn-text' : ''}>{dateBr(o.due_date).slice(0, 5)}{o.due_time && ` ${o.due_time}`}</td>
-                    <td className="num">{totalLabel(o)}</td>
-                    <td className="num wide-only">{orderBalance(o) > 0 ? money(orderBalance(o)) : 'Pago'}</td>
-                    <td><span className={`pill s-${o.status}`}>{statusOf(o).label}</span></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
     </div>
   );
 }

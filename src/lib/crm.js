@@ -258,6 +258,12 @@ export function changeNote(changes) {
   return changes.balance_paid ? 'Saldo recebido.' : '';
 }
 
+/** Aviso depois de salvar o formulário; `before` é a encomenda como estava (sem ela, é nova). */
+export function savedNote(before, row) {
+  if (!before) return row.status === QUOTE.id ? 'Orçamento salvo. Está em Encomendas, em Orçamentos.' : 'Encomenda confirmada. Está em Confirmadas.';
+  return before.status === QUOTE.id && row.status === 'confirmada' ? 'Aprovada. Foi para Confirmadas.' : 'Alterações salvas.';
+}
+
 // ---------- início ----------
 
 const WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];

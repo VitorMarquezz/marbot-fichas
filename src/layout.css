@@ -51,16 +51,16 @@
 .sales-nums { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 16px 0 22px; }
 .sales-nums div { display: flex; align-items: baseline; gap: 8px; }
 .sales-nums dd { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
-.sales-nums dt { font-size: 13.5px; color: #ded9ff; }
-.sales-note { margin: 12px 0 0; font-size: 12px; color: #ded9ff; }
+.sales-nums dt { font-size: 13.5px; color: var(--on-brand); }
+.sales-note { margin: 12px 0 0; font-size: 12px; color: var(--on-brand); }
 
 .chart { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
-.chart-axis { height: 200px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 11.5px; line-height: 1; color: #ded9ff; margin-block: -5px; }
+.chart-axis { height: 200px; display: flex; flex-direction: column; justify-content: space-between; text-align: right; font-size: 11.5px; line-height: 1; color: var(--on-brand); margin-block: -5px; }
 .chart-plot { display: flex; height: 190px; margin-bottom: 24px; border-bottom: 1px solid rgba(255, 255, 255, 0.45); background: linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.18)) 0 0 / 100% 1px no-repeat, linear-gradient(rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.18)) 0 50% / 100% 1px no-repeat; }
 .chart-col { position: relative; flex: 1; min-width: 0; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: none; background: none; color: #fff; cursor: default; }
 .chart-bar { width: min(30px, 56%); border-radius: 4px 4px 0 0; background: #fff; transition: opacity 0.12s; }
 .chart-plot:has(.chart-col.on) .chart-col:not(.on) .chart-bar { opacity: 0.55; }
-.chart-label { position: absolute; top: calc(100% + 7px); font-size: 12px; color: #ded9ff; }
+.chart-label { position: absolute; top: calc(100% + 7px); font-size: 12px; color: var(--on-brand); }
 .chart-tip { position: absolute; bottom: calc(100% - 46px); z-index: 2; display: grid; padding: 7px 11px; border-radius: var(--r-sm); background: var(--ink); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; text-align: left; }
 .chart-tip strong { font-size: 14px; }
 .chart-tip.first { left: 0; }
@@ -289,3 +289,86 @@
 .evolution li strong { font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
 .evolution li p { font-size: 13px; color: var(--ink-2); }
 .evolution .good { color: var(--ok); font-weight: 600; }
+
+/* o foco entra no título ao abrir um formulário ou trocar de pergunta: é só um ponto de partida, sem contorno */
+.drawer-head h2:focus, .q-title:focus { outline: none; box-shadow: none; }
+.drawer .confirm-del { scroll-margin-bottom: 12px; }
+
+/* ---------- toque: alvos de 44 px (por último, para valer sobre os tamanhos do computador) ---------- */
+@media (max-width: 860px), (pointer: coarse) {
+  .main :is(.btn.small, .btn.text, .segmented button, .chip) { min-height: 44px; }
+  .main :is(.icon-btn, .carousel-arrow, .help-btn), .ing-edit .row-tools .icon-btn { width: 44px; height: 44px; }
+  .menu-btn { min-width: 44px; flex: none; }
+  .order-card header { padding-right: 48px; min-height: 44px; }
+  .fe-table td:last-child { width: 44px; }
+  .next-orders .hist-open { min-height: 44px; }
+  .next-orders .mini-table td { padding-block: 4px; }
+  .next-orders .limit-note { display: flex; align-items: center; flex-wrap: wrap; column-gap: 8px; padding-block: 2px; }
+  .next-orders .limit-note .btn { padding-inline: 0; }
+}
+
+@media (max-width: 860px) {
+  /* campo menor que 16px faz o iPhone dar zoom na página */
+  .field input, .field select, textarea, .search input, .sales-head select, .crm-item input, .limit select, .limit .limit-value, .fe-table input, .row-edit input, .row-edit select,
+  .ing-table input:not(.part-row input), .conv-note textarea, .yield input, .yield select, .recalc-form input, .picks select { font-size: 16px; }
+
+  /* editor da receita: Salvar fica sempre à vista, acima dos atalhos */
+  .ficha:has(.ficha-editor) { overflow: visible; }
+  .ficha:has(.ficha-editor) .ficha-head { border-radius: 14px 14px 0 0; }
+  .ficha-editor { display: flex; flex-direction: column; }
+  .ficha-editor > * { min-width: 0; }
+  .fe-actions { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 5; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); }
+  html:has(.fe-actions) { scroll-padding-bottom: 150px; } /* o campo em foco não fica atrás da barra */
+}
+@media (max-width: 760px) { .browser-tools .search { flex: 1 1 180px; } } /* na mesma linha do botão, sem cortar o texto do campo */
+
+.review-price { display: none; }
+@media (max-width: 600px) {
+  .crm-item { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 44px; }
+  /* a etapa cabe inteira; o total está no cartão da encomenda */
+  .next-orders .mini-table :is(th, td):nth-child(4) { display: none; }
+  .next-orders .hist-open { white-space: normal; }
+
+  /* revisão da receita: preço e botão sempre à vista */
+  .review { display: flex; flex-direction: column; align-items: stretch; }
+  .review > * { min-width: 0; }
+  .review-actions { position: sticky; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 5; gap: 6px 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); }
+  .review-actions .actions-right { display: contents; }
+  .review-actions .btn { padding-inline: 12px; }
+  .review-actions > .btn { flex: none; }
+  .review-actions .warn-text { flex-basis: 100%; font-size: 13px; line-height: 1.35; }
+  .review-actions:has(.warn-text) .review-price { display: none; } /* faltando ingrediente, o preço ainda não vale */
+  .review-price { display: block; flex-basis: 100%; margin: 0; font-size: 14px; }
+  html:has(.review-actions) { scroll-padding-bottom: 270px; }
+
+  /* cada ingrediente vira um bloco: custo e lixeira não ficam escondidos para o lado */
+  .ing-table, .ing-table tbody { display: block; min-width: 0; }
+  .ing-table thead { display: none; }
+  .ing-table tr { display: grid; grid-template-columns: 92px minmax(0, 1fr) 44px; gap: 4px 6px; padding: 10px 6px; border-bottom: 1px solid #eceef5; }
+  .ing-table td, .ing-table td.num { display: block; min-width: 0; padding: 0; border: 0; text-align: left; }
+  .ing-table .qty input { width: 62px; }
+  .ing-table td:nth-child(2) { grid-area: 1 / 2 / auto / -1; } /* a lixeira fica embaixo, para o nome caber */
+  .ing-table td:last-child, .ing-table .part-row td:last-child { grid-area: 2 / 3; align-self: end; }
+  .ing-table td[data-label="Custo"] { grid-area: 2 / 1; }
+  .ing-table td[data-label="Pacote"] { grid-area: 2 / 2; padding-left: 8px; white-space: normal; }
+  .ing-table td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; font-weight: 400; color: var(--ink-3); }
+  .ing-table .part-row { margin-top: 10px; background: var(--warn-soft); }
+  .ing-table .part-row td { background: none; }
+  .ing-table .part-row td:first-child { grid-area: 1 / 1 / auto / -1; }
+  .ing-table .part-row td[data-label] { grid-area: 2 / 1 / auto / 3; align-self: center; }
+  .ing-table .part-row td[data-label]::before { display: inline; }
+}
+/* tela baixa (teclado aberto ou celular deitado): as barras voltam para o fim da página e não cobrem os campos */
+@media (max-height: 480px) {
+  .fe-actions, .review-actions { position: static; }
+  html:has(.fe-actions, .review-actions) { scroll-padding-bottom: 70px; }
+}
+/* celular estreito: a seta do próximo mês (Dinheiro) caía de linha, e as etapas da receita, o ícone dos números e os campos de data vazavam para o lado */
+@media (max-width: 360px) {
+  .stepper li { gap: 4px; }
+  .step-l { font-size: 11.5px; }
+  .kpi .kpi-icon { display: none; }
+  .crm-form .grid-2 { grid-template-columns: minmax(0, 1fr); }
+  .money .fin-month { flex-wrap: nowrap; gap: 6px; }
+  .money .fin-month .browser-title { flex: 1; min-width: 0; font-size: 22px; }
+}

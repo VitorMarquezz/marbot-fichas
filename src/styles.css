@@ -4,6 +4,7 @@
   --brand-dark: #4c32cc;
   --brand-2: #b9aeff;
   --brand-soft: #efecff;
+  --on-brand: #f1eeff; /* texto sobre o roxo: 5:1 */
   --ink: #23253b;
   --ink-2: #595d76;
   --ink-3: #62667e; /* contraste de 5:1 sobre o fundo */
@@ -273,11 +274,11 @@ textarea {
   clip-path: polygon(14% 0, 86% 0, 100% 7%, 100% 100%, 0 100%, 0 7%);
 }
 .tag-hole { width: 14px; height: 14px; border-radius: 50%; background: var(--bg); margin: -18px auto 14px; box-shadow: inset 0 1px 2px rgba(0,0,0,.4); }
-.tag-kicker { margin: 0; text-align: center; font-size: 13px; color: #ded9ff; }
+.tag-kicker { margin: 0; text-align: center; font-size: 13px; color: var(--on-brand); }
 .tag-price { margin: 2px 0 16px; text-align: center; font-family: var(--display); font-weight: 700; font-size: 42px; line-height: 1.05; font-variant-numeric: tabular-nums; color: #fff; }
 .yield {
   display: flex; justify-content: space-between; align-items: center; gap: 10px;
-  padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.07); font-size: 13.5px; color: #ded9ff;
+  padding: 10px 12px; border-radius: 12px; background: rgba(255,255,255,0.07); font-size: 13.5px; color: var(--on-brand);
 }
 .yield-input { display: inline-flex; align-items: center; gap: 8px; }
 .yield input {
@@ -287,14 +288,14 @@ textarea {
 .yield input:focus { outline: none; border-color: var(--brand-2); box-shadow: 0 0 0 3px rgba(255,255,255,.3); }
 .tally { margin: 16px 0 0; font-size: 13.5px; }
 .tally div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed rgba(255,255,255,0.12); }
-.tally dt { color: #ded9ff; }
+.tally dt { color: var(--on-brand); }
 .tally dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 500; }
-.tally .muted { color: #ded9ff; }
+.tally .muted { color: var(--on-brand); }
 .tally .sum dt, .tally .sum dd { color: #fff; font-weight: 600; }
 .tally .profit { border-bottom: none; padding-top: 10px; }
 .tally .profit dt { color: var(--ok-light); font-weight: 600; }
 .tally .profit dd { color: var(--ok-light); font-family: var(--display); font-weight: 700; font-size: 20px; }
-.tag-note { margin: 10px 0 0; font-size: 12px; color: #ded9ff; text-align: center; }
+.tag-note { margin: 10px 0 0; font-size: 12px; color: var(--on-brand); text-align: center; }
 
 /* ---------- etapa 4 ---------- */
 .publish h2, .result h2 { font-size: clamp(22px, 2.6vw, 28px); margin: 0 0 16px; line-height: 1.1; }
@@ -319,7 +320,7 @@ textarea {
 .result-grid dt { font-size: 12.5px; color: var(--ink-3); font-weight: 500; }
 .result-grid dd { margin: 4px 0 0; font-family: var(--display); font-weight: 700; font-size: 24px; font-variant-numeric: tabular-nums; }
 .result-grid .hero-num { background: var(--brand); color: #fff; }
-.result-grid .hero-num dt { color: #ded9ff; }
+.result-grid .hero-num dt { color: var(--on-brand); }
 .attention { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 8px; }
 .attention li { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; color: var(--warn); background: var(--warn-soft); padding: 10px 12px; border-radius: var(--r-sm); }
 .attention svg { flex: none; margin-top: 2px; }
@@ -432,7 +433,7 @@ textarea {
 .ficha-sum { margin: 0; background: var(--brand); color: #fff; border-radius: 14px; padding: 14px 16px; font-size: 13.5px; }
 .ficha-sum div { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed rgba(255, 255, 255, 0.14); }
 .ficha-sum div:last-child { border-bottom: none; }
-.ficha-sum dt { color: #ded9ff; }
+.ficha-sum dt { color: var(--on-brand); }
 .ficha-sum dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 500; }
 .ficha-sum .big dt { color: #fff; font-weight: 600; align-self: center; }
 .ficha-sum .big dd { font-family: var(--display); font-weight: 700; font-size: 24px; color: #fff; }
@@ -475,6 +476,13 @@ textarea {
 .pack-edit input { width: 80px; }
 .pack-edit select { width: 64px; }
 .row-edit .row-tools .icon-btn { opacity: 1; }
+/* aviso colado na linha que está sendo editada ou removida */
+.ing-edit tr:has(+ .row-note) td { border-bottom: 0; }
+.row-note td, .mini-table .row-bad + .row-note td { padding-top: 0; }
+.row-edit + .row-note td, .row-note + .row-note td { background: var(--brand-soft); }
+.row-bad + .row-note td { background: #fff8f9; }
+.row-note p { display: flex; gap: 6px; margin: 0; }
+.row-note svg { flex: none; margin-top: 3px; }
 /* no celular, cada item vira um bloco: nada fica escondido para o lado */
 @media (max-width: 600px) {
   .mini-table.ing-edit, .ing-edit tbody { display: block; width: 100%; min-width: 0; }
@@ -485,14 +493,17 @@ textarea {
   .ing-edit td.row-tools { display: flex; }
   .ing-edit td[data-label]::before { content: attr(data-label); display: block; font-size: 12px; color: var(--ink-3); }
   .ing-edit .each { margin-right: auto; }
-  .ing-edit .each::before { content: 'Preço de cada: '; font-size: 12px; }
+  .ing-edit .each::before { content: attr(data-label); font-size: 12px; }
+  .ing-edit tr:has(+ .row-note) { border-bottom: 0; }
+  .ing-edit .row-note { padding: 0 0 10px; }
+  .ing-edit .row-bad, .row-bad + .row-note { background: #fff8f9; }
+  .row-edit + .row-note, .row-note + .row-note { padding-inline: 10px; background: var(--brand-soft); }
   .ing-edit .row-tools .icon-btn { width: 40px; height: 40px; opacity: 1; }
   .ing-edit .row-edit { padding: 10px; background: var(--brand-soft); border-radius: var(--r-sm); }
   .row-edit .num input { max-width: none; text-align: left; }
   .ing-edit .pack-edit { display: flex; }
   .ing-edit .pack-edit input { width: 100%; min-width: 0; }
 }
-.icon-btn.ok { color: var(--ok); }
 .icon-btn.trash:hover { color: var(--bad); background: var(--bad-soft); }
 .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff; }
 .btn.danger:hover { background: #a01d3b; }
@@ -505,7 +516,7 @@ textarea {
 .ficha-body .method { margin: 14px 0; }
 .method-field, .fe-method { margin-top: 16px; }
 .method-field textarea, .fe-method textarea { min-height: 140px; }
-.tag-card .tag-note:first-of-type { color: #ded9ff; }
+.tag-card .tag-note:first-of-type { color: var(--on-brand); }
 
 /* ---------- carrossel de abas ---------- */
 .carousel { display: flex; align-items: center; gap: 6px; margin-bottom: 18px; }
@@ -599,7 +610,7 @@ textarea {
 /* ---------- revisão: embalagens e histórico ---------- */
 .pack-title { margin: 22px 0 6px; }
 .side-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
-.danger-text { color: var(--bad); }
+.danger-text, .btn.text.danger-text:not(:disabled) { color: var(--bad); }
 .mini-table tr.sub td { font-size: 12.5px; font-weight: 700; letter-spacing: .02em; color: var(--ink-2); padding-top: 12px; }
 .fe-section td input { font-weight: 700; background: var(--bg) !important; }
 .fe-note td input { font-style: italic; }
@@ -668,7 +679,7 @@ textarea {
 .ficha-sum .gain.loss dt, .ficha-sum .gain.loss dd { color: var(--bad); }
 .ficha-sum details { margin-top: 12px; }
 .ficha-sum summary { cursor: pointer; padding: 4px 0; font-weight: 600; }
-.ficha-sum p { margin: 10px 0 0; font-size: 12px; color: #ded9ff; }
+.ficha-sum p { margin: 10px 0 0; font-size: 12px; color: var(--on-brand); }
 
 .yield-check { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 16px; margin: 16px 0; padding: 12px 16px; border-radius: var(--r-md); background: var(--warn-soft); }
 .yield-check p { margin: 0; flex: 1 1 260px; }
