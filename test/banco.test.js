@@ -92,9 +92,10 @@ test('o banco recusa etapa desconhecida e apagar cliente com encomendas', async 
   const [{ id }] = await as(A, "insert into clients (name) values ('Ana') returning id");
   await as(A, "insert into orders (client_id, due_date) values ($1, '2026-12-24')", [id]);
   await assert.rejects(as(A, "update orders set status = 'em produção'"), /check constraint/);
-  await assert.rejects(as(A, 'delete from clients'), /foreign key/);
+  await assert.rejects(as(A, 'delete from clients'), (e) => e.code === '23503');
   await as(A, 'delete from orders');
-  assert.equal((await as(A, 'delete from clients returning id')).length, 1);
+  await as(A, 'delete from clients');
+  assert.equal((await as(A, 'select id from clients')).length, 0);
 });
 
 test('atualizar um banco da versão anterior mantém as encomendas', async () => {
@@ -138,7 +139,7 @@ test('papéis: o operador atende, mas não vê dinheiro; a equipe divide os mesm
   await as.db.query("insert into members (org_id, user_id, role) values ($1, $2, 'operador')", [c.org_id, B]);
   await as(B, "insert into orders (client_id, due_date) values ($1, '2026-12-24')", [c.id]);
   assert.equal((await as(A, 'select * from orders')).length, 1);
-  for (const t of ['accounts', 'cash_entries', 'audit_log']) assert.equal((await as(B, `select * from ${t}`)).length, 0, t);
+  for (const t of ['accounts', 'cash_entries', 'audit_log', 'orders']) assert.equal((await as(B, `select * from ${t}`)).length, 0, t); // encomendas: só por work_orders()
   await assert.rejects(as(B, "insert into cash_entries (kind, date, description, amount) values ('saida', '2026-12-05', 'x', 5)"), /row-level security/);
   await as.db.query("update members set role = 'financeiro' where user_id = $1", [B]);
   assert.equal((await as(B, 'select * from accounts')).length, 1);
@@ -359,4 +360,89 @@ test('015: só o servidor devolve um pedido aos assistentes, sem passar de zero'
   for (const k of ['recipe', 'recipe', 'help']) await server('select public.ai_give_back($1, $2)', [A, k]);
   assert.deepEqual((await as.db.query('select used, recipes from ai_usage')).rows, [{ used: 0, recipes: 0 }]);
   await assert.rejects(as(A, "select public.ai_give_back($1, 'help')", [A]), /permission denied/);
+});
+
+test('016: excluir esconde, dá para recuperar, e só o dono apaga de vez', async () => {
+  const as = await database();
+  const count = async (u) => [(await as(u, 'select id from clients')).length, (await as(u, 'select id from orders')).length];
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
+  const [o] = await as(A, "insert into orders (client_id, due_date, deposit, items) values ($1, '2026-12-24', 40, '[{\"name\":\"Bolo\",\"qty\":1,\"price\":90}]') returning id", [c.id]);
+  await as(A, 'delete from orders where id = $1', [o.id]);
+  await as(A, 'delete from clients where id = $1', [c.id]);
+  assert.deepEqual(await count(A), [0, 0]);
+  const trash = async (u) => (await as(u, 'select trash() as t'))[0].t;
+  const t = await trash(A);
+  assert.deepEqual([t.clients[0].name, t.orders[0].client_name, t.orders[0].deposit], ['Ana', 'Ana', 40]);
+  // cliente excluído não recebe encomenda nova de um aparelho com a lista velha
+  await assert.rejects(as(A, "insert into orders (client_id, due_date) values ($1, '2026-12-25')", [c.id]), /foi excluído/);
+  // outra conta não vê, não recupera nem apaga
+  assert.deepEqual(await trash(B), { clients: [], orders: [] });
+  await assert.rejects(as(B, "select restore_record('orders', $1)", [o.id]), /Não encontrado/);
+  await assert.rejects(as(B, "select purge_record('clients', $1)", [c.id]), /Não encontrado/);
+  await as(B, "select hide_record('orders', $1)", [o.id]);
+  await assert.rejects(as(null, 'select trash()'), /permission denied/);
+  // a encomenda volta com o cliente
+  await as(A, "select restore_record('orders', $1)", [o.id]);
+  assert.deepEqual(await count(A), [1, 1]);
+  await assert.rejects(as(A, "select purge_record('orders', $1)", [o.id]), /entre os excluídos/); // à vista, não apaga de vez
+  // de vez: some do banco e do histórico
+  await as(A, 'delete from orders'); await as(A, 'delete from clients');
+  await as.db.query("update members set role = 'gerente' where user_id = $1", [A]);
+  await assert.rejects(as(A, "select purge_record('clients', $1)", [c.id]), /Não encontrado/);
+  await as.db.query("update members set role = 'dono' where user_id = $1", [A]);
+  assert.ok((await as(A, "select id from audit_log where entity in ('clients', 'orders')")).length > 4);
+  await as(A, "select purge_record('clients', $1)", [c.id]);
+  assert.deepEqual([(await as.db.query('select id from clients')).rows, (await as.db.query('select id from orders')).rows], [[], []]);
+  assert.equal((await as(A, "select id from audit_log where entity in ('clients', 'orders')")).length, 0);
+});
+
+test('016: apagar a conta de uma pessoa continua levando clientes e encomendas', async () => {
+  const as = await database();
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id");
+  await as(A, "insert into orders (client_id, due_date) values ($1, '2026-12-24')", [c.id]);
+  await as.db.query('delete from organizations where id = (select org_id from clients limit 1)');
+  assert.equal((await as.db.query('select id from clients')).rows.length, 0);
+});
+
+test('016: o histórico guarda só o que mudou', async () => {
+  const as = await database();
+  const [c] = await as(A, "insert into clients (name, address) values ('Ana', 'Rua X') returning id");
+  await as(A, "update clients set name = 'Ana Maria'");
+  await as(A, "update clients set name = 'Ana Maria'"); // nada mudou
+  assert.deepEqual(await as(A, 'select action, before, after from audit_log where entity_id = $1 order by id', [c.id]), [
+    { action: 'insert', before: null, after: null },
+    { action: 'update', before: { name: 'Ana' }, after: { name: 'Ana Maria' } },
+  ]);
+});
+
+test('016: o operador trabalha nas encomendas sem alcançar os valores', async () => {
+  const as = await database();
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
+  const [o] = await as(A, "insert into orders (client_id, due_date, delivery, delivery_fee, deposit, items, notes) values ($1, '2026-12-24', true, 15, 40, '[{\"name\":\"Bolo\",\"qty\":1,\"price\":90}]', 'azul') returning id", [c.id]);
+  await as.db.query('delete from members where user_id = $1', [B]);
+  await as.db.query("insert into members (org_id, user_id, role) values ($1, $2, 'operador')", [c.org_id, B]);
+  assert.equal((await as(B, 'select * from orders')).length, 0);
+  await as(B, 'update orders set deposit = 0'); await as(B, 'delete from orders'); await as(B, "select hide_record('orders', $1)", [o.id]);
+  const [{ w }] = await as(B, 'select work_orders() as w');
+  assert.deepEqual(w.items, [{ name: 'Bolo', qty: 1 }]);
+  assert.equal(w.notes, 'azul');
+  assert.doesNotMatch(JSON.stringify(w), /price|deposit|refund|fee|balance/);
+  await as(B, "select work_order_status($1, 'pronta')", [o.id]);
+  await assert.rejects(as(B, "select work_order_status($1, 'cancelada')", [o.id]), /desconhecida/);
+  assert.deepEqual((await as(B, 'select trash() as t'))[0].t.orders, []);
+  const [after] = await as(A, 'select status, deposit::int, deleted_at from orders');
+  assert.deepEqual(after, { status: 'pronta', deposit: 40, deleted_at: null });
+  // rodar o 002 de novo não devolve a tabela ao operador
+  await as.db.exec(FILES[1]);
+  assert.equal((await as(B, 'select * from orders')).length, 0);
+});
+
+test('016: a contagem de uso só soma nomes conhecidos e ninguém lê pelo app', async () => {
+  const as = await database();
+  await as(A, "select count_use(array['home', 'home', 'erro-dados', 'Ana Maria'])");
+  await as(B, "select count_use(array['home'])");
+  assert.deepEqual((await as.db.query('select name, n::int from app_usage order by name')).rows, [{ name: 'erro-dados', n: 1 }, { name: 'home', n: 2 }]);
+  assert.deepEqual((await as.db.query("select column_name from information_schema.columns where table_name = 'app_usage' order by 1")).rows.map((r) => r.column_name), ['day', 'n', 'name']);
+  await assert.rejects(as(A, 'select * from app_usage'), /permission denied/);
+  await assert.rejects(as(null, "select count_use(array['home'])"), /permission denied/);
 });

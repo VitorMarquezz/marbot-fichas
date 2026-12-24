@@ -25,7 +25,7 @@ const PATIENCE = 60_000;
 
 const SCREENS = {
   home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', finance: 'Dinheiro',
-  sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita',
+  sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados',
 };
 const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', review: 'Revisão', publish: 'guardando a receita', done: 'Pronto' };
 
@@ -35,9 +35,9 @@ const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', r
  */
 export const GUIDE = `
 # Telas e menu
-No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita» e «Dinheiro».
+No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita», «Dinheiro» e «Meus dados».
 Sem internet, dá para consultar a cópia guardada no aparelho, mas não para gravar.
-Esta ajuda abre no ícone de robô com um ponto de interrogação, no canto de baixo, à direita.
+Esta ajuda abre no ícone de robô com um ponto de interrogação, no canto de baixo, à direita. As «Dúvidas comuns» aparecem ali, sem usar IA.
 
 # Nome da confeitaria
 Na tela «Início», ao lado da saudação: «Dizer o nome da confeitaria» ou «Mudar nome». O nome do cardápio é mudado à parte, na tela «Cardápio».
@@ -45,7 +45,7 @@ Na tela «Início», ao lado da saudação: «Dizer o nome da confeitaria» ou �
 
 # Clientes
 Cadastrar: tela «Clientes», «Novo cliente», preencher o nome e tocar em «Salvar». WhatsApp, endereço, aniversário, «Alergias e restrições» e «Preferências» são opcionais.
-Mudar: tocar no cliente e em «Editar». O «Histórico de compras» aparece ali. Cliente com encomendas não pode ser apagado antes delas.
+Mudar: tocar no cliente e em «Editar». O «Histórico de compras» aparece ali. Cliente com encomendas não pode ser excluído antes delas.
 
 # Orçamentos e encomendas
 Tudo começa por um orçamento. Não existe botão de nova encomenda.
@@ -59,6 +59,11 @@ Errou a etapa: «Desfazer» aparece por 10 segundos. Também dá para abrir a en
 Cancelar: «Cancelar encomenda». Se já houve pagamento, o app pergunta se você vai devolver. O app só anota; a devolução é feita por você. As canceladas ficam em «Ver canceladas», no fim da tela.
 Repetir: «Pedir de novo», numa encomenda entregue ou cancelada.
 WhatsApp: «Enviar confirmação» e «Avisar que está pronta» abrem a conversa com a mensagem escrita. Nada é enviado sozinho.
+
+# Meus dados
+Tela «Meus dados», no menu. «Excluídos» mostra clientes e encomendas excluídos: «Recuperar» traz de volta, com os valores; «Apagar de vez» não tem volta. Logo depois de excluir, também aparece «Desfazer» por 10 segundos.
+«Guardar uma cópia» baixa tabelas para o Excel ou «Tudo num arquivo só». As receitas não vão junto, porque já ficam na planilha do Google. O app ainda não traz essa cópia de volta sozinho.
+«Últimas mudanças» mostra o que foi mudado em clientes e encomendas.
 
 # Agenda
 Toque num dia para ver as entregas e retiradas. «O que preparar» soma os produtos das encomendas confirmadas do dia ou da semana.

@@ -134,6 +134,9 @@ export async function askAssistant(body, signal) {
   throw new Error(problemText(typeof answer.error === 'string' ? answer.error : error?.context?.status === 404 ? 'not-configured' : 'busy', new Date(), body.action));
 }
 
+/** Soma o uso do dia (ver usage.js). Só vão os nomes das telas; o banco não guarda de quem veio. */
+export const sendUse = async (names) => { await supabase.rpc('count_use', { p_names: names }); };
+
 /** Sem internet, a conta que já estava aberta neste aparelho continua valendo (só para consulta). */
 export function savedUser() {
   try { return JSON.parse(localStorage.getItem(SESSION) || 'null')?.user || null; } catch { return null; }

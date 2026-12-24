@@ -8,7 +8,7 @@ export const RECIPES_A_DAY = 5;
 
 export const SCREENS = {
   home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', finance: 'Dinheiro',
-  sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita',
+  sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados',
 };
 const STEPS = { recipe: 'Receita', questions: 'Perguntas', review: 'Revisão', publish: 'guardando', done: 'Pronto' };
 const SAFE_PROBLEM = ['sheet', 'ingredients', 'params', 'new']; // só destas telas o aviso vai junto: nas outras pode haver nome de cliente ou valor

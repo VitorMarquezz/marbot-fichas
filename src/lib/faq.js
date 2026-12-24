@@ -1,0 +1,30 @@
+// Dúvidas comuns da Ajuda: respostas prontas, sem IA, que funcionam sem conta e sem internet.
+// Nomes de telas e botões ficam entre « »: o teste confere se existem no app.
+import { norm } from './match.js';
+
+export const FAQ = [
+  ['Como faço um orçamento?', 'Toque em «Novo orçamento», na tela «Início» ou «Encomendas». Escolha o cliente, a data, os produtos e o preço. Em «O cliente já aprovou?», deixe «Ainda não» enquanto espera a resposta.'],
+  ['O cliente aprovou. E agora?', 'Em «Encomendas», abra «Orçamentos» e toque em «Cliente aprovou». O orçamento vira encomenda, entra na agenda e deixa anotar o sinal.'],
+  ['Como anoto que o cliente pagou?', 'O sinal fica no campo «Sinal pago», dentro da encomenda. O restante, no botão «Recebi o saldo». Os dois aparecem sozinhos em «Dinheiro».'],
+  ['O cliente desistiu. O que faço?', 'Na encomenda, toque em «Cancelar encomenda». Se ele já pagou alguma coisa, o app pergunta se você vai devolver. Ela fica em «Ver canceladas», no fim da tela.'],
+  ['Excluí um cliente ou uma encomenda sem querer', 'Abra «Meus dados», no menu, e toque em «Recuperar» ao lado do que foi excluído. A encomenda volta com o cliente e com os valores.'],
+  ['Como guardo uma cópia de tudo?', 'Abra «Meus dados», no menu. Dá para baixar tabelas que abrem no Excel ou «Tudo num arquivo só». As receitas não vão junto: elas já ficam na sua planilha do Google.'],
+  ['Como calculo o preço de um doce?', 'Em «Nova receita», cole a receita e responda às perguntas. O app soma ingredientes, embalagem e custo fixo e mostra o preço por unidade. A margem é mudada em «Como calculo o preço».'],
+  ['O preço de um ingrediente mudou', 'Abra «Ingredientes», toque no lápis ao lado dele e escreva o preço novo. As receitas que usam o ingrediente se atualizam sozinhas.'],
+  ['O preço da receita saiu estranho', 'Confira primeiro quantas unidades ela rende e o que vem no pacote de cada ingrediente. Para mudar, abra a receita em «Minhas receitas» e toque em «Editar receita».'],
+  ['O app pede para conectar o Google. É seguro?', 'O Fornada só abre a planilha que ele criou ou que você escolher. Ele não vê seus outros arquivos nem seus e-mails. Toque em «Conectar com o Google» e marque as permissões na página do Google.'],
+  ['Como mostro meus produtos para os clientes?', 'Na tela «Cardápio», monte a lista com foto e preço, toque em «Colocar no ar» e depois em «Copiar link». A cliente vê os produtos e chama você no WhatsApp. Ninguém faz pedido por ali.'],
+  ['Como trago o extrato do banco?', 'No app do seu banco, salve o extrato em OFX ou CSV. Em «Dinheiro», toque em «Trazer do banco» e escolha o arquivo. Excel e PDF não servem.'],
+  ['Funciona sem internet?', 'Dá para consultar o que já estava aberto neste aparelho. Para gravar qualquer mudança, precisa de internet.'],
+];
+
+const SMALL = new Set(['a', 'o', 'e', 'as', 'os', 'de', 'do', 'da', 'em', 'um', 'uma', 'no', 'na', 'que', 'como', 'para', 'meu', 'minha', 'eu', 'faco', 'quero']);
+/** Dúvidas que combinam com o que a pessoa escreveu; sem nada escrito, todas. As que combinam na pergunta vêm antes. */
+export function findFaq(query, faq = FAQ) {
+  const words = norm(query).split(' ').filter((w) => w.length > 1 && !SMALL.has(w));
+  if (!words.length) return norm(query) ? [] : faq;
+  const stem = (w) => (w.length > 5 ? w.slice(0, 5) : w); // "excluir" acha "excluí"
+  const hits = (text) => { const t = ` ${norm(text)}`; return words.filter((w) => t.includes(` ${stem(w)}`)).length; };
+  return faq.map((f, i) => ({ f, i, score: hits(f[0]) * 3 + hits(f[1]) }))
+    .filter((x) => x.score > 0).sort((a, b) => b.score - a.score || a.i - b.i).map((x) => x.f);
+}

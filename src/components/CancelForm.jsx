@@ -40,7 +40,7 @@ export function CanceledForm({ row, clients, onPatch, onRemove, onClose }) {
   return (
     <FormDrawer
       title="Encomenda cancelada" saveText="Desfazer cancelamento" closeText="Voltar" onClose={onClose} onSave={() => onPatch('orders', row.id, undoCancel(to))}
-      onRemove={() => onRemove('orders', row.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou${refund > 0 ? ' e a devolução' : ''}, e o Dinheiro muda.` : 'Excluir de vez?'}
+      onRemove={() => onRemove('orders', row.id)} removeText={`${paid > 0 ? `Excluir tira do Dinheiro os ${money(paid)} que o cliente pagou${refund > 0 ? ' e a devolução' : ''}.` : 'Excluir?'}${'deleted_at' in row ? ' Dá para recuperar depois, em Meus dados.' : ''}`}
     >
       <Summary row={row} clients={clients} />
       {row.canceled_on && <p>Cancelada em {dateBr(row.canceled_on)}.</p>}

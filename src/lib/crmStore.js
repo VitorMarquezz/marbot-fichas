@@ -1,5 +1,5 @@
 // Onde ficam clientes, encomendas, lançamentos e o limite da agenda: no banco da conta (Supabase) ou na memória (demonstração).
-import { DEFAULT_CRM_SETTINGS, isoDate, sameValue } from './crm.js';
+import { DEFAULT_CRM_SETTINGS, changedFields, isoDate, sameValue } from './crm.js';
 import { missingCategories } from './finance/base.js';
 import { balanceAt, markDuplicates } from './finance/statement.js';
 import { LOOK } from './menuLook.js';
@@ -19,7 +19,7 @@ export class CrmStore {
     if (!error) { setOffline(false); return data; }
     if (isNetworkError(error)) throw Object.assign(new Error('Sem conexão com o servidor. Nada foi perdido: tente salvar de novo.'), { offline: true });
     if (error.code === 'PGRST116') throw new Error('Esse registro foi apagado em outro aparelho. Atualize a página.');
-    if (error.code === '23503') throw new Error('Este cliente tem encomendas. Apague as encomendas dele antes.');
+    if (error.code === '23503') throw new Error('Este cliente tem encomendas. Exclua as encomendas dele antes.');
     const oldStatus = error.code === '23514' && /orders_status_check/.test(error.message); // banco sem a 006: não conhece orçamento nem cancelada
     if (oldStatus || ['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703'].includes(error.code)) throw Object.assign(new Error('O banco de dados precisa ser atualizado: no SQL Editor do Supabase, rode em ordem os arquivos da pasta supabase/migrations. Nenhum dado é apagado.'), { outdated: true });
     throw new Error(`O banco recusou: ${error.message}`);
@@ -88,8 +88,15 @@ export class CrmStore {
 
   async remove(table, id) {
     assertOnline();
-    await this.run(this.db.from(table).delete().eq('id', id));
+    await this.run(this.db.from(table).delete().eq('id', id)); // clientes e encomendas: a 016 troca por esconder
   }
+
+  // ---------- Meus dados (migração 016) ----------
+  /** @returns {Promise<{clients:object[], orders:object[]}>} o que foi excluído, do mais recente para o mais antigo */
+  async trash() { const t = await this.run(this.db.rpc('trash')); return { ...t, orders: t.orders.map(fromDb) }; }
+  async restore(table, id) { assertOnline(); await this.run(this.db.rpc('restore_record', { p_table: table, p_id: id })); }
+  async purge(table, id) { assertOnline(); await this.run(this.db.rpc('purge_record', { p_table: table, p_id: id })); }
+  history() { return this.run(this.db.from('audit_log').select('id, entity, entity_id, action, before, after, created_at').in('entity', ['clients', 'orders']).order('id', { ascending: false }).limit(60)); }
 
   // ---------- fotos do cardápio (pasta pública "cardapio", migração 007) ----------
   get photoBase() { return new URL(this.db.storage.from('cardapio').getPublicUrl('x').data.publicUrl).origin; }
@@ -141,9 +148,9 @@ export class DemoCrmStore {
     const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
     const order = (id, client, n, status, items, x = {}) => ({
       id, client_id: client, status, due_date: isoDate(day(n)), due_time: null, items: items.map(([name, qty, price]) => ({ name, qty, price })),
-      delivery: false, address: '', delivery_fee: 0, deposit: 0, balance_paid: false, notes: '', deposit_on: isoDate(day(Math.min(n, 0) - 3)), balance_on: x.balance_paid ? isoDate(day(n)) : null, ...x,
+      deleted_at: null, delivery: false, address: '', delivery_fee: 0, deposit: 0, balance_paid: false, notes: '', deposit_on: isoDate(day(Math.min(n, 0) - 3)), balance_on: x.balance_paid ? isoDate(day(n)) : null, ...x,
     });
-    const client = (id, name, whatsapp, x = {}) => ({ id, name, whatsapp, address: '', birth_day: null, birth_month: null, allergies: '', preferences: '', ...x });
+    const client = (id, name, whatsapp, x = {}) => ({ id, name, whatsapp, deleted_at: null, address: '', birth_day: null, birth_month: null, allergies: '', preferences: '', ...x });
     const bday = day(2);
     const bank = [[-1, 'PIX RECEBIDO ANA EXEMPLO', 125], [-2, 'ATACADAO INSUMOS', -142.9], [-4, 'PIX RECEBIDO BRUNO EXEMPLO', 48], [-6, 'EMBALAGENS CIA', -58], [-8, 'TARIFA PACOTE SERVICOS', -39.9, 'Tarifas bancárias'], [-12, 'CEMIG ENERGIA', -186.3], [-14, 'PIX ENVIADO MARIA EXEMPLO', -90], [-35, 'PIX RECEBIDO CARLA EXEMPLO', 260], [-38, 'ATACADAO INSUMOS', -210.4, 'igual']];
     this.data = {
@@ -206,12 +213,42 @@ export class DemoCrmStore {
     this.data.bank_lines = this.data.bank_lines.filter((l) => l.import_id !== id);
   }
   async load() { return structuredClone(this.data); }
-  async save(table, row) { this.data[table] = [...this.data[table].filter((x) => x.id !== row.id), row]; return row; }
+  async save(table, row) {
+    const old = this.data[table].find((x) => x.id === row.id);
+    const after = old && changedFields(old, row);
+    if (this.deleted[table] && (!old || Object.keys(after).length)) this.log(table, row.id, old ? 'update' : 'insert', old && Object.fromEntries(Object.keys(after).map((k) => [k, old[k]])), after || null);
+    this.data[table] = [...this.data[table].filter((x) => x.id !== row.id), row];
+    return row;
+  }
   async change(table, was, changes) { checkChange(was, this.data[table].find((x) => x.id === was.id), changes); return this.patch(table, was.id, changes); }
   async saveMany(table, rows) { this.data[table] = [...this.data[table].filter((x) => !rows.some((r) => r.id === x.id)), ...rows]; return rows; }
   async savePhoto(blob) { return URL.createObjectURL(blob); }
   async removePhoto(url) { URL.revokeObjectURL(url); }
   async patch(table, id, changes) { const row = { ...this.data[table].find((x) => x.id === id), ...changes }; return this.save(table, row); }
-  async remove(table, id) { this.data[table] = this.data[table].filter((x) => x.id !== id); }
+  async remove(table, id) {
+    if (table === 'clients' && this.data.orders.some((o) => o.client_id === id)) throw new Error('Este cliente tem encomendas. Exclua as encomendas dele antes.');
+    const row = this.data[table].find((x) => x.id === id);
+    if (this.deleted[table] && row) { this.deleted[table].unshift({ ...row, deleted_at: new Date().toISOString() }); this.log(table, id, 'update', null, { deleted_at: 'x' }); }
+    this.data[table] = this.data[table].filter((x) => x.id !== id);
+  }
+  deleted = { clients: [], orders: [] };
+  changes = [];
+  log(entity, entity_id, action, before, after) { this.changes.unshift({ id: this.changes.length + 1, entity, entity_id, action, before, after, created_at: new Date().toISOString() }); }
+  async trash() {
+    const names = new Map([...this.deleted.clients, ...this.data.clients].map((c) => [c.id, c.name]));
+    return structuredClone({ clients: this.deleted.clients, orders: this.deleted.orders.map((o) => ({ ...o, client_name: names.get(o.client_id) })) });
+  }
+  async restore(table, id) {
+    const { deleted_at: _, ...row } = this.deleted[table].find((x) => x.id === id);
+    this.deleted[table] = this.deleted[table].filter((x) => x.id !== id);
+    this.data[table] = [...this.data[table], { ...row, deleted_at: null }];
+    this.log(table, id, 'update', null, { deleted_at: null });
+    if (table === 'orders' && this.deleted.clients.some((c) => c.id === row.client_id)) await this.restore('clients', row.client_id);
+  }
+  async purge(table, id) {
+    if (table === 'clients') this.deleted.orders = this.deleted.orders.filter((o) => o.client_id !== id);
+    this.deleted[table] = this.deleted[table].filter((x) => x.id !== id);
+  }
+  async history() { return this.changes.slice(0, 60); }
   async saveSettings(s) { this.data.settings = s; }
 }

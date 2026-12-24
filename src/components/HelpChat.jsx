@@ -3,9 +3,10 @@ import { askAssistant } from '../lib/account.js';
 import { MAX, agree, agreed, contextLabel, helpBody, scrub } from '../lib/assistant.js';
 import { hello } from '../lib/shop.js';
 import AiConsent from './AiConsent.jsx';
+import Faq from './Faq.jsx';
 import { IconX } from './Icons.jsx';
 
-const STARTERS = ['Como faço um orçamento?', 'Como calculo o preço de um doce?', 'Preciso de ajuda com esta tela'];
+const STARTERS = ['Preciso de ajuda com esta tela'];
 
 /**
  * Chat de ajuda. Só explica: não lê nem muda nada da conta. A conversa existe só enquanto o painel está aberto.
@@ -85,16 +86,18 @@ export default function HelpChat({ name, where, off, onSignIn, onClose }) {
           <p><strong>{greet}!</strong></p>
           <p>{off}</p>
           {onSignIn && <button className="btn primary" onClick={onSignIn}>Entrar</button>}
+          <Faq />
         </div>
       ) : !ok ? (
-        <div className="help-body"><AiConsent kind="help" onYes={() => { agree('help'); setOk(true); }} onNo={onClose} /></div>
+        <div className="help-body"><AiConsent kind="help" onYes={() => { agree('help'); setOk(true); }} onNo={onClose} /><Faq /></div>
       ) : (
         <>
           <div className="help-body" ref={list} role="log" aria-live="polite">
             <p className="msg ai">{greet}! Sou a ajuda do Fornada, feita com IA. O que você quer fazer?</p>
             {messages.length === 0 && !busy && (
               <div className="help-starters">
-                {STARTERS.map((s) => <button key={s} className="btn small" onClick={() => ask(s)}>{s}</button>)}
+                {!text.trim() && STARTERS.map((s) => <button key={s} className="btn small" onClick={() => ask(s)}>{s}</button>)}
+                <Faq query={text} />
               </div>
             )}
             {messages.map((m, i) => (

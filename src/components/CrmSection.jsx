@@ -3,6 +3,7 @@ import AgendaView from './AgendaView.jsx';
 import CancelForm, { CanceledForm } from './CancelForm.jsx';
 import CashView, { EntryForm } from './CashView.jsx';
 import { AccountForm, CategoryForm, SetupForm } from './finance/SetupView.jsx';
+import DataView from './DataView.jsx';
 import ClientsView, { ClientForm } from './ClientsView.jsx';
 import HomeView from './HomeView.jsx';
 import MenuLookForm from './MenuLookForm.jsx';
@@ -15,11 +16,11 @@ import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, savedNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, onShopName, nameSkipped, onSkipName }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, onShopName, onUse, nameSkipped, onSkipName }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
-  const [done, setDone] = useState(null); // aviso do que acabou de mudar: { text, id, back }; só com `back` aparece "Desfazer"
+  const [done, setDone] = useState(null); // aviso do que acabou de mudar: { text, undo }; só com `undo` aparece "Desfazer"
   const [startStage, setStartStage] = useState(''); // etapa pedida por um link ("Ver orçamentos"): vale só para a próxima abertura de Encomendas
   const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
   const loadedAt = useRef(0);
@@ -34,8 +35,9 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
       setError('');
     } catch (e) {
       setError(e.message);
+      if (!e.offline) onUse('erro-dados');
     }
-  }, [store]);
+  }, [store, onUse]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (data) onShopName(shopName(data)); }, [data, onShopName]); // a ajuda, fora daqui, também cumprimenta pelo nome
@@ -72,16 +74,18 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const remove = async (table, id) => {
     await store.remove(table, id);
     writes.current++;
+    const kept = 'deleted_at' in (data[table].find((x) => x.id === id) || {}); // banco com a 016: excluir só esconde
     setData((d) => ({ ...d, [table]: d[table].filter((x) => x.id !== id) }));
+    if (table === 'orders' || table === 'clients') setDone({ text: table === 'orders' ? 'Encomenda excluída.' : 'Cliente excluído.', undo: kept && (async () => { await store.restore(table, id); await load(); }) });
   };
-  const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); } };
+  const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); if (!e.offline) onUse('erro-dados'); } };
   const patchOrder = (id, changes) => attempt(async () => {
     const before = data.orders.find((o) => o.id === id);
     await patch('orders', id, changes);
     const text = changeNote(changes);
-    setDone(text && before ? { text, id, back: undoChanges(before, changes) } : null);
+    setDone(text && before ? { text, undo: () => patch('orders', id, undoChanges(before, changes)) } : null);
   });
-  const undo = () => { const { id, back } = done; setDone(null); attempt(() => patch('orders', id, back)); };
+  const undo = () => { const back = done.undo; setDone(null); attempt(back); };
   useEffect(() => {
     if (!done) return undefined;
     const t = setTimeout(() => setDone(null), 10_000);
@@ -119,11 +123,12 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'orders' && <OrdersView {...shared} startStage={startStage} />}
           {view === 'clients' && <ClientsView {...shared} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
+          {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {done && (
             <div className="undo-note" role="status">
               <span>{done.text}</span>
-              {done.back && <button className="btn text small" onClick={undo}>Desfazer</button>}
+              {done.undo && <button className="btn text small" onClick={undo}>Desfazer</button>}
               <button className="icon-btn" onClick={() => setDone(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
             </div>
           )}

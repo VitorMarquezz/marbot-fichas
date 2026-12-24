@@ -109,7 +109,7 @@ export function ClientForm({ row, onSave, onRemove, onClose }) {
   }
 
   return (
-    <FormDrawer title={isNew ? 'Novo cliente' : 'Editar cliente'} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('clients', f.id)} removeText={`Excluir ${row.name}?`}>
+    <FormDrawer title={isNew ? 'Novo cliente' : 'Editar cliente'} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('clients', f.id)} removeText={`Excluir ${row.name}?${'deleted_at' in row ? ' Dá para recuperar depois, em Meus dados.' : ''}`}>
       <label className="field"><span>Nome</span><input value={f.name} onChange={set('name')} autoFocus={row.focus !== 'whatsapp'} autoComplete="off" /></label>
       <label className="field"><span>WhatsApp</span><input type="tel" value={f.whatsapp} onChange={set('whatsapp')} autoFocus={row.focus === 'whatsapp'} placeholder="(31) 90000-0000" autoComplete="off" /></label>
       <label className="field"><span>Endereço</span><input value={f.address} onChange={set('address')} autoComplete="off" /></label>

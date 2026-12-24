@@ -18,13 +18,14 @@ import { readIngredients } from './lib/localParser.js';
 import { buildQuestions, fillAnswers, openQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
 import { toNum } from './lib/number.js';
 import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
-import { nameSkipped, sheetLink, supabase } from './lib/account.js';
+import { nameSkipped, sendUse, sheetLink, supabase } from './lib/account.js';
 import { context, whyOff } from './lib/assistant.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
+import { createUsage } from './lib/usage.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 import Welcome, { useWelcome } from './components/Welcome.jsx';
 
-const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance'];
+const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'data'];
 
 const SHEET_VIEWS = ['sheet', 'ingredients', 'params']; // telas que leem a planilha
 
@@ -90,6 +91,17 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const readOnly = offline && !demo;
   const crm = useMemo(() => (demo ? new DemoCrmStore() : account ? new CrmStore(supabase, account.id) : null), [demo, account]);
   const isCrm = CRM_VIEWS.includes(view);
+  // só soma "esta tela foi aberta hoje", sem dizer por quem; a demonstração e quem não tem conta não contam
+  const use = useMemo(() => (account && !demo ? createUsage(sendUse) : () => {}), [account, demo]);
+  useEffect(() => { if (!offline) use(view); }, [view, offline, use]);
+  useEffect(() => { if (helpOpen && !offline) use('help'); }, [helpOpen, offline, use]);
+  useEffect(() => { if ((error || publishError) && !offline) use('erro-planilha'); }, [error, publishError, offline, use]);
+  useEffect(() => {
+    const crash = () => { if (!isOffline()) use('erro-tela'); };
+    window.addEventListener('error', crash);
+    window.addEventListener('unhandledrejection', crash);
+    return () => { window.removeEventListener('error', crash); window.removeEventListener('unhandledrejection', crash); };
+  }, [use]);
   const welcome = useWelcome({ account, demo, offline });
   useEffect(() => { if (!crm && isCrm) setView('sheet'); }, [crm, isCrm]);
 
@@ -416,7 +428,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. Dá para consultar tudo, mas as mudanças ficam bloqueadas até a conexão voltar.
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} onShopName={setShop} nameSkipped={skippedName} onSkipName={skipName} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
 
       {SHEET_VIEWS.includes(view) && (
         <main className="main">
