@@ -263,6 +263,20 @@ test('cardápio: o link só mostra o que está no ar, e cada conta só mexe no s
   assert.equal((await as(A, 'delete from storage.objects returning *')).length, 1);
 });
 
+test('011: categoria e promoção chegam ao link, e a promoção fica sempre abaixo do preço', async () => {
+  const as = await database();
+  await as(A, "insert into menus (slug, title, published) values ('doceria-a1', 'Doceria', true)");
+  const [old] = await as(A, "insert into menu_items (name, price_cents) values ('Bolo', 1000) returning *");
+  assert.deepEqual([old.category, old.promo_cents], ['', null]); // quem já estava no cardápio continua igual
+  await as(A, "update menu_items set category = 'Bolos', promo_cents = 750");
+  const open = async () => (await as(null, "select public_menu('doceria-a1') as m"))[0].m.items[0];
+  const seen = await open();
+  assert.deepEqual([seen.category, seen.price_cents, seen.promo_cents], ['Bolos', 1000, 750]);
+  await as(A, 'update menus set show_prices = false');
+  assert.deepEqual([(await open()).price_cents, (await open()).promo_cents], [null, null]);
+  for (const bad of ['promo_cents = 1000', 'promo_cents = 0', 'price_cents = null', 'price_cents = 700']) await assert.rejects(as(A, `update menu_items set ${bad}`), /menu_items_promo_check/, bad);
+});
+
 test('o acesso ao Google guardado não é lido nem gravado por ninguém além da função do servidor', async () => {
   const as = await database();
   const row = `insert into google_connections (user_id, google_sub, client, scopes, refresh_token) values ('${A}', 'g', 'web', '{x}', 'cifrado')`;

@@ -213,14 +213,16 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 Serve só para mostrar: a cliente abre o link, vê fotos e preços e chama você no WhatsApp. Ninguém faz pedido por ele.
 
 1. No menu, abra **Cardápio** e clique em **Montar meu cardápio**. Escreva o nome da confeitaria e o WhatsApp.
-2. Em **Novo produto**, coloque foto, nome e preço. Sem preço, aparece "Preço a combinar".
+2. Em **Novo produto**, coloque foto, nome e preço. Sem preço, aparece "Preço a combinar". Em **Categoria**, escreva o nome que quiser (Bolos, Cookies…); depois é só escolher da lista.
 3. Clique em **Colocar no ar** e depois em **Copiar link**. O link é sempre o mesmo, e o que você mudar aparece nele.
 
+- O cardápio fica separado por categoria. As setas ao lado do nome mudam a ordem das categorias; as do produto, a ordem dentro dela. Produto sem categoria aparece no fim, em "Outros".
+- **Está na promoção:** marque e escreva o preço novo. O preço normal aparece riscado. Para acabar com a promoção, desmarque.
 - **Esconder** tira um produto do link sem apagar. **Tirar do ar** fecha o cardápio inteiro.
 - Para não mostrar nenhum preço, use **Nome, WhatsApp e preços**.
 - Quem tem o link vê o nome da confeitaria, o recado, o WhatsApp e os produtos à mostra. Clientes, encomendas e dinheiro nunca aparecem.
 - As fotos são diminuídas no aparelho antes de enviar. Não use foto com o rosto ou os dados de outra pessoa sem ela deixar.
-- Precisa do arquivo `007_cardapio.sql` no banco. Se o Supabase pausar por falta de uso, o link para de abrir até você reativar.
+- Precisa dos arquivos `007_cardapio.sql` e `011_cardapio_categoria_promocao.sql` no banco. Se o Supabase pausar por falta de uso, o link para de abrir até você reativar.
 
 ## Dinheiro
 

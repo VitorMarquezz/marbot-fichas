@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { askLink, fitSize, itemProblem, menuProblem, menuSlug, menuUrl, moveItem, nextPosition, photoUrl, priceCents, priceLabel, publicView, requestedMenu } from '../src/lib/menu.js';
+import { askLink, fitSize, itemProblem, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, requestedMenu, sameCategory } from '../src/lib/menu.js';
 import { DemoCrmStore } from '../src/lib/crmStore.js';
 
 const item = (id, position, x = {}) => ({ id, name: id, description: '', price_cents: 250, price_per: 'unidade', photo: '', visible: true, position, ...x });
@@ -55,8 +55,38 @@ test('foto: endereço e tamanho', () => {
 test('dados de exemplo: mudar a ordem não duplica produtos', async () => {
   const store = new DemoCrmStore();
   const { menu_items } = await store.load();
-  await store.saveMany('menu_items', moveItem(menu_items, 'p2', -1));
+  await store.saveMany('menu_items', moveItem(menu_items, 'p2', -1)); // dentro de Bolos
   const after = (await store.load()).menu_items;
   assert.equal(after.length, menu_items.length);
   assert.equal(after.find((i) => i.id === 'p2').position, 1);
+});
+
+test('categorias: escritas à mão, sem repetir por acento ou maiúscula, na ordem que a pessoa escolheu', () => {
+  const list = [item('b1', 0, { category: 'Bolos' }), item('x', 1), item('c1', 2, { category: 'Cookies' }), item('b2', 3, { category: 'bolos ' })];
+  const names = (l) => menuGroups(l).map((g) => [g.name, g.items.map((i) => i.id).join()]);
+  assert.deepEqual(names(list), [['Bolos', 'b1,b2'], ['Cookies', 'c1'], ['', 'x']]);
+  assert.deepEqual(menuCategories(list), ['Bolos', 'Cookies']);
+  assert.equal(sameCategory(list, ' COOKIES '), 'Cookies');
+  assert.equal(sameCategory(list, ' Churros '), 'Churros');
+  const apply = (changed) => list.map((i) => changed.find((c) => c.id === i.id) || i);
+  assert.deepEqual(names(apply(moveItem(list, 'b2', -1))), [['bolos', 'b2,b1'], ['Cookies', 'c1'], ['', 'x']]);
+  assert.deepEqual(names(apply(moveCategory(list, 'Cookies', -1))), [['Cookies', 'c1'], ['Bolos', 'b1,b2'], ['', 'x']]);
+  assert.deepEqual(moveItem(list, 'c1', 1), []); // não pula para outra categoria
+  assert.deepEqual(moveCategory(list, 'Cookies', 1), []);
+  assert.deepEqual(names([item('a', 0), item('b', 1, { category: undefined })]), [['', 'a,b']]); // banco ainda sem a 011
+});
+
+test('promoção: preço normal riscado e o novo valendo', () => {
+  const p = item('a', 0, { price_cents: 1000, promo_cents: 750 });
+  assert.match(oldPrice(p, true), /10,00$/);
+  assert.match(priceLabel(p, true), /7,50 \/ unidade$/);
+  assert.deepEqual([oldPrice(p, false), priceLabel(p, false), oldPrice(item('b', 0), true)], ['', '', '']);
+  const v = publicView({ title: 'T', show_prices: false }, [p]);
+  assert.deepEqual([v.items[0].price_cents, v.items[0].promo_cents], [null, null]);
+  const bad = (x) => itemProblem({ ...p, promo: true, ...x });
+  assert.equal(bad({}), '');
+  assert.match(bad({ promo_cents: 1000 }), /menor/);
+  assert.match(bad({ promo_cents: null }), /preço da promoção/);
+  assert.match(bad({ price_cents: null }), /preço normal/);
+  assert.equal(itemProblem({ ...p, promo: false, promo_cents: null }), '');
 });

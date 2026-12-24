@@ -154,8 +154,8 @@ export class DemoCrmStore {
       categories: missingCategories('confeitaria', []).map((c, i) => ({ id: `k${i}`, ...c })),
       csv_templates: [],
       menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Encomendas com 3 dias de antecedência.', whatsapp: '(31) 90000-0000', show_prices: true, published: false }],
-      menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, ''], ['Brownie clássico', '', 800, 'unidade']]
-        .map(([name, description, price_cents, price_per], position) => ({ id: `p${position}`, name, description, price_cents, price_per, photo: '', visible: true, position })),
+      menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade', 'Docinhos'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, '', 'Bolos'], ['Brownie clássico', '', 800, 'unidade', 'Bolos', 650]]
+        .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, photo: '', visible: true, position })),
       statement_imports: [{ id: 'i1', account_id: 'a1', file_name: 'extrato-exemplo.ofx', date_from: isoDate(day(-38)), date_to: isoDate(day(-1)), new_count: bank.length, duplicate_count: 0, balance_cents: null }],
       bank_lines: markDuplicates(bank.map(([n, description, v]) => ({ date: isoDate(day(n)), description, cents: Math.round(v * 100), fitid: null })), [], 'ofx')
         .map(({ cents, duplicate, ...l }, i) => ({ id: `b${i}`, account_id: 'a1', import_id: 'i1', source: 'ofx', amount_cents: cents, category_id: null, status: bank[i][3] === 'igual' ? 'conciliado' : bank[i][3] ? 'classificado' : 'pendente', demo: bank[i][3], ...l })),

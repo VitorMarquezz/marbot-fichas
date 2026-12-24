@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { siteUrl } from '../lib/account.js';
 import { knownProducts } from '../lib/crm.js';
-import { byPosition, itemProblem, menuProblem, menuSlug, menuUrl, moveItem, nextPosition, photoUrl, priceCents, priceLabel, publicView } from '../lib/menu.js';
+import { byPosition, itemProblem, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, sameCategory } from '../lib/menu.js';
 import { shrinkPhoto } from '../lib/photo.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
@@ -33,6 +33,9 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
   }
 
   const items = [...menu_items].sort(byPosition);
+  const groups = menuGroups(items);
+  const named = groups.filter((g) => g.name).length;
+  const split = named > 0;
   const shown = items.filter((i) => i.visible).length;
   const link = store.demo ? '' : menuUrl(siteUrl(), menu.slug);
   const publish = (published) => { setNote(''); attempt(() => onPatch('menus', menu.id, { published })); };
@@ -73,23 +76,39 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
       </section>
 
       {items.length === 0 && <section className="panel browser-empty"><p>Nenhum produto ainda. Comece pelo que você mais vende.</p></section>}
-      <ul className="menu-list">
-        {items.map((i, n) => (
-          <li key={i.id} className={i.visible ? '' : 'off'}>
-            <div className="menu-thumb">{i.photo ? <img src={photoUrl(store.photoBase, i.photo)} alt="" loading="lazy" /> : <IconCake />}</div>
-            <div className="menu-list-text">
-              <strong>{i.name}</strong>
-              <span className="muted small">{priceLabel(i, true)}{!i.visible && ' · escondido'}</span>
+      {groups.map((g, at) => (
+        <section key={g.name} className="menu-list-group">
+          {split && (
+            <div className="menu-list-head">
+              <h2>{g.name || 'Sem categoria'}</h2>
+              {g.name && named > 1 && (
+                <div className="inline">
+                  <button className="icon-btn" aria-label={`Subir a categoria ${g.name}`} title="Subir a categoria" disabled={readOnly || at === 0} onClick={() => attempt(() => onSaveMany('menu_items', moveCategory(items, g.name, -1)))}>↑</button>
+                  <button className="icon-btn" aria-label={`Descer a categoria ${g.name}`} title="Descer a categoria" disabled={readOnly || at === named - 1} onClick={() => attempt(() => onSaveMany('menu_items', moveCategory(items, g.name, 1)))}>↓</button>
+                </div>
+              )}
+              {!g.name && <span className="muted small">Para as clientes, aparece como “Outros”, no fim.</span>}
             </div>
-            <div className="inline">
-              <button className="icon-btn" aria-label={`Subir ${i.name}`} title="Subir" disabled={readOnly || n === 0} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, -1)))}>↑</button>
-              <button className="icon-btn" aria-label={`Descer ${i.name}`} title="Descer" disabled={readOnly || n === items.length - 1} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, 1)))}>↓</button>
-              <button className="btn small ghost" disabled={readOnly} onClick={() => attempt(() => onPatch('menu_items', i.id, { visible: !i.visible }))}>{i.visible ? 'Esconder' : 'Mostrar'}</button>
-              <button className="icon-btn" aria-label={`Editar ${i.name}`} disabled={readOnly} onClick={() => openDrawer('menu_item', i)}><IconPencil width={16} height={16} /></button>
-            </div>
-          </li>
-        ))}
-      </ul>
+          )}
+          <ul className="menu-list">
+            {g.items.map((i, n) => (
+              <li key={i.id} className={i.visible ? '' : 'off'}>
+                <div className="menu-thumb">{i.photo ? <img src={photoUrl(store.photoBase, i.photo)} alt="" loading="lazy" /> : <IconCake />}</div>
+                <div className="menu-list-text">
+                  <strong>{i.name}</strong>
+                  <span className="muted small">{i.promo_cents ? <><s>{oldPrice(i, true)}</s> {priceLabel(i, true)} · em promoção</> : priceLabel(i, true)}{!i.visible && ' · escondido'}</span>
+                </div>
+                <div className="inline">
+                  <button className="icon-btn" aria-label={`Subir ${i.name}`} title="Subir" disabled={readOnly || n === 0} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, -1)))}>↑</button>
+                  <button className="icon-btn" aria-label={`Descer ${i.name}`} title="Descer" disabled={readOnly || n === g.items.length - 1} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, 1)))}>↓</button>
+                  <button className="btn small ghost" disabled={readOnly} onClick={() => attempt(() => onPatch('menu_items', i.id, { visible: !i.visible }))}>{i.visible ? 'Esconder' : 'Mostrar'}</button>
+                  <button className="icon-btn" aria-label={`Editar ${i.name}`} disabled={readOnly} onClick={() => openDrawer('menu_item', i)}><IconPencil width={16} height={16} /></button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       {menu.published && !menu.show_prices && <p className="muted small">Os preços estão escondidos para as clientes.</p>}
 
       {preview && <Preview menu={publicView(menu, items)} photoBase={store.photoBase} onClose={() => setPreview(false)} />}
@@ -141,14 +160,20 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
   );
 }
 
-export function MenuItemForm({ row, menu_items, orders, store, onSave, onRemove, onClose }) {
+const typed = (cents) => (cents ? (cents / 100).toFixed(2).replace('.', ',') : '');
+
+export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, onRemove, onClose }) {
   const isNew = !row.id;
   const products = knownProducts(orders);
+  const hidden = menus[0] && !menus[0].show_prices;
   const [f, setF] = useState(() => ({
     id: row.id || crypto.randomUUID(),
     name: row.name || '',
     description: row.description || '',
-    price: row.price_cents ? (row.price_cents / 100).toFixed(2).replace('.', ',') : '',
+    category: row.category || '',
+    price: typed(row.price_cents),
+    promo: !!row.promo_cents,
+    promo_price: typed(row.promo_cents),
     price_per: row.price_per || '',
     photo: row.photo || '',
   }));
@@ -176,8 +201,8 @@ export function MenuItemForm({ row, menu_items, orders, store, onSave, onRemove,
   }
 
   async function save() {
-    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), price_cents: priceCents(f.price), price_per: f.price_per.trim(), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
-    const problem = itemProblem(item);
+    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), category: sameCategory(menu_items.filter((i) => i.id !== f.id), f.category), price_cents: priceCents(f.price), promo_cents: f.promo ? priceCents(f.promo_price) : null, price_per: f.price_per.trim(), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
+    const problem = itemProblem({ ...item, promo: f.promo });
     if (problem) throw new Error(problem);
     const photo = blob ? await store.savePhoto(blob) : f.photo;
     try {
@@ -211,11 +236,20 @@ export function MenuItemForm({ row, menu_items, orders, store, onSave, onRemove,
         <span>Nome do produto</span>
         <Combo aria-label="Nome do produto" placeholder="Ex.: Brigadeiro" value={f.name} options={[...products.keys()]} onChange={(v) => patch({ name: v })} onPick={(v) => { if (!f.price) patch({ price: suggest(v) }); }} />
       </div>
+      <div className="field">
+        <span>Categoria</span>
+        <Combo aria-label="Categoria" placeholder="Opcional. Ex.: Bolos" value={f.category} options={menuCategories(menu_items)} onChange={(v) => patch({ category: v })} />
+        <small>Escreva o nome que quiser. No cardápio, os produtos ficam separados por categoria.</small>
+      </div>
       <label className="field"><span>Descrição</span><textarea rows={2} value={f.description} onChange={set('description')} maxLength={300} placeholder="Opcional. Ex.: massa de chocolate com recheio de ninho" /></label>
       <div className="grid-2">
         <label className="field"><span>Preço</span><input inputMode="decimal" placeholder="0,00" value={f.price} onChange={set('price')} /><small>Em branco, aparece “Preço a combinar”.</small></label>
         <label className="field"><span>Esse preço é por</span><input value={f.price_per} onChange={set('price_per')} maxLength={30} placeholder="Ex.: unidade, cento, kg" autoComplete="off" /></label>
       </div>
+      <label className="toggle"><input type="checkbox" checked={f.promo} onChange={(e) => patch({ promo: e.target.checked })} /><span>Está na promoção</span></label>
+      {f.promo && (
+        <label className="field"><span>Preço da promoção</span><input inputMode="decimal" placeholder="0,00" value={f.promo_price} onChange={set('promo_price')} /><small>{hidden ? 'Os preços do seu cardápio estão escondidos, então a promoção não aparece. Para mostrar, use “Nome, WhatsApp e preços”.' : 'No cardápio, o preço normal aparece riscado, ao lado deste.'}</small></label>
+      )}
     </FormDrawer>
   );
 }

@@ -137,6 +137,11 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .menu-status > p:empty { display: none; }
 .menu-link { width: 100%; border: 1px solid var(--line); background: var(--bg); border-radius: var(--r-sm); padding: 9px 12px; font-size: 16px; text-overflow: ellipsis; }
 .menu-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.menu-list-group { display: grid; gap: 8px; }
+.menu-list-group + .menu-list-group { margin-top: 10px; }
+.menu-list-head { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; min-height: 36px; }
+.menu-list-head h2 { margin: 0; font-size: 16px; overflow-wrap: anywhere; }
+.menu-list-head .inline { gap: 2px; }
 .menu-list li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); }
 .menu-list li.off .menu-thumb, .menu-list li.off strong { opacity: 0.55; }
 .menu-list-text { flex: 1 1 160px; min-width: 0; display: grid; overflow-wrap: anywhere; }
@@ -161,11 +166,15 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .menu-show-empty { text-align: center; }
 .menu-cards { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 16px; }
 .menu-card { display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
-.menu-card .menu-photo { aspect-ratio: 1; }
+.menu-group { display: grid; gap: 14px; }
+.menu-group > h2 { margin: 0; font-size: 21px; overflow-wrap: anywhere; }
+.menu-card .menu-photo { position: relative; aspect-ratio: 1; }
+.menu-promo { position: absolute; top: 10px; left: 10px; padding: 3px 10px; border-radius: 999px; background: var(--bad); color: #fff; font-size: 12.5px; font-weight: 700; }
 .menu-card-text { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; overflow-wrap: anywhere; }
-.menu-card-text h2, .menu-card-text p { margin: 0; }
-.menu-card-text h2 { font-size: 16px; line-height: 1.3; }
+.menu-card-text h2, .menu-card-text h3, .menu-card-text p { margin: 0; }
+.menu-card-text h2, .menu-card-text h3 { font-size: 16px; line-height: 1.3; }
 .menu-price { font-weight: 700; }
+.menu-price s { font-weight: 500; color: var(--ink-2); }
 .menu-card-text .btn { margin-top: auto; }
 .menu-preview { position: fixed; inset: 0; z-index: 60; overflow-y: auto; background: var(--bg); }
 .menu-preview-bar { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 16px; background: var(--ink); color: #fff; }
