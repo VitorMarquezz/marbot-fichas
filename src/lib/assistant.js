@@ -1,0 +1,94 @@
+// Regras dos dois assistentes de IA, sem tela: o que sai do aparelho, os avisos e o "já li" de cada um.
+// Quem fala com a IA é a função do Supabase (supabase/functions/assistente). O app não tem chave nenhuma.
+
+/** Os mesmos tamanhos da função: passando disto, ela recusa. */
+export const MAX = { question: 600, turn: 1500, turns: 6, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300 };
+
+export const SCREENS = {
+  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', finance: 'Dinheiro',
+  sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita',
+};
+const STEPS = { recipe: 'Receita', questions: 'Perguntas', review: 'Revisão', publish: 'guardando', done: 'Pronto' };
+const SAFE_PROBLEM = ['sheet', 'ingredients', 'params', 'new']; // só destas telas o aviso vai junto: nas outras pode haver nome de cliente ou valor
+
+const GONE = '(retirado)';
+/** Tira e-mail, link, CPF, CNPJ e telefone antes de enviar. Nomes o app não reconhece: por isso a tela pede para não escrever. */
+export const scrub = (text) => String(text || '')
+  .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, GONE)
+  .replace(/https?:\/\/\S+/gi, GONE)
+  .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, GONE)
+  .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, GONE)
+  .replace(/(?:\+?55[\s-]?)?(?:\(\d{2}\)|\b\d{2})[\s-]?9?[\s-]?\d{4}[\s-]?\d{4}\b/g, GONE)
+  .replace(/\b9?\d{4}-\d{4}\b/g, GONE);
+
+/**
+ * O pouco que a ajuda recebe sobre onde a pessoa está agora. Nada do que ela viu antes é guardado.
+ * @returns {{screen?:string, step?:string, problem?:string}}
+ */
+export function context({ view, step, error }) {
+  if (!Object.hasOwn(SCREENS, view)) return {};
+  // o que vem entre aspas no aviso é nome de receita, planilha ou ingrediente: não faz falta para ajudar
+  const problem = SAFE_PROBLEM.includes(view) ? scrub(error).replace(/“[^”]*”|"[^"]*"/g, '“…”').slice(0, MAX.problem) : '';
+  return { screen: view, ...(view === 'new' ? { step } : {}), ...(problem ? { problem } : {}) };
+}
+
+/** O mesmo contexto, para a pessoa ver o que vai junto. */
+export function contextLabel({ screen, step, problem }) {
+  if (!screen) return '';
+  return `a tela aberta (${SCREENS[screen]}${STEPS[step] ? `, ${STEPS[step]}` : ''})${problem ? ' e o aviso que apareceu nela' : ''}`;
+}
+
+/** Pedido de ajuda: a pergunta e as últimas mensagens da conversa aberta. */
+export const helpBody = (messages, where) => ({
+  action: 'help',
+  messages: messages.slice(-(MAX.turns + 1)).map(({ from, text }) => ({ from, text: text.slice(0, MAX.turn) })),
+  ...where,
+});
+
+/** Pedido de rascunho. `draft` e `change` só vão quando a pessoa pede uma mudança. */
+export const recipeBody = ({ idea, ingredients = '', units = '', draft = '', change = '' }) => ({
+  action: 'recipe',
+  idea: scrub(idea).trim(),
+  ingredients: scrub(ingredients).trim(),
+  units: /^\d{1,5}$/.test(String(units).trim()) ? Number(units) : 0,
+  ...(change.trim() ? { draft: scrub(draft).trim(), change: scrub(change).trim() } : {}),
+});
+
+/** A cota do Cloudflare recomeça à meia-noite UTC (21h em Brasília). Aqui sai na hora do aparelho. */
+export function backAt(now = new Date()) {
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+  const time = `${next.getHours()}h${next.getMinutes() ? String(next.getMinutes()).padStart(2, '0') : ''}`;
+  return `${next.getDate() === now.getDate() ? 'hoje' : 'amanhã'} às ${time}`;
+}
+
+const TEXTS = {
+  'signed-out': 'Sua conta saiu do ar aqui. Saia e entre de novo para usar a IA.',
+  'too-long': 'O texto ficou grande demais. Encurte um pouco e tente de novo.',
+  'off-topic': 'Só consigo ajudar com receitas de confeitaria, padaria e salgados. Escreva qual você quer fazer.',
+  'bad-answer': 'A resposta não veio completa. Tente de novo.',
+  busy: 'A IA está ocupada agora. Espere um minuto e tente de novo.',
+  'not-configured': 'A IA ainda não está ligada no Fornada. O resto do app funciona normalmente.',
+  offline: 'Não consegui falar com a IA. Verifique sua internet e tente de novo.',
+};
+
+/** Aviso para a tela, a partir do código que a função devolveu. */
+export function problemText(code, now) {
+  if (code === 'my-limit') return `Você chegou ao limite de pedidos à IA de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;
+  if (code === 'quota') return `A IA chegou ao limite de uso de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;
+  return TEXTS[code] || TEXTS.busy;
+}
+
+/** Por que a IA não pode ser usada agora. '' = pode. */
+export function whyOff({ account, offline }) {
+  if (!account) return 'Para usar a IA, entre com a sua conta.';
+  return offline ? 'Sem internet, a IA não funciona. Conecte-se e tente de novo.' : '';
+}
+
+const KEY = 'marbot.ai-ok.'; // some junto com o resto quando outra pessoa entra neste aparelho
+/** A pessoa já leu o que é enviado e aceitou? Um aviso para cada assistente: 'help' | 'recipe'. */
+export function agreed(kind) {
+  try { return localStorage.getItem(KEY + kind) === '1'; } catch { return false; }
+}
+export function agree(kind) {
+  try { localStorage.setItem(KEY + kind, '1'); } catch { /* sem armazenamento: pergunta de novo na próxima vez */ }
+}

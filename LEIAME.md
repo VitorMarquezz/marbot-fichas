@@ -2,7 +2,7 @@
 
 App da confeitaria, no Windows (**Electron.js**, versão portátil) e no navegador: clientes, encomendas, agenda, fichas de custo e financeiro. Para ligar o login, veja [Contas, clientes e encomendas](#contas-clientes-e-encomendas).
 
-Ele também cadastra receitas na planilha de precificação **Claude Marbot** (Google Sheets), com leitura da receita sem IA.
+Ele também cadastra receitas na planilha de precificação **Claude Marbot** (Google Sheets), com leitura da receita sem IA. Dois assistentes com IA são opcionais: a **Ajuda** e o rascunho de receita ([seção 4](#4-assistentes-com-ia)).
 
 Na seção **Minhas receitas**, cada tipo de doce (uma aba da planilha) vira um botão no topo e as receitas aparecem em cartões que abrem com a ficha completa (ingredientes, custo, venda e lucro de cada unidade e lucro total da receita). A lista já mostra o preço e o lucro de 1 unidade. Na planilha do Google, a ficha tem a linha **LUCRO POR UNIDADE**; se as receitas antigas ainda não a tiverem, o app oferece o botão **Colocar em todas as receitas**.
 
@@ -112,9 +112,35 @@ Para testar no seu computador, acrescente `http://localhost:5173/google.html` no
 
 ## 3. Leitura das receitas
 
-**As receitas são lidas no próprio aparelho, sem IA.** O texto não é enviado a nenhum serviço de IA. Dá para colar a receita ou anexar um arquivo do Word (`.docx`) ou de texto (`.txt`). O app não lê fotos, PDF, Excel nem o Word antigo (`.doc`): abra o arquivo, copie a receita e cole.
+**A receita que você cola ou anexa é lida no próprio aparelho, sem IA.** Dá para colar a receita ou anexar um arquivo do Word (`.docx`) ou de texto (`.txt`). O app não lê fotos, PDF, Excel nem o Word antigo (`.doc`): abra o arquivo, copie a receita e cole.
 
-O app não usa IA em nenhuma tela. Os ingredientes são cadastrados e editados à mão, na lista da aba Ingredientes.
+Os ingredientes são cadastrados e editados à mão, na lista da aba Ingredientes.
+
+---
+
+## 4. Assistentes com IA
+
+### Para quem usa
+
+- **Ajuda**, no alto da tela: um chat que explica como usar o app, um passo por vez. Fica aberto ao lado enquanto você mexe nas telas. Ele só explica; não vê nem muda os seus dados.
+- **Me ajude a criar a receita**, em **Nova receita**: responda até três perguntas e receba um rascunho. Confira, corrija ou peça uma mudança, e toque em **Usar este rascunho**. A receita só é guardada no fim do caminho normal, quando você confirma.
+- **O que é enviado para a IA (Cloudflare):** o que você escrever ali e, na Ajuda, o nome da tela aberta e o aviso de erro das telas de receitas. Clientes, encomendas, dinheiro, receitas guardadas, e-mail e nome da confeitaria não vão. Não escreva dados de clientes na pergunta.
+- **Limite do dia:** 30 pedidos por conta e 220 somando todas as contas. Quando acaba, o app avisa. Volta às 21h, no horário de Brasília.
+- Nada da conversa fica guardado. É preciso ter conta e internet.
+
+### Para quem cuida do app (uma vez só)
+
+Nada disso cobra, **desde que a conta do Cloudflare esteja no plano grátis (Workers Free)**. No plano pago (Workers Paid), o que passar da cota grátis é cobrado. **Siga a ordem: o site novo vem por último.**
+
+1. **Banco:** no **SQL Editor** do Supabase, rode `supabase/migrations/013_assistente.sql`. Ela guarda só quantos pedidos cada conta fez no dia.
+2. **Cloudflare:** em **https://dash.cloudflare.com**, confira que a conta está no plano **Free**, sem Workers Paid. Abra **Workers AI → Use REST API**. Copie o **Account ID** e clique em **Create a Workers AI API Token**. A chave precisa só das permissões de Workers AI (Read e Edit). Não ligue o AI Gateway: ele pode registrar as conversas.
+3. **Supabase → Edge Functions → Secrets:** crie `CLOUDFLARE_ACCOUNT_ID` (o Account ID) e `CLOUDFLARE_AI_TOKEN` (a chave). Não mande a chave a ninguém. O `SITE_ORIGIN` é o mesmo da `google-conta`.
+4. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `assistente`, apague o exemplo, cole todo o arquivo `supabase/functions/assistente/index.ts` e clique em **Deploy function**. Nas configurações da função, desligue **Verify JWT with legacy secret**, como na `google-conta`: a própria função confere a conta de quem pede.
+5. Publique o site e, depois, gere de novo o app do Windows. Antes dos passos acima, os dois assistentes não respondem e só mostram um aviso; o resto do app funciona.
+
+Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receita. Se aparecer "A IA ainda não está ligada", veja os **Logs** da função: eles mostram só o número do erro do Cloudflare, nunca o que foi escrito.
+
+**Mudou uma tela do app?** O que a Ajuda sabe está no texto `GUIDE`, no começo de `supabase/functions/assistente/index.ts`. Atualize e publique a função de novo. O `npm test` avisa se um botão citado ali deixou de existir.
 
 ---
 
@@ -130,7 +156,7 @@ O app não usa IA em nenhuma tela. Os ingredientes são cadastrados e editados �
 
 ## Segurança
 
-- As receitas são lidas no aparelho; nenhum serviço de IA recebe o texto.
+- As receitas coladas ou anexadas são lidas no aparelho. Só o que a pessoa escrever nos assistentes com IA vai para a Cloudflare, e a chave da Cloudflare fica só nos segredos do Supabase.
 - O acesso permanente ao Google fica cifrado no servidor e nunca chega ao site nem ao app. O aparelho recebe um acesso de cerca de uma hora, guardado só na memória. O app só vê a planilha escolhida ou criada por ele e o calendário que ele criou.
 - Suas configurações ficam em `%APPDATA%\Marbot Fichas`, fora da pasta do app. Por isso, ao trocar a pasta por uma versão nova, nada se perde. Para zerar tudo, apague essa pasta.
 
@@ -195,6 +221,7 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 
 ### Bom saber
 
+- **Nome da confeitaria:** a tela **Início** cumprimenta pelo nome. O app pergunta uma vez e dá para pular. Para dizer ou trocar depois, use **Dizer o nome da confeitaria** ou **Mudar nome**, embaixo da saudação. O nome do cardápio é mudado na tela **Cardápio**.
 - **Perguntas de boas-vindas:** na primeira vez, o app faz três perguntas (onde trabalha, como vende, o que está mais difícil) e usa as respostas só para escolher os **Atalhos para você**, na tela Início. Nada fica escondido. Dá para pular, e para trocar depois use **Suas respostas**, no menu.
 - **Sua evolução**, na tela Início, compara os últimos 30 dias com os 30 anteriores: as vendas e os clientes que voltaram. As vendas contam pela data de entrega ou retirada, até hoje. A comparação só aparece quando há encomendas anotadas por tempo suficiente.
 - No plano grátis, o Supabase **pausa o projeto depois de 1 semana sem uso**. Os dados continuam lá: basta reativar no painel.

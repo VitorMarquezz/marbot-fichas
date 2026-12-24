@@ -1,7 +1,7 @@
 <div style="font-family:Arial,sans-serif;color:#23253b;max-width:720px;margin:0 auto;padding:24px 16px;line-height:1.6;font-size:16px">
 <p style="font-weight:600;font-size:14px;color:#5b3fd6;margin:0">Fornada</p>
 <h1 style="font-size:34px;line-height:1.2;margin:4px 0 8px">Política de Privacidade</h1>
-<p style="color:#595d76;margin-top:0">Em vigor desde 22 de dezembro de 2026</p>
+<p style="color:#595d76;margin-top:0">Em vigor desde 24 de dezembro de 2026</p>
 <p>O Fornada é um aplicativo de gestão para confeitarias, no navegador e no Windows. Esta página explica quais dados ele usa, para quê e onde ficam.</p>
 <h2 style="font-size:21px;margin-top:28px">Dados da sua conta Google</h2>
 <p>Você entra no Fornada com a sua conta Google. O app recebe a sua identificação: o e-mail e o código da conta, usados para abrir a sua conta do Fornada. A senha é digitada só na página do Google.</p>
@@ -22,10 +22,21 @@
 <h2 style="font-size:21px;margin-top:28px">Dados que você cadastra no Fornada</h2>
 <p>Para o app funcionar, guardamos os seus dados de acesso (o e-mail e o código da sua conta Google; contas mais antigas podem ter também o nome e o endereço da foto do perfil) e o que você cadastra: clientes (nome, contato e endereço), encomendas, vendas, gastos e o extrato do banco que você trouxer por arquivo. Esses dados ficam no Supabase, o serviço de banco de dados que o app usa. Cada confeitaria só vê os próprios dados.</p>
 <p>Na primeira vez, o app faz três perguntas opcionais: onde você trabalha, como vende e o que está mais difícil. As respostas ficam no cadastro da sua conta e servem só para escolher os atalhos da tela Início. Dá para pular, e dá para trocar ou retirar as respostas depois, no menu, em Suas respostas.</p>
+<p>O app também pergunta o nome da confeitaria, para cumprimentar você. Dá para pular e para mudar depois, na tela Início. O nome fica junto do cadastro do seu negócio, no Supabase.</p>
 <p>O cardápio é a exceção, e só se você o colocar no ar: quem tiver o link vê o nome da confeitaria, o recado, o WhatsApp e os produtos à mostra, com fotos e preços. As fotos ficam no Supabase, num endereço que abre sem senha. Clientes, encomendas e valores do seu caixa não aparecem no cardápio. Quem abre o link não precisa de conta, e o app não pede os dados dessa pessoa.</p>
 <p>Ao cadastrar um cliente, guarde só o necessário para atender a encomenda.</p>
 <h2 style="font-size:21px;margin-top:28px">Leitura de receitas</h2>
-<p>As receitas são lidas no próprio aparelho. O app não usa inteligência artificial e não envia os seus dados a serviços de IA.</p>
+<p>A receita que você cola ou anexa é lida no próprio aparelho, sem inteligência artificial (IA).</p>
+<h2 style="font-size:21px;margin-top:28px">Assistentes com inteligência artificial</h2>
+<p>O Fornada tem dois assistentes com IA, e os dois são opcionais: a <strong>Ajuda</strong>, que explica como usar o app, e o <strong>rascunho de receita</strong>, em Nova receita. Antes do primeiro uso de cada um, o app mostra o que é enviado e pede o seu ok.</p>
+<ul>
+<li><strong>Na Ajuda, são enviados:</strong> a sua pergunta, as últimas mensagens da conversa aberta e o nome da tela em que você está. Nas telas de receitas, vai também o aviso de erro que estiver aparecendo.</li>
+<li><strong>No rascunho de receita, são enviados:</strong> o doce, os ingredientes e a quantidade que você escrever, e o rascunho, quando você pede uma mudança.</li>
+<li><strong>Não são enviados:</strong> seus clientes, encomendas, dinheiro, receitas guardadas, o nome da confeitaria, o seu e-mail nem o código da sua conta. O app tenta retirar e-mails, telefones, CPF e CNPJ do que você escreve, mas não reconhece nomes. Por isso, não escreva dados de clientes nem senhas.</li>
+<li><strong>Para quem:</strong> o texto passa pelo servidor do Fornada (Supabase) e vai para a Cloudflare, que faz a IA funcionar e pode processá-lo fora do Brasil. Segundo a documentação da Cloudflare, consultada em 24 de dezembro de 2026, ela não guarda o texto nem o usa para treinar a IA.</li>
+<li><strong>O que fica guardado:</strong> o Fornada não guarda as perguntas, as respostas nem os rascunhos. A conversa some quando você fecha a Ajuda. No servidor fica só quantos pedidos a sua conta fez no dia, para respeitar o limite de uso.</li>
+</ul>
+<p>A IA pode errar e não faz mudanças na sua conta. Você confere e decide o que usar.</p>
 <h2 style="font-size:21px;margin-top:28px">Como desconectar e apagar</h2>
 <ul>
 <li><strong>Google:</strong> no fim da tela Minhas receitas, clique em Desconectar. O app apaga a cópia do aparelho e o acesso guardado no servidor, e pede ao Google para retirar a autorização. Também dá para retirar em myaccount.google.com/connections. A planilha continua sendo sua. Para o Google Agenda, clique em desligar na tela Agenda; para apagar o que já foi enviado, apague o calendário do Fornada no Google Agenda.</li>

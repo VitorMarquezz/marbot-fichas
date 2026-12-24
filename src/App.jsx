@@ -3,11 +3,12 @@ import RecipeStep from './components/RecipeStep.jsx';
 import SheetBrowser from './components/SheetBrowser.jsx';
 import QuestionDeck from './components/QuestionDeck.jsx';
 import ReviewStep from './components/ReviewStep.jsx';
+import HelpChat from './components/HelpChat.jsx';
 import CrmSection from './components/CrmSection.jsx';
 import ConnectSheet from './components/ConnectSheet.jsx';
 import SheetLink from './components/SheetLink.jsx';
 import { PublishStep, ResultStep } from './components/PublishStep.jsx';
-import { IconAlert, IconMenu, IconX } from './components/Icons.jsx';
+import { IconAlert, IconHelp, IconMenu, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
 import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, readGoogle, refreshGoogle, signOutGoogle } from './lib/google.js';
@@ -17,7 +18,8 @@ import { readIngredients } from './lib/localParser.js';
 import { buildQuestions, fillAnswers, openQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
 import { toNum } from './lib/number.js';
 import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
-import { sheetLink, supabase } from './lib/account.js';
+import { nameSkipped, sheetLink, supabase } from './lib/account.js';
+import { context, whyOff } from './lib/assistant.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 import Welcome, { useWelcome } from './components/Welcome.jsx';
@@ -67,6 +69,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [offline, setOfflineState] = useState(isOffline());
   const [prefetched, setPrefetched] = useState(false);
   const [openRecipe, setOpenRecipe] = useState(null); // receita para abrir em Minhas receitas: { tab, name, edit }
+  const [helpOpen, setHelpOpen] = useState(false); // chat de ajuda; fechar descarta a conversa
+  const [shop, setShop] = useState(''); // nome da confeitaria, para a saudação
+  const [skippedName, setSkippedName] = useState(() => nameSkipped.read(account));
   const attempt = useRef({}); // onde a última tentativa de gravação parou (evita ficha duplicada ao tentar de novo)
 
   const searching = useRef(false);
@@ -228,6 +233,11 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     return list;
   }
 
+  function skipName() {
+    setSkippedName(true);
+    if (account && !demo) nameSkipped.write().catch(() => { /* sem conexão: pergunta de novo na próxima vez */ });
+  }
+
   const wipeHistory = () => setHistory(clearHistory());
 
   async function analyze() {
@@ -360,6 +370,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     </div>
   );
 
+  const aiOff = whyOff({ account, offline });
   const stepIndex = STEP_LABELS.findIndex(([k]) => k === (step === 'publish' ? 'done' : step));
   const tabUrl = demo ? null : (sheetId, row) => `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit#gid=${sheetId}${row ? `&range=B${row}` : ''}`;
   const sheetUrl = !demo && result ? `https://docs.google.com/spreadsheets/d/${settings.spreadsheetId}/edit#gid=${result.sheetId}&range=B${result.startRow}` : null;
@@ -390,6 +401,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
               <span className={`status ${sheetsOk ? 'ok' : 'off'}`}>{sheetsOk ? (catalog?.title || 'Planilha conectada') : 'Planilha desconectada'}</span>
             </>
           )}
+          <button className="btn small help-open" aria-expanded={helpOpen} onClick={() => setHelpOpen((v) => !v)}><IconHelp /> Ajuda</button>
         </div>
       </header>
 
@@ -404,7 +416,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. Dá para consultar tudo, mas as mudanças ficam bloqueadas até a conexão voltar.
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} onShopName={setShop} nameSkipped={skippedName} onSkipName={skipName} />}
 
       {SHEET_VIEWS.includes(view) && (
         <main className="main">
@@ -485,6 +497,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
             demo={demo}
             onSample={() => setText(SAMPLE_RECIPE)}
             ready={sheetsOk}
+            aiOff={aiOff}
           />
         )}
 
@@ -513,7 +526,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       </>)}
       </div>
       <BottomNav view={view} crm={!!crm} onGo={go} onMenu={() => setMenuOpen(true)} />
-
+      {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }

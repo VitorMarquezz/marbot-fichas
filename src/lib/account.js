@@ -2,6 +2,7 @@
 import { createClient } from '@supabase/supabase-js';
 import { acceptGoogle, connectGoogle, enableGoogle, finishLogin, forgetGoogle, googleReady, isDesktop, loginAgain, setGoogleEmail, startLogin } from './google.js';
 import { isNetworkError } from './net.js';
+import { problemText } from './assistant.js';
 
 const url = String(import.meta.env?.VITE_SUPABASE_URL || '').trim();
 const key = String(import.meta.env?.VITE_SUPABASE_KEY || '').trim();
@@ -113,6 +114,25 @@ export const savedAnswers = {
   read: async () => check(await supabase.auth.getUser()).user?.user_metadata?.welcome || null,
   write: async (answers) => { check(await supabase.auth.updateUser({ data: { welcome: answers } })); },
 };
+
+/** A pessoa preferiu não dizer o nome da confeitaria: não pergunta de novo em nenhum aparelho. O nome em si fica na empresa (ver shop.js). */
+export const nameSkipped = {
+  read: (user) => user?.user_metadata?.shop_name_skipped === true,
+  write: async () => { check(await supabase.auth.updateUser({ data: { shop_name_skipped: true } })); },
+};
+
+/**
+ * Pede um texto à IA pela função do Supabase. O que vai em `body` está em assistant.js.
+ * @returns {Promise<string>} o erro já vem com o aviso pronto para a tela
+ */
+export async function askAssistant(body, signal) {
+  const { data, error } = await supabase.functions.invoke('assistente', { body, signal });
+  if (!error && typeof data?.text === 'string' && data.text) return data.text;
+  if (error && error.name !== 'FunctionsHttpError') throw new Error(problemText('offline'));
+  const answer = error ? await error.context.json().catch(() => ({})) : {};
+  // função ainda não publicada: o Supabase responde 404, sem o nosso código
+  throw new Error(problemText(typeof answer.error === 'string' ? answer.error : error?.context?.status === 404 ? 'not-configured' : 'busy'));
+}
 
 /** Sem internet, a conta que já estava aberta neste aparelho continua valendo (só para consulta). */
 export function savedUser() {

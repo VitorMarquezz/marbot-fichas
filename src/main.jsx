@@ -4,6 +4,7 @@ import { requestedMenu } from './lib/menu.js';
 import './styles.css';
 import './crm.css';
 import './layout.css';
+import './assistant.css';
 
 // o link do cardápio é aberto por clientes sem conta: carrega só a página dele, sem o app nem o login
 const screen = requestedMenu(window.location.search) ? import('./components/MenuPage.jsx') : import('./Root.jsx');
