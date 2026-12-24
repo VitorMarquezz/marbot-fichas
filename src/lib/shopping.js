@@ -1,0 +1,189 @@
+// Lista de compras e estoque: contas sem tela, sem planilha e sem banco.
+// O caminho é sempre o mesmo: encomenda → receita ligada a cada produto → ingredientes da ficha. Quando falta um dado, o app pede para conferir; nunca chuta.
+import { addDays, byDue, dateBr, findRecipe, isoDate } from './crm.js';
+import { qtyFmt } from './costs.js';
+import { norm } from './match.js';
+import { toNum } from './number.js';
+
+const near = (n) => Math.round(n * 1000) / 1000; // some com o resto da conta de vírgula
+export const keyOf = (x) => `${x.kind}:${norm(x.name)}`;
+export const amountText = (n, unit) => `${qtyFmt(n)}${unit ? ` ${unit}` : ''}`;
+
+/** Ingredientes e embalagens da planilha num formato só. Embalagem pode ser em unidades ou metros: a planilha não diz, então fica sem medida. */
+export const kitchenItems = (catalog) => [
+  ...catalog.ingredients.map((x) => ({ kind: 'ing', name: x.name, unit: x.unit || '', pack: toNum(x.pack), price: toNum(x.price) })),
+  ...catalog.packaging.map((x) => ({ kind: 'pack', name: x.name, unit: '', pack: toNum(x.qty), price: toNum(x.price) })),
+];
+
+/** Quantas vezes a receita é feita para um produto da encomenda, ou o motivo de não dar para saber. */
+export function batches(item, recipe) {
+  const link = item.recipe;
+  if (link === undefined) return { problem: 'escolha a receita usada' };
+  if (!recipe) return { problem: `não achei a receita “${link.name}” na planilha` };
+  if (!(toNum(item.qty) > 0)) return { problem: 'escreva a quantidade' };
+  if (link.per === 'all') return { times: toNum(item.qty) };
+  if (!(toNum(link.per) > 0)) return { problem: 'diga quanto da receita vai em cada 1' };
+  if (!(toNum(recipe.yieldUnits) > 0)) return { problem: `a receita “${recipe.name}” não diz quantas unidades rende` };
+  return { times: toNum(item.qty) * toNum(link.per) / toNum(recipe.yieldUnits) };
+}
+
+/**
+ * O que uma encomenda usa. Produto marcado "Sem receita" não entra na conta nem no aviso de falta: foi escolha dela.
+ * @returns {{uses:{kind,name,unit,amount,product,qty}[], review:{product:string, text:string}[], skipped:string[]}}
+ */
+export function orderUsage(order, recipes, items) {
+  const known = new Map(items.map((x) => [keyOf(x), x]));
+  const uses = [];
+  const review = [];
+  const skipped = [];
+  for (const item of order.items || []) {
+    if (item.recipe === null) { skipped.push(item.name); continue; }
+    const recipe = findRecipe(recipes, item.recipe);
+    const { times, problem } = batches(item, recipe);
+    if (problem) { review.push({ product: item.name, text: problem }); continue; }
+    for (const [kind, lines] of [['ing', recipe.ingredients], ['pack', recipe.packaging]]) {
+      for (const l of (lines || []).filter((x) => x.type === 'item')) {
+        const found = known.get(keyOf({ kind, name: l.name }));
+        if (!(toNum(l.qty) > 0)) { review.push({ product: item.name, text: `“${l.name}” está sem quantidade na receita` }); continue; }
+        if (!found) { review.push({ product: item.name, text: `“${l.name}” não está na sua lista de ingredientes e embalagens` }); continue; }
+        uses.push({ kind, name: found.name, unit: found.unit, amount: toNum(l.qty) * times, product: item.name, qty: toNum(item.qty) });
+      }
+    }
+    if (!(recipe.ingredients || []).some((x) => x.type === 'item')) review.push({ product: item.name, text: `a receita “${recipe.name}” está sem ingredientes` });
+  }
+  return { uses, review, skipped };
+}
+
+const sumByItem = (uses) => {
+  const map = new Map();
+  uses.forEach((u) => {
+    const key = keyOf(u);
+    const line = map.get(key) || { key, kind: u.kind, name: u.name, unit: u.unit, need: 0, uses: [] };
+    line.need += u.amount;
+    line.uses.push(u);
+    map.set(key, line);
+  });
+  return [...map.values()].map((l) => ({ ...l, need: near(l.need) }));
+};
+
+/** Encomendas que ainda vão ser feitas no período. Orçamento não conta; a pronta já gastou os ingredientes. */
+export const toMake = (orders, from, to) => orders.filter((o) => o.status === 'confirmada' && o.due_date >= from && o.due_date <= to).sort(byDue);
+
+/**
+ * Tudo o que as encomendas do período pedem, somado por ingrediente, com a conta aberta em `uses`.
+ * @returns {{orders:object[], lines:object[], review:{order, product, text}[], skipped:string[]}}
+ */
+export function weekNeeds(orders, recipes, items, { from, to }) {
+  const list = toMake(orders, from, to);
+  const each = list.map((order) => ({ order, ...orderUsage(order, recipes, items) }));
+  const info = new Map(items.map((x) => [keyOf(x), x]));
+  return {
+    orders: list,
+    lines: sumByItem(each.flatMap((e) => e.uses.map((u) => ({ ...u, order: e.order })))).map((l) => ({ ...l, pack: info.get(l.key).pack, price: info.get(l.key).price })).sort((a, b) => a.kind.localeCompare(b.kind) || a.name.localeCompare(b.name, 'pt-BR')),
+    review: each.flatMap((e) => e.review.map((r) => ({ ...r, order: e.order }))),
+    skipped: [...new Set(each.flatMap((e) => e.skipped))],
+  };
+}
+
+/** Falta = precisa + mínimo que ela quer manter − tem. O pacote é sempre inteiro. */
+export function toBuy({ need, min = 0, have = 0, pack = 0 }) {
+  const missing = near(Math.max(0, need + min - have));
+  return { missing, packs: pack > 0 ? Math.ceil(near(missing / pack)) : null };
+}
+
+/**
+ * Linhas da lista: junta o que falta das encomendas, o estoque acompanhado e o que a pessoa mudou à mão.
+ * `edits[key]` = { have, packs, off }: o texto que ela digitou, ou o item que tirou.
+ * Item do estoque abaixo do mínimo entra mesmo sem encomenda. Estoque com outra medida não é descontado (`clash`).
+ */
+export function shoppingLines(needs, stock, items, edits = {}) {
+  const tracked = new Map(stock.map((s) => [keyOf(s), s]));
+  const info = new Map(items.map((x) => [keyOf(x), x]));
+  const low = stock.filter((s) => s.min_qty > 0 && s.balance < s.min_qty && info.has(keyOf(s)) && !needs.some((l) => l.key === keyOf(s)))
+    .map((s) => { const i = info.get(keyOf(s)); return { key: keyOf(s), kind: i.kind, name: i.name, unit: i.unit, pack: i.pack, price: i.price, need: 0, uses: [] }; });
+  return [...needs, ...low].map((l) => {
+    const s = tracked.get(l.key);
+    const clash = !!s && norm(s.unit) !== norm(l.unit);
+    const mine = s && !clash;
+    const edit = edits[l.key] || {};
+    const typed = edit.have !== undefined && String(edit.have).trim() !== '';
+    const have = typed ? Math.max(0, toNum(edit.have)) : mine ? Math.max(0, s.balance) : 0;
+    const min = mine ? s.min_qty : 0;
+    const { missing, packs } = toBuy({ ...l, min, have });
+    const buy = edit.packs !== undefined && String(edit.packs).trim() !== '' ? Math.max(0, toNum(edit.packs)) : packs ?? missing;
+    return { ...l, stockId: mine ? s.id : null, clash, have, min, missing, suggested: packs ?? missing, buy, off: !!edit.off, cost: l.pack > 0 ? buy * l.price : 0 };
+  });
+}
+
+/** "2 pacotes de 500 g" ou a quantidade, quando a planilha não diz o tamanho do pacote. */
+export const buyText = (l) => (l.pack > 0 ? `${qtyFmt(l.buy)} ${l.buy === 1 ? 'pacote' : 'pacotes'} de ${amountText(l.pack, l.unit)}` : amountText(l.buy, l.unit));
+
+/** Só o que vai ser comprado, sem nome de cliente nem preço: a lista pode ir para outra pessoa. */
+export function listText(lines, extras, { from, to }) {
+  const rows = [...lines.filter((l) => !l.off && l.buy > 0).map((l) => `${l.name}: ${buyText(l)}`), ...extras.map((x) => x.text)];
+  return [`Lista de compras (${dateBr(from).slice(0, 5)} a ${dateBr(to).slice(0, 5)})`, ...rows.map((r) => `- ${r}`)].join('\n');
+}
+
+// ---------- estoque ----------
+// Tem agora = soma do que foi lançado (o que está na prateleira). O previsto fica sempre separado, e só vira baixa quando ela confirma.
+
+const DAYS_BACK = 14;
+const since = (s) => isoDate(new Date(s.created_at));
+
+/**
+ * Encomendas já feitas, que usam algo do estoque e ainda não tiveram baixa.
+ * Só conta encomenda a partir do dia em que o item entrou no estoque: o que foi antes já não estava na prateleira.
+ */
+export function pendingWriteOffs(orders, stock, done, recipes, items, today = isoDate()) {
+  const tracked = new Map(stock.map((s) => [keyOf(s), s]));
+  return orders.filter((o) => (o.status === 'pronta' || o.status === 'entregue') && o.due_date >= addDays(today, -DAYS_BACK) && !done.includes(o.id)).sort(byDue)
+    .map((order) => {
+      const { uses, review } = orderUsage(order, recipes, items);
+      const lines = sumByItem(uses).flatMap((l) => { const s = tracked.get(l.key); return s && norm(s.unit) === norm(l.unit) && order.due_date >= since(s) ? [{ item: s.id, name: s.name, unit: s.unit, qty: l.need }] : []; });
+      return { order, lines, review };
+    }).filter((x) => x.lines.length);
+}
+
+/**
+ * Cada item com o que tem agora e o que vai sobrar depois das encomendas confirmadas (e das prontas que ainda não tiveram baixa).
+ * `low`: 'now' = já está abaixo do mínimo ou zerado; 'soon' = vai ficar.
+ */
+export function stockForecast(orders, stock, pending, recipes, items, today = isoDate()) {
+  const uses = sumByItem(toMake(orders, today, '9999-12-31').flatMap((o) => orderUsage(o, recipes, items).uses));
+  return stock.map((s) => {
+    const use = uses.find((u) => u.key === keyOf(s));
+    const clash = !!use && norm(use.unit) !== norm(s.unit);
+    const waiting = near(pending.reduce((a, p) => a + p.lines.filter((l) => l.item === s.id).reduce((b, l) => b + l.qty, 0), 0));
+    const planned = use && !clash ? use.need : 0;
+    const after = near(s.balance - waiting - planned);
+    const short = (n) => n < s.min_qty || n < 0;
+    return { ...s, balance: near(s.balance), waiting, planned, after, clash, low: short(s.balance) || (s.balance <= 0 && s.min_qty > 0) ? 'now' : short(after) ? 'soon' : '' };
+  });
+}
+
+const MOVE = { compra: 'Compra', producao: 'Usado em encomenda', perda: 'Perda', contagem: 'Contagem' };
+/** Movimentações com o que dá para desfazer: depois de uma contagem, o que veio antes já está dentro dela. */
+export function moveLines(moves, stock, orders, clients) {
+  const items = new Map(stock.map((s) => [s.id, s]));
+  const names = new Map(clients.map((c) => [c.id, c.name]));
+  const locked = (m) => moves.some((c) => c.kind === 'contagem' && !c.undone_at && c.seq > m.seq
+    && moves.some((x) => x.item_id === c.item_id && x.seq < c.seq && (x.id === m.id || (m.kind === 'producao' && m.order_id && x.order_id === m.order_id && !x.undone_at))));
+  return moves.filter((m) => items.has(m.item_id) && !(m.kind === 'producao' && !m.qty)).map((m) => {
+    const s = items.get(m.item_id);
+    const order = m.order_id && orders.find((o) => o.id === m.order_id);
+    const who = order && names.get(order.client_id);
+    const qty = near(m.qty);
+    return {
+      id: m.id, at: m.created_at, undone: !!m.undone_at, canUndo: !m.undone_at && !locked(m),
+      text: `${s.name}: ${MOVE[m.kind]}${who ? ` de ${who}` : ''}, ${m.kind === 'contagem' && !qty ? 'sem diferença' : `${qty > 0 ? '+' : '−'}${amountText(Math.abs(qty), s.unit)}`}${m.note ? ` (${m.note})` : ''}`,
+    };
+  });
+}
+
+/** Item novo do estoque ou o motivo de não dar para salvar. */
+export function stockProblem(row, stock) {
+  if (!row.name) return 'Escolha o ingrediente.';
+  if (stock.some((s) => s.id !== row.id && keyOf(s) === keyOf(row))) return 'Este item já está no estoque.';
+  if (!(row.min_qty >= 0)) return 'Confira a quantidade do aviso.';
+  return '';
+}

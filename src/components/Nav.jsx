@@ -1,9 +1,9 @@
 import { useEffect } from 'react';
 import logo from '../assets/logo.svg';
-import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconExit, IconFile, IconHome, IconJar, IconMenu, IconPencil, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
+import { IconBag, IconBook, IconCake, IconCart, IconCalendar, IconCoins, IconExit, IconFile, IconHome, IconJar, IconMenu, IconPencil, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
 
 const CRM = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers]];
-const SERVICE = [...CRM, ['menu', 'Cardápio', IconCake]]; // no celular, o cardápio fica só no Menu: a barra de baixo já está cheia
+const SERVICE = [...CRM, ['menu', 'Cardápio', IconCake], ['shopping', 'Compras e estoque', IconCart]]; // no celular, os dois ficam só no Menu: a barra de baixo já está cheia
 const COSTS = [['sheet', 'Minhas receitas', IconSheet], ['ingredients', 'Ingredientes', IconJar], ['params', 'Como calculo o preço', IconCoins], ['new', 'Nova receita', IconBook], ['finance', 'Dinheiro', IconWallet]];
 const MINE = [['data', 'Meus dados', IconFile]];
 const GUEST = COSTS.filter(([k]) => k !== 'finance'); // sem conta não há Dinheiro

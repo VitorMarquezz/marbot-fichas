@@ -10,19 +10,21 @@ import MenuLookForm from './MenuLookForm.jsx';
 import MenuView, { MenuForm, MenuItemForm } from './MenuView.jsx';
 import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
+import ShoppingView from './ShoppingView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
 import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, savedNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, onShopName, onUse, nameSkipped, onSkipName }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
   const [done, setDone] = useState(null); // aviso do que acabou de mudar: { text, undo }; só com `undo` aparece "Desfazer"
   const [startStage, setStartStage] = useState(''); // etapa pedida por um link ("Ver orçamentos"): vale só para a próxima abertura de Encomendas
   const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
+  const [shop, setShop] = useState({ days: 7, edits: {}, extras: [] }); // lista de compras em andamento: não se perde ao trocar de tela
   const loadedAt = useRef(0);
   const writes = useRef(0); // uma leitura iniciada antes de uma gravação não pode apagar o resultado dela
 
@@ -123,6 +125,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'orders' && <OrdersView {...shared} startStage={startStage} />}
           {view === 'clients' && <ClientsView {...shared} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
+          {view === 'shopping' && <ShoppingView {...shared} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {done && (

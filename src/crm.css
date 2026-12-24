@@ -229,3 +229,27 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .big-photo p { padding: 60px 40px; }
 .big-photo .icon-btn { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; background: var(--card); }
 .menu-pick:has(.menu-pic) { align-items: flex-start; }
+
+/* compras e estoque */
+.shopping .shop-tabs { max-width: 360px; margin-bottom: 14px; }
+.shopping .panel > .inline, .shop-line .inline { flex-wrap: wrap; }
+.shop-period { display: grid; gap: 8px; margin-bottom: 14px; }
+.shop-list, .shop-extras, .shop-math { list-style: none; margin: 0; padding: 0; }
+.shop-line { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; justify-items: start; padding: 14px 0; border-top: 1px solid var(--line); }
+.shop-line:first-child { border-top: 0; }
+.shop-line p { margin: 0; }
+.shop-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; flex-wrap: wrap; }
+.shop-line .shop-head { flex-wrap: nowrap; }
+.shop-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr)); gap: 12px; width: 100%; max-width: 640px; }
+.shop-fields .field { margin: 0; align-content: start; }
+.shop-math { width: 100%; max-width: 640px; }
+.shop-math li, .shop-extras li { display: flex; justify-content: space-between; gap: 12px; padding: 5px 0; }
+.shop-math b { white-space: nowrap; }
+.shop-math li:last-child { border-top: 1px solid var(--line); }
+.shop-extras li { align-items: center; border-top: 1px solid var(--line); }
+.shop-add { display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap; }
+.shop-add input { flex: 1 1 200px; min-width: 0; }
+.stock-now { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 0; }
+.stock-now dt { font-size: 12.5px; color: var(--ink-3); }
+.stock-now dd { margin: 0; font-weight: 700; }
+.log-list .undone { opacity: 0.6; }

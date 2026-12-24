@@ -16,6 +16,7 @@ export const IconMenu = (p) => (<svg {...base} {...p}><path d="M4 6h16M4 12h16M4
 export const IconHome = (p) => (<svg {...base} {...p}><path d="M4 11 12 4l8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg>);
 export const IconCalendar = (p) => (<svg {...base} {...p}><rect x="4" y="5" width="16" height="16" rx="2" /><path d="M4 10h16M8 3v4M16 3v4" /></svg>);
 export const IconBag = (p) => (<svg {...base} {...p}><path d="M6 8h12l1 12H5z" /><path d="M9 8V7a3 3 0 0 1 6 0v1" /></svg>);
+export const IconCart = (p) => (<svg {...base} {...p}><path d="M3 4h2l2.4 11h10.2L20 8H6" /><circle cx="9" cy="19" r="1.4" /><circle cx="16" cy="19" r="1.4" /></svg>);
 export const IconCake = (p) => (<svg {...base} {...p}><path d="M4 21h16M5 21v-8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v8M5 16c2.300 1.500 4.700 1.500 7 0s4.700-1.500 7 0M12 11V7M12 4v.01" /></svg>);
 export const IconUsers = (p) => (<svg {...base} {...p}><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.2a6.5 6.5 0 0 1 3.5 5.8" /></svg>);
 export const IconBook = (p) => (<svg {...base} {...p}><path d="M5 5a2 2 0 0 1 2-2h12v18H7a2 2 0 0 1-2-2zM5 17h14M12 7v6M9 10h6" /></svg>);

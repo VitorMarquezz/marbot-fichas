@@ -490,3 +490,61 @@ test('017: tamanhos e mais fotos chegam ao link, sem preço quando ela esconde',
   for (const bad of [{}, [{ label: '', price_cents: 1 }], [{ label: 'P' }], [{ label: 'P', price_cents: -1 }], [{ label: 'P', price_cents: '9' }], [{ label: 'P', price_cents: 1.5 }], ['P'], Array(9).fill({ label: 'P', price_cents: 1 })]) await assert.rejects(set(bad), /menu_items_sizes_check/, JSON.stringify(bad));
   for (const bad of [[`${B}/${i.id}.jpg`], ['https://exemplo.com/x.jpg'], Array(5).fill(extra)]) await assert.rejects(as(A, 'update menu_items set photos = $1', [bad]), /menu_items_photos_check/);
 });
+
+test('018: o estoque é a soma das movimentações, sem lançar duas vezes e sem outra conta alcançar', async () => {
+  const as = await database();
+  const uid = () => crypto.randomUUID();
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
+  const [o] = await as(A, "insert into orders (client_id, due_date, status, items) values ($1, '2026-12-24', 'pronta', '[]') returning id", [c.id]);
+  const [i] = await as(A, "insert into stock_items (name, unit, min_qty) values ('Chocolate', 'g', 500) returning id");
+  const [j] = await as(A, "insert into stock_items (name, unit) values ('Ovos', 'un.') returning id");
+  await assert.rejects(as(A, "insert into stock_items (name) values (' chocolate ')"), /unique/);
+  const move = (u, kind, qty, id = uid(), item = i.id) => as(u, 'select stock_move($1, $2, $3, $4)', [id, item, kind, qty]);
+  const stock = async (u = A) => (await as(u, 'select stock() as s'))[0].s;
+  const has = async () => (await stock()).items.map((x) => Number(x.balance));
+
+  await move(A, 'contagem', 300);
+  const buy = uid();
+  await move(A, 'compra', 1000, buy); await move(A, 'compra', 1000, buy); // repetido por causa da conexão
+  await move(A, 'perda', 50);
+  assert.deepEqual(await has(), [1250, 0]);
+  await move(A, 'contagem', 1200);
+  assert.deepEqual(await has(), [1200, 0]);
+  await assert.rejects(as(A, 'select stock_undo($1)', [buy]), /contou o estoque/);
+  for (const [kind, qty] of [['compra', 0], ['compra', -1], ['perda', -5], ['contagem', -1], ['producao', 5], ['compra', null]]) await assert.rejects(move(A, kind, qty), /inválida/, `${kind} ${qty}`);
+
+  // baixa da encomenda: uma vez só, e desfazer devolve a encomenda inteira
+  const off = (u, list) => as(u, 'select stock_write_off($1, $2::jsonb)', [o.id, JSON.stringify(list)]);
+  const list = [{ item: i.id, qty: 200 }, { item: j.id, qty: 3 }];
+  await off(A, list); await off(A, list);
+  assert.deepEqual(await has(), [1000, -3]);
+  assert.deepEqual((await stock()).done, [o.id]);
+  await assert.rejects(off(A, []), /Nada para/);
+  await as(A, 'select stock_undo($1)', [(await stock()).moves[0].id]);
+  assert.deepEqual(await has(), [1200, 0]);
+  assert.deepEqual((await stock()).done, []);
+  await off(A, [{ item: i.id, qty: 0 }]); // conferida, sem gastar este item
+  assert.deepEqual([await has(), (await stock()).done], [[1200, 0], [o.id]]);
+
+  // só pelas funções, e cada empresa no seu
+  await assert.rejects(as(A, 'update stock_moves set qty = 1'), /permission denied/);
+  await assert.rejects(as(A, 'delete from stock_moves'), /permission denied/);
+  await assert.rejects(as(A, "insert into stock_moves (org_id, item_id, kind, qty) values ($1, $2, 'compra', 1)", [c.org_id, i.id]), /permission denied/);
+  await assert.rejects(as(A, 'delete from stock_items'), /permission denied/);
+  assert.deepEqual(await stock(B), { items: [], moves: [], done: [] });
+  await assert.rejects(move(B, 'compra', 1), /não encontrado/);
+  await assert.rejects(off(B, list), /não encontrada/);
+  await as(B, 'select stock_undo($1)', [(await stock()).moves[0].id]);
+  assert.deepEqual((await stock()).done, [o.id]);
+  await assert.rejects(as(null, 'select stock()'), /permission denied/);
+
+  // apagar a encomenda de vez não muda o que já saiu da prateleira
+  await as(A, "select stock_undo($1)", [(await stock()).moves[0].id]);
+  await off(A, [{ item: i.id, qty: 200 }]);
+  await as(A, 'delete from orders'); await as(A, "select purge_record('orders', $1)", [o.id]);
+  assert.deepEqual(await has(), [1000, 0]);
+  // parar de acompanhar tira da lista e deixa pôr de novo
+  await as(A, 'update stock_items set deleted_at = now() where id = $1', [i.id]);
+  await as(A, "insert into stock_items (name, unit) values ('Chocolate', 'g')");
+  assert.equal((await stock()).items.length, 2);
+});

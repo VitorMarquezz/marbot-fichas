@@ -57,7 +57,8 @@ export default function DataView({ store, readOnly, reload, ...data }) {
       ['Extrato do banco', async () => table('extrato', bankTable(await store.lines(EVER), data.categories))],
     ] : []),
   ];
-  const whole = async () => download(file('completo', 'json'), wholeCopy(data, data.cash_entries ? await store.lines(EVER) : [], await store.trash().catch((e) => { if (e.outdated) return null; throw e; })), 'application/json');
+  const older = (e) => { if (e.outdated) return null; throw e; }; // banco sem a tabela: a cópia sai sem essa parte
+  const whole = async () => download(file('completo', 'json'), wholeCopy(data, data.cash_entries ? await store.lines(EVER) : [], await store.trash().catch(older), await store.stock().catch(older)), 'application/json');
 
   const trash = more ? [...more.deleted.orders.map((row) => ({ table: 'orders', row })), ...more.deleted.clients.map((row) => ({ table: 'clients', row }))].sort((a, b) => b.row.deleted_at.localeCompare(a.row.deleted_at)) : [];
   const lines = more ? historyLines(more.log, { ...data, deleted: more.deleted }) : [];

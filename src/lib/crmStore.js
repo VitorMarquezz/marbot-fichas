@@ -98,6 +98,20 @@ export class CrmStore {
   async purge(table, id) { assertOnline(); await this.run(this.db.rpc('purge_record', { p_table: table, p_id: id })); }
   history() { return this.run(this.db.from('audit_log').select('id, entity, entity_id, action, before, after, created_at').in('entity', ['clients', 'orders']).order('id', { ascending: false }).limit(60)); }
 
+  // ---------- estoque (migração 018) ----------
+  /** @returns {Promise<{items:object[], moves:object[], done:string[]}>} */
+  async stock() { return this.run(this.db.rpc('stock')); }
+  async saveStockItem(row) {
+    assertOnline();
+    const { error } = await this.db.from('stock_items').upsert(row);
+    if (error?.code === '23505') throw new Error('Este item já está no estoque.');
+    if (error) await this.run({ error });
+  }
+  /** `id` nasce na tela: tentar de novo depois de uma queda da conexão não lança duas vezes. */
+  async stockMove({ id, item, kind, qty, note = '' }) { assertOnline(); await this.run(this.db.rpc('stock_move', { p_id: id, p_item: item, p_kind: kind, p_qty: qty, p_note: note })); }
+  async stockWriteOff(order, lines) { assertOnline(); await this.run(this.db.rpc('stock_write_off', { p_order: order, p_lines: lines })); }
+  async stockUndo(id) { assertOnline(); await this.run(this.db.rpc('stock_undo', { p_id: id })); }
+
   // ---------- fotos do cardápio (pasta pública "cardapio", migração 007) ----------
   get photoBase() { return new URL(this.db.storage.from('cardapio').getPublicUrl('x').data.publicUrl).origin; }
 
@@ -155,7 +169,7 @@ export class DemoCrmStore {
   constructor() {
     const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
     const order = (id, client, n, status, items, x = {}) => ({
-      id, client_id: client, status, due_date: isoDate(day(n)), due_time: null, items: items.map(([name, qty, price]) => ({ name, qty, price })),
+      id, client_id: client, status, due_date: isoDate(day(n)), due_time: null, items: items.map(([name, qty, price, recipe]) => ({ name, qty, price, ...(recipe && { recipe }) })),
       deleted_at: null, photo: '', delivery: false, address: '', delivery_fee: 0, deposit: 0, balance_paid: false, notes: '', deposit_on: isoDate(day(Math.min(n, 0) - 3)), balance_on: x.balance_paid ? isoDate(day(n)) : null, ...x,
     });
     const client = (id, name, whatsapp, x = {}) => ({ id, name, whatsapp, deleted_at: null, address: '', birth_day: null, birth_month: null, allergies: '', preferences: '', ...x });
@@ -168,8 +182,8 @@ export class DemoCrmStore {
         client('c3', 'Carla Exemplo', '', { allergies: 'Lactose' }),
       ],
       orders: [
-        order('o1', 'c1', 0, 'pronta', [['Brigadeiro tradicional', 100, 2.5]], { due_time: '15:00', deposit: 125 }),
-        order('o2', 'c2', 0, 'confirmada', [['Brownie clássico', 12, 8]], { due_time: '09:30', deposit: 48 }),
+        order('o1', 'c1', 0, 'pronta', [['Brigadeiro tradicional', 100, 2.5, { tab: 'BRIGADEIROS', name: 'Brigadeiro tradicional', per: 1 }]], { due_time: '15:00', deposit: 125 }),
+        order('o2', 'c2', 0, 'confirmada', [['Brownie clássico', 12, 8, { tab: 'BROWNIES', name: 'Brownie clássico', per: 1 }]], { due_time: '09:30', deposit: 48 }),
         order('o3', 'c3', 3, 'confirmada', [['Bolo de aniversário', 1, 260]], { delivery: true, address: 'Avenida de Teste, 200', delivery_fee: 20, deposit: 140, notes: 'Vela de 7 anos' }),
         order('o4', 'c1', -20, 'entregue', [['Pistache com cereja', 30, 6]], { deposit: 90, balance_paid: true }),
         order('o5', 'c2', -4, 'entregue', [['Amanteigado', 40, 2]], { deposit: 40 }),
@@ -240,6 +254,23 @@ export class DemoCrmStore {
     if (this.deleted[table] && row) { this.deleted[table].unshift({ ...row, deleted_at: new Date().toISOString() }); this.log(table, id, 'update', null, { deleted_at: 'x' }); }
     this.data[table] = this.data[table].filter((x) => x.id !== id);
   }
+  // estoque de exemplo: as mesmas contas que o banco faz
+  stockItems = [['Chocolate meio amargo', 1500, 1000], ['Leite condensado', 1975, 790], ['Manteiga', 200, 250]].map(([name, , min_qty], i) => ({ id: `s${i}`, kind: 'ing', name, unit: 'g', min_qty, deleted_at: null, created_at: new Date(Date.now() - 10 * 86_400_000).toISOString() }));
+  stockMoves = [1500, 1975, 200].map((qty, i) => ({ id: `m${i}`, seq: i + 1, item_id: `s${i}`, kind: 'contagem', qty, order_id: null, note: '', undone_at: null, created_at: new Date(Date.now() - 10 * 86_400_000).toISOString() }));
+  addMove(m) { this.stockMoves.push({ note: '', order_id: null, undone_at: null, created_at: new Date().toISOString(), seq: this.stockMoves.length + 1, ...m }); }
+  balance(id) { return this.stockMoves.filter((m) => m.item_id === id && !m.undone_at).reduce((a, m) => a + m.qty, 0); }
+  async stock() {
+    const items = this.stockItems.filter((i) => !i.deleted_at).map((i) => ({ ...i, balance: this.balance(i.id) }));
+    return structuredClone({ items, moves: this.stockMoves.filter((m) => items.some((i) => i.id === m.item_id)).reverse(), done: [...new Set(this.stockMoves.filter((m) => m.kind === 'producao' && !m.undone_at).map((m) => m.order_id))] });
+  }
+  async saveStockItem(row) { this.stockItems = [...this.stockItems.filter((i) => i.id !== row.id), { created_at: new Date().toISOString(), deleted_at: null, ...this.stockItems.find((i) => i.id === row.id), ...row }]; }
+  async stockMove({ id, item, kind, qty, note = '' }) { if (!this.stockMoves.some((m) => m.id === id)) this.addMove({ id, item_id: item, kind, qty: kind === 'compra' ? qty : kind === 'perda' ? -qty : qty - this.balance(item), note }); }
+  async stockWriteOff(order, lines) { lines.forEach((l) => this.addMove({ id: crypto.randomUUID(), item_id: l.item, kind: 'producao', qty: -l.qty, order_id: order })); }
+  async stockUndo(id) {
+    const m = this.stockMoves.find((x) => x.id === id);
+    this.stockMoves.forEach((x) => { if (x === m || (m.kind === 'producao' && x.kind === 'producao' && x.order_id === m.order_id)) x.undone_at ||= new Date().toISOString(); });
+  }
+
   deleted = { clients: [], orders: [] };
   changes = [];
   log(entity, entity_id, action, before, after) { this.changes.unshift({ id: this.changes.length + 1, entity, entity_id, action, before, after, created_at: new Date().toISOString() }); }

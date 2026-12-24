@@ -263,6 +263,22 @@ Serve só para mostrar: a cliente abre o link, vê fotos e preços e chama você
 - As fotos são diminuídas no aparelho antes de enviar. Não use foto com o rosto ou os dados de outra pessoa sem ela deixar.
 - Precisa dos arquivos `007_cardapio.sql`, `011_cardapio_categoria_promocao.sql`, `012_cardapio_aparencia.sql` e, para mais fotos e tamanhos, `017_fotos_e_tamanhos.sql` no banco, nessa ordem. Se o Supabase pausar por falta de uso, o link para de abrir até você reativar.
 
+## Compras e estoque
+
+A lista sai das encomendas **confirmadas** do período, das receitas da sua planilha e da ligação entre as duas. Por isso, em cada produto da encomenda, escolha a **Receita usada** e diga quanto dela **Cada 1 usa**.
+
+- **Falta conferir:** produto sem receita, receita sem rendimento ou ingrediente sem quantidade não entram na conta, e o app diz qual é e por quê. Ele nunca inventa uma quantidade.
+- **Ver a conta:** mostra de qual encomenda veio cada parte da soma.
+- Escreva o que já tem, mude quantos pacotes comprar, tire itens e use **Acrescentar item**. Depois, **Copiar lista** ou **Enviar no WhatsApp**. A lista enviada não leva nome de cliente nem preço.
+- Se a planilha não diz o tamanho do pacote, a lista mostra a quantidade. A conta não inclui perdas.
+
+**Estoque:** comece com três a cinco ingredientes, em **Acompanhar um item**.
+
+- **Tem agora** só muda com o que você anota (**Comprei**, **Perdi**, **Contei agora**) ou confirma. O que as encomendas ainda vão usar aparece separado.
+- Encomenda pronta ou entregue aparece em **Dar baixa das encomendas**, com a quantidade sugerida. Corrija se precisar e toque em **Confirmar baixa**.
+- O total ficou diferente da prateleira? **Contei agora** corrige. Em **Últimas movimentações**, dá para desfazer o que veio depois da última contagem.
+- Precisa do arquivo `018_estoque.sql` no banco. Sem ele, a lista de compras funciona, mas o estoque não.
+
 ## Dinheiro
 
 A tela mostra quanto **sobrou** no mês, o que entrou e o que saiu. Sinais e saldos das encomendas entram sozinhos.

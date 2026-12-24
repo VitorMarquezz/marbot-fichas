@@ -24,7 +24,7 @@ export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300
 const PATIENCE = 60_000;
 
 const SCREENS = {
-  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', finance: 'Dinheiro',
+  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', shopping: 'Compras e estoque', finance: 'Dinheiro',
   sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados',
 };
 const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', review: 'Revisão', publish: 'guardando a receita', done: 'Pronto' };
@@ -35,7 +35,7 @@ const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', r
  */
 export const GUIDE = `
 # Telas e menu
-No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita», «Dinheiro» e «Meus dados».
+No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Compras e estoque», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita», «Dinheiro» e «Meus dados».
 Sem internet, dá para consultar a cópia guardada no aparelho, mas não para gravar.
 Esta ajuda abre no ícone de robô com um ponto de interrogação, no canto de baixo, à direita. As «Dúvidas comuns» aparecem ali, sem usar IA.
 
@@ -51,8 +51,8 @@ Mudar: tocar no cliente e em «Editar». O «Histórico de compras» aparece ali
 Tudo começa por um orçamento. Não existe botão de nova encomenda.
 Fazer: «Novo orçamento» (em «Início», «Agenda», «Encomendas» ou no cliente). Escolher ou escrever o cliente, a data em «Para quando é?», os produtos, a quantidade e o preço. Depois, retirada ou entrega.
 Em «O cliente já aprovou?», «Ainda não» guarda como orçamento, que não conta como venda. «Sim, aprovou» vira encomenda e deixa anotar o «Sinal pago».
-«Foto de referência» guarda o modelo que o cliente mandou; no cartão da encomenda, «Ver a foto do modelo» abre a foto. Ela fica só na conta e não vai para o cardápio.
-Em cada produto dá para escolher a «Receita usada» e, em «Cada 1 usa», quanto dela vai em um. É opcional e precisa da planilha conectada. O app ainda não faz lista de compras nem controla estoque.
+«Foto de referência» guarda o modelo que o cliente mandou; «Ver a foto do modelo», no cartão, abre a foto.
+Em cada produto dá para escolher a «Receita usada» e, em «Cada 1 usa», quanto dela vai em um. É opcional e precisa da planilha conectada. É daí que saem a lista de compras e a baixa do estoque.
 Sem preço ainda: ao salvar, «Ainda não sei o preço». Para virar encomenda, o preço é obrigatório.
 Quando o cliente responder: na tela «Encomendas», em «Orçamentos», «Cliente aprovou» ou «Cliente não quis».
 Etapas da encomenda: «Confirmadas», «Prontas» e «Entregues». Para andar: «Marcar como pronta» e «Marcar como entregue». Se faltar receber, o app pergunta; responda «Sim, recebi» ou «Ainda não». Depois, use «Recebi o saldo».
@@ -89,7 +89,7 @@ Rendeu diferente: «Corrigir rendimento».
 # Minhas receitas, ingredientes e embalagens
 Tela «Minhas receitas»: escolha o tipo de doce e toque na receita para ver custo, preço e lucro. «Editar receita» muda; termine em «Salvar receita». Os botões ½, 1x, 2x e 3x só mostram outras medidas.
 Apagar uma receita: abra a receita e toque na lixeira. Apagar um tipo de doce inteiro: escolha a aba, «Excluir aba» e «Sim, excluir a aba». As receitas dela saem junto e o app não desfaz.
-Tela «Ingredientes»: «Adicionar ingrediente» pede nome, o que vem no pacote e o preço. O lápis muda o preço. As embalagens ficam na mesma tela, em «Adicionar embalagem». Preço com mais de 60 dias sem conferir gera um aviso: «Ver quais» mostra a lista e «Ainda vale» confirma que o preço é o mesmo.
+Tela «Ingredientes»: «Adicionar ingrediente» pede nome, o que vem no pacote e o preço. O lápis muda o preço. As embalagens ficam na mesma tela, em «Adicionar embalagem». Preço há mais de 60 dias sem conferir gera aviso: «Ver quais» e «Ainda vale».
 
 # Como o preço é calculado
 Tela «Como calculo o preço», botão «Editar valores»: perda, margem, taxa do cartão e custo fixo por unidade.
@@ -101,9 +101,15 @@ Não entram no preço: tempo de trabalho, impostos, entrega e taxa de aplicativo
 Serve só para mostrar; ninguém faz pedido por ele. Primeiro, «Montar meu cardápio» com nome e WhatsApp. Depois, «Novo produto» com foto, nome e preço. Por fim, «Colocar no ar» e «Copiar link».
 «Esconder» tira um produto do link sem apagar. «Tirar do ar» fecha o cardápio.
 No produto, «Categoria» é texto livre; as setas ao lado do nome da categoria mudam a ordem. «Está na promoção» pede o «Preço da promoção», e o preço normal aparece riscado.
-Cada produto pode ter até 5 fotos («Adicionar foto», «Usar como principal») e, em «Tem mais de um tamanho», vários tamanhos com preços diferentes. No link aparece «A partir de» com o menor preço.
+Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um tamanho», preços por tamanho.
 «Aparência»: logo, foto de capa, cores prontas ou «Usar as cores da minha marca» (códigos como #C2257A), topo, formato dos produtos e letras. A prévia muda na hora; o link só muda ao salvar.
 «Dados da confeitaria»: nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário, Instagram e mostrar ou esconder os preços.
+
+# Compras e estoque
+Precisa da planilha conectada e de «Receita usada» e «Cada 1 usa» em cada produto da encomenda.
+«Lista de compras»: soma os ingredientes das encomendas confirmadas do período. «Ver a conta» mostra a soma. Dá para mudar o que já tem e quanto comprar, «Acrescentar item» e «Enviar no WhatsApp». «Falta conferir» mostra o que ficou fora e por quê.
+«Estoque»: só dos itens escolhidos em «Acompanhar um item»; comece com poucos. Botões: «Comprei», «Perdi» e «Contei agora», que corrige o total. Avisa quando está acabando.
+Encomenda pronta aparece em «Dar baixa das encomendas»: conferir e «Confirmar baixa». Sem isso, nada sai do estoque.
 
 # Dinheiro
 Mostra o que entrou, saiu e sobrou no mês. O sinal e o saldo das encomendas entram sozinhos.
@@ -113,7 +119,7 @@ Se o app perguntar o que foi um valor, escolha a resposta. Use «Já está numa 
 Em «Ajustes», no fim da tela, mudam-se os tipos de venda e gasto, e «Tirar do app» remove um arquivo que entrou errado.
 
 # O que o Fornada não faz hoje
-Controle de estoque, lista de compras, contas a pagar, nota fiscal, cobrança ou recebimento de pagamentos, pedidos pelo cardápio, envio automático de mensagens e publicação em redes sociais.
+Compra automática com fornecedor, contas a pagar, nota fiscal, cobrança ou recebimento de pagamentos, pedidos pelo cardápio, envio automático de mensagens e publicação em redes sociais.
 `.trim();
 
 const UNSURE = 'Não encontrei isso nas orientações do Fornada. Para não ensinar errado, prefiro não adivinhar.';

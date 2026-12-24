@@ -25,7 +25,7 @@ import { createUsage } from './lib/usage.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 import Welcome, { useWelcome } from './components/Welcome.jsx';
 
-const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'data'];
+const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'shopping', 'data'];
 
 const SHEET_VIEWS = ['sheet', 'ingredients', 'params']; // telas que leem a planilha
 
@@ -241,9 +241,16 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     if (Date.now() - recipeCache.current.at < 300_000) return recipeCache.current.list;
     const c = await ensureCatalog();
     const lists = await Promise.all(c.tabs.map((t) => client.loadFichas(t.title)));
-    const list = lists.flatMap((fichas, i) => fichas.map((f) => ({ tab: c.tabs[i].title, name: f.name, price: f.hasErrors ? null : f.totals.unitPrice })));
+    const list = lists.flatMap((fichas, i) => fichas.map((f) => ({ tab: c.tabs[i].title, name: f.name, price: f.hasErrors ? null : f.totals.unitPrice, yieldUnits: f.totals.yieldUnits, ingredients: f.ingredients, packaging: f.packaging })));
     recipeCache.current = { at: Date.now(), list };
     return list;
+  }
+
+  /** Receitas e ingredientes da planilha, para a lista de compras e o estoque. null = sem planilha ligada. */
+  async function loadKitchen(force = false) {
+    if (!sheetsOk) return null;
+    const c = await ensureCatalog(force);
+    return { recipes: await loadRecipes(), catalog: c };
   }
 
   function skipName() {
@@ -428,7 +435,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. Dá para consultar tudo, mas as mudanças ficam bloqueadas até a conexão voltar.
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
 
       {SHEET_VIEWS.includes(view) && (
         <main className="main">
