@@ -11,10 +11,16 @@
 const DESKTOP = 'app://marbot'; // de onde o app do Windows chama
 /** Conferido na documentação em 24/12/2026: funciona no plano grátis, sem forma de pagamento. Troque só por outro que também funcione. */
 export const MODEL = '@cf/google/gemma-4-26b-a4b-it';
-/** Pedidos por dia. O plano grátis dá 10.000 "neurons" por dia, para todas as contas juntas; um pedido gasta em torno de 40. */
-export const DAILY = { mine: 30, all: 220 };
+/**
+ * Pedidos por dia, contados à parte: Ajuda e rascunho de receita. Pensado para 10 pessoas usando tudo no mesmo dia.
+ * O plano grátis dá 10.000 "neurons" por dia, para todas as contas juntas. O maior pedido possível gasta perto de 44 na Ajuda e 66
+ * na receita (9.091 por milhão de tokens lidos e 27.273 por milhão escritos): 120 x 44 + 50 x 66 = 8.580. O teste refaz a conta.
+ */
+export const DAILY = { help: { mine: 12, all: 120 }, recipe: { mine: 5, all: 50 } };
+/** Tamanho máximo da resposta, em tokens. */
+export const ANSWER = { help: 400, recipe: 1500 };
 /** Tamanho máximo de cada texto. O app corta antes; aqui é a garantia. */
-export const MAX = { question: 600, turn: 1500, turns: 6, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300 };
+export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300 };
 const PATIENCE = 60_000;
 
 const SCREENS = {
@@ -31,6 +37,7 @@ export const GUIDE = `
 # Telas e menu
 No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita» e «Dinheiro».
 Sem internet, dá para consultar a cópia guardada no aparelho, mas não para gravar.
+Esta ajuda abre no ícone de robô, no canto de baixo, à direita.
 
 # Nome da confeitaria
 Na tela «Início», ao lado da saudação: «Dizer o nome da confeitaria» ou «Mudar nome». O nome do cardápio é mudado à parte, na tela «Cardápio».
@@ -66,7 +73,7 @@ Trocar ou desligar: no fim da tela «Minhas receitas», em «Sua planilha», «T
 
 # Nova receita
 Precisa da planilha conectada. Quatro etapas: Receita, Perguntas, Revisão e Pronto.
-1. Cole a receita e toque em «Ler receita». Também dá para «Anexar Word ou texto» (.docx ou .txt), «Prefiro preencher à mão» ou «Me ajude a criar a receita», que faz um rascunho com IA. Foto e PDF não são lidos.
+1. Cole a receita e toque em «Ler receita». Também dá para «Anexar Word ou texto» (.docx ou .txt), «Prefiro preencher à mão» ou «Me ajude a criar a receita», que faz um rascunho com IA (até 5 por dia; pedir mudança também conta). Foto e PDF não são lidos.
 2. Confira nome, «Ingredientes» (um por linha) e «Modo de preparo (opcional)». Se aparecer «Onde ponho isto?», diga onde vai cada linha. Toque em «Continuar».
 3. Responda uma pergunta por vez: tipo de doce, quantas unidades rende, tamanho de cada unidade e ingredientes que não estão cadastrados. Para um ingrediente novo, «Cadastrar novo ingrediente», com o que vem no pacote e o preço. Depois, «Próxima pergunta» e, no fim, «Conferir a receita».
 4. Na revisão, confira medidas, embalagens e preço, e toque em «Guardar receita». Se o botão estiver apagado, costuma faltar nome, rendimento ou um ingrediente cadastrado; o aviso aparece perto do botão.
@@ -156,7 +163,8 @@ export function helpMessages(body) {
   const list = Array.isArray(body.messages) ? body.messages.slice(-(MAX.turns + 1)) : [];
   const turns = list.map((m, i) => ({
     role: m?.from === 'ai' ? 'assistant' : 'user',
-    content: words(m?.text, i === list.length - 1 ? MAX.question : MAX.turn),
+    // mensagem antiga comprida é cortada, não recusada: o app do Windows de uma versão anterior manda textos maiores
+    content: i === list.length - 1 ? words(m?.text, MAX.question) : words(typeof m?.text === 'string' ? m.text.slice(0, MAX.turn) : '', MAX.turn),
   }));
   while (turns[0]?.role === 'assistant') turns.shift();
   if (turns.at(-1)?.role !== 'user' || turns.some((t) => !t.content)) throw fail(400, 'bad-request');
@@ -226,8 +234,8 @@ export async function handle(req, env, fetch) {
     return user.id;
   }
 
-  /** Conta mais um pedido de hoje (migração 013). Só o número é guardado, nunca o texto. */
-  async function take(userId) {
+  /** Conta mais um pedido de hoje (migrações 013 e 014). Só o número é guardado, nunca o texto. */
+  async function take(userId, kind) {
     let secret = '';
     try { secret = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}').default || ''; } catch { /* usa a antiga */ }
     secret ||= env('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -235,7 +243,7 @@ export async function handle(req, env, fetch) {
       method: 'POST',
       // a chave nova (sb_secret_) vai só em apikey; a antiga é um JWT e vai também em Authorization
       headers: { apikey: secret, ...(secret.startsWith('sb_') ? {} : { Authorization: `Bearer ${secret}` }), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_user: userId, p_mine: DAILY.mine, p_all: DAILY.all }),
+      body: JSON.stringify({ p_user: userId, p_mine: DAILY[kind].mine, p_all: DAILY[kind].all, p_kind: kind }),
     });
     const answer = res.ok ? await res.json().catch(() => '') : '';
     if (answer === 'ok') return;
@@ -270,12 +278,12 @@ export async function handle(req, env, fetch) {
 
   const actions = {
     /** Dúvida sobre o app. */
-    help: { read: helpMessages, async answer(messages) { return { text: (await think(messages, 500, 0.2)).text }; } },
+    help: { read: helpMessages, async answer(messages) { return { text: (await think(messages, ANSWER.help, 0.2)).text }; } },
     /** Rascunho de receita. Quem confere, corrige e guarda é a pessoa. */
     recipe: {
       read: recipeMessages,
       async answer(messages) {
-        const { text, cut } = await think(messages, 1500, 0.5);
+        const { text, cut } = await think(messages, ANSWER.recipe, 0.5);
         if (/^FORA\b/.test(text)) throw fail(422, 'off-topic');
         if (cut || !/^ingredientes\s*:?\s*$/im.test(text)) throw fail(502, 'bad-answer'); // pela metade ou fora do formato: não serve de rascunho
         return { text };
@@ -290,7 +298,7 @@ export async function handle(req, env, fetch) {
     const { read, answer } = actions[body.action];
     const messages = read(body); // pedido errado não gasta a cota
     if (!env('CLOUDFLARE_ACCOUNT_ID') || !env('CLOUDFLARE_AI_TOKEN')) throw fail(500, 'not-configured');
-    await take(userId);
+    await take(userId, body.action);
     return reply(200, await answer(messages));
   } catch (e) {
     return e.status ? reply(e.status, { error: e.code }) : reply(502, { error: 'busy' });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { askAssistant } from '../lib/account.js';
-import { MAX, agree, agreed, recipeBody } from '../lib/assistant.js';
+import { MAX, RECIPES_A_DAY, agree, agreed, recipeBody } from '../lib/assistant.js';
 import AiConsent from './AiConsent.jsx';
 import { IconArrowLeft } from './Icons.jsx';
 
@@ -98,6 +98,7 @@ export default function RecipeHelper({ off, onUse, onBack }) {
         <p className="muted small">Pergunta {n + 1} de {STEPS.length}</p>
         <h1 id="ai-q" className="display hero" ref={title} tabIndex={-1}>{q.title}</h1>
         <p className="lede" id="ai-hint">{q.hint}{n > 0 && ' Se não souber, pode pular.'}</p>
+        {n === 0 && <p className="muted small">Você pode pedir até {RECIPES_A_DAY} rascunhos por dia. Pedir uma mudança também conta.</p>}
         {q.id === 'ingredients'
           ? <textarea aria-labelledby="ai-q" aria-describedby="ai-hint" className="ai-short" rows={4} maxLength={MAX.ingredients} value={value} disabled={busy} onChange={(e) => setGiven({ ...given, [q.id]: e.target.value })} />
           : <div className="field"><input key={q.id} aria-labelledby="ai-q" aria-describedby="ai-hint" autoComplete="off" inputMode={q.id === 'units' ? 'numeric' : undefined} maxLength={q.id === 'units' ? 4 : MAX.idea} value={value} disabled={busy} onChange={(e) => setGiven({ ...given, [q.id]: e.target.value })} /></div>}
