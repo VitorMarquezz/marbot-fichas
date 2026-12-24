@@ -1,5 +1,5 @@
 // Onde ficam clientes, encomendas, lançamentos e o limite da agenda: no banco da conta (Supabase) ou na memória (demonstração).
-import { DEFAULT_CRM_SETTINGS, changedFields, isoDate, sameValue } from './crm.js';
+import { DEFAULT_CRM_SETTINGS, changedFields, isoDate, sameValue, addDays } from './crm.js';
 import { missingCategories } from './finance/base.js';
 import { balanceAt, markDuplicates } from './finance/statement.js';
 import { LOOK } from './menuLook.js';
@@ -43,13 +43,13 @@ export class CrmStore {
     try {
       const older = (e) => { if (e.outdated) return null; throw e; };
       const [team, invites] = await Promise.all([this.run(this.db.rpc('team')).catch(older), this.run(this.db.rpc('my_invites')).catch(older)]);
-      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills] = await Promise.all([
+      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests] = await Promise.all([
         this.all('clients'),
         isOperator(team) ? this.run(this.db.rpc('work_orders')) : this.all('orders'), // a produção recebe as encomendas sem os valores
         this.run(this.db.from('crm_settings').select('*').maybeSingle()),
-        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills'].map(newer),
+        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills', 'order_requests'].map(newer),
       ]);
-      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
+      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
       cacheSet(this.cacheKey, data);
       return data;
     } catch (e) {
@@ -117,6 +117,10 @@ export class CrmStore {
   leaveTeam() { return this.removeMember(this.userId); }
   answerInvite(id, accept) { return this.rpc('answer_invite', { p_id: id, p_accept: accept }); }
   workStatus(id, status) { return this.rpc('work_order_status', { p_id: id, p_status: status }); }
+
+  /** Pedidos do cardápio (migração 022): só a lista, para conferir de tempos em tempos sem ler a conta toda. */
+  requests() { return this.all('order_requests'); }
+  async answerRequest(id, status) { assertOnline(); await this.run(this.db.from('order_requests').update({ status }).eq('id', id)); }
 
   /** Orçamento anotado sem internet. Se já tinha chegado (a resposta é que se perdeu), nada é gravado por cima. */
   async sendDraft({ client, order }) {
@@ -229,7 +233,8 @@ export class DemoCrmStore {
       csv_templates: [],
       bills: [['pagar', 'Conta de luz', 'Energia', -12, 18630, { estimated: true, repeat: 'mes', series_id: 'sb1' }], ['pagar', 'Aluguel', 'Aluguel', 2, 65000, { repeat: 'mes', series_id: 'sb2' }], ['pagar', 'Batedeira nova', 'Conserto de equipamentos', 6, 24990, { series_id: 'sb3', series_no: 2, series_of: 6 }], ['pagar', 'Fornecedor de caixas', 'Embalagens', -1, 8900], ['receber', 'Feira do bairro', 'Feiras e eventos', 10, 35000]]
         .map(([kind, description, category, n, amount_cents, x], i) => ({ id: `bl${i}`, kind, description, supplier: '', category, amount_cents, due_date: isoDate(day(n)), estimated: false, paid_on: null, paid_cents: null, cash: false, line_id: null, series_id: null, series_no: 1, series_of: null, repeat: '', note: '', photo: '', nfe_key: '', items: [], deleted_at: null, ...x })),
-      menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Doces feitos em casa, por encomenda.', whatsapp: '(31) 90000-0000', show_prices: true, published: false, ...LOOK, lead_time: '3 dias antes' }],
+      order_requests: [{ id: crypto.randomUUID(), status: 'novo', name: 'Duda Exemplo', whatsapp: '31900000009', due_date: addDays(isoDate(), 9), due_time: '16:00', delivery: true, address: 'Rua das Flores, 20', notes: 'É para 15 pessoas, tema jardim', items: [{ name: 'Brigadeiro tradicional', size: '', qty: 50, price_cents: 250, price_per: 'unidade' }, { name: 'Bolo de aniversário', size: '', qty: 1, price_cents: null, price_per: '' }], created_at: new Date().toISOString() }],
+      menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Doces feitos em casa, por encomenda.', whatsapp: '(31) 90000-0000', show_prices: true, published: false, take_orders: true, min_days: 3, ...LOOK, lead_time: '3 dias antes' }],
       menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade', 'Docinhos'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, '', 'Bolos'], ['Brownie clássico', '', 800, 'unidade', 'Bolos', 650]]
         .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, size: '', photo: '', photos: [], sizes: name === 'Bolo de aniversário' ? [{ label: 'P, 10 pessoas', price_cents: 12000 }, { label: 'M, 20 pessoas', price_cents: 21000 }] : [], visible: true, position })),
       statement_imports: [{ id: 'i1', account_id: 'a1', file_name: 'extrato-exemplo.ofx', date_from: isoDate(day(-38)), date_to: isoDate(day(-1)), new_count: bank.length, duplicate_count: 0, balance_cents: null }],
@@ -272,6 +277,8 @@ export class DemoCrmStore {
   async removeMember(user) { this.team.members = this.team.members.filter((m) => m.user_id !== user); }
   async sendDraft({ client, order }) { if (client) await this.save('clients', { deleted_at: null, ...client }); await this.save('orders', { deleted_at: null, photo: '', ...order }); }
   async workStatus(id, status) { await this.patch('orders', id, { status }); }
+  async requests() { return structuredClone(this.data.order_requests); }
+  async answerRequest(id, status) { this.data.order_requests.find((r) => r.id === id).status = status; }
   async save(table, row) {
     const old = this.data[table].find((x) => x.id === row.id);
     const after = old && changedFields(old, row);

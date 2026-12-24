@@ -128,7 +128,7 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 - **Ajuda**, no ícone de robô com um “?”, no canto de baixo, à direita: um chat que explica como usar o app, um passo por vez. Fica aberto ao lado enquanto você mexe nas telas. Ele só explica; não vê nem muda os seus dados.
 - **Me ajude a criar a receita**, em **Nova receita**: responda até três perguntas e receba um rascunho. Confira, corrija ou peça uma mudança, e toque em **Usar este rascunho**. A receita só é guardada no fim do caminho normal, quando você confirma.
 - **O que é enviado para a IA (Cloudflare):** o que você escrever ali e, na Ajuda, o nome da tela aberta e o aviso de erro das telas de receitas. Clientes, encomendas, dinheiro, receitas guardadas, e-mail e nome da confeitaria não vão. Não escreva dados de clientes na pergunta.
-- **Limite do dia, por conta:** 5 rascunhos de receita (pedir uma mudança também conta) e 12 perguntas na Ajuda. Um não gasta o outro. Foi calculado para 10 contas usarem tudo no mesmo dia sem passar da cota grátis. Somando todas as contas, são 50 rascunhos e 120 perguntas. Quando acaba, o app avisa. Volta às 21h, no horário de Brasília.
+- **Limite do dia, por conta:** 5 rascunhos de receita (pedir uma mudança também conta) e 11 perguntas na Ajuda. Um não gasta o outro. Foi calculado para 10 contas usarem tudo no mesmo dia sem passar da cota grátis. Somando todas as contas, são 50 rascunhos e 110 perguntas. Quando acaba, o app avisa. Volta às 21h, no horário de Brasília.
 - Nada da conversa fica guardado. É preciso ter conta e internet.
 
 ### Para quem cuida do app (uma vez só)
@@ -230,7 +230,10 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 - **Perguntas de boas-vindas:** na primeira vez, o app faz três perguntas (onde trabalha, como vende, o que está mais difícil) e usa as respostas só para escolher os **Atalhos para você**, na tela Início. Nada fica escondido. Dá para pular, e para trocar depois use **Suas respostas**, no menu.
 - **Sua evolução**, na tela Início, compara os últimos 30 dias com os 30 anteriores: as vendas e os clientes que voltaram. As vendas contam pela data de entrega ou retirada, até hoje. A comparação só aparece quando há encomendas anotadas por tempo suficiente.
 - No plano grátis, o Supabase **pausa o projeto depois de 1 semana sem uso**. Os dados continuam lá: basta reativar no painel.
-- Se a internet cair com o app aberto, dá para consultar a última cópia guardada no aparelho, mas não para gravar. No site, a página precisa de internet para abrir.
+- Se a internet cair com o app aberto, dá para consultar a última cópia guardada no aparelho e anotar **orçamentos novos**, que vão para a conta quando a conexão volta. O resto fica bloqueado. No site, isso vale depois da primeira abertura com internet.
+- **Avisos:** o sino no topo junta pedidos novos, encomendas atrasadas, contas a pagar, entregas de hoje e amanhã e orçamentos sem resposta. Em **Escolher quais aparecem**, desligue o que não quiser. Os avisos aparecem com o app aberto; não chegam como notificação do celular.
+- **Instalar o app**, no menu, mostra como colocar o Fornada na tela inicial do celular ou do computador.
+- **Equipe**, no menu: quem é dono convida pelo e-mail do Google e escolhe o acesso (Gerente, Financeiro ou Produção). O app não manda e-mail: avise a pessoa. O convite vale 30 dias. Quem é da Produção vê o que preparar, os clientes e o estoque, sem preços nem dinheiro. Uma conta que já tem dados de outra confeitaria não entra na equipe, para nada se misturar. Precisa da migração `021_equipe.sql`.
 - **Sair** pelo site apaga os dados guardados naquele navegador. No app do Windows, eles são apagados quando outra conta entra.
 - **O Dinheiro funciona sem Google:** veja a seção abaixo. A conta Google só é usada em **Minhas receitas**, na **Nova receita** e, se você quiser, na **Agenda**.
 - **WhatsApp:** nas encomendas, **Enviar confirmação** e **Avisar que está pronta** abrem a conversa com a mensagem escrita. Nada é enviado sozinho: confira e envie. Alergias, observações e endereço não vão na mensagem.
@@ -245,7 +248,9 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 
 ## Cardápio
 
-Serve só para mostrar: a cliente abre o link, vê fotos e preços e, em **Fazer encomenda**, abre a conversa no WhatsApp.
+A cliente abre o link, vê fotos e preços e toca em **Fazer encomenda**. Esse botão abre a conversa no WhatsApp ou, se você ligar **Receber pedidos pelo link**, um formulário em três passos.
+
+**Pedidos pelo link:** chegam no alto da tela **Encomendas** e no sino. Nada vira encomenda sozinho. **Fazer o orçamento** abre o formulário já preenchido, com o preço que está no cardápio; **Não vou atender** tira da lista. Você escolhe a antecedência mínima em **Dados da confeitaria**. Há um limite de 5 pedidos por WhatsApp e 60 por confeitaria em 24 horas, contra pedido falso. O pedido respondido é apagado 60 dias depois. Precisa da migração `022_pedidos_e_canais.sql`.
 
 1. No menu, abra **Cardápio** e clique em **Montar meu cardápio**. Escreva o nome da confeitaria e o WhatsApp.
 2. Em **Novo produto**, coloque foto, nome e preço. Sem preço, aparece "Preço a combinar". Em **Categoria**, escreva o nome que quiser (Bolos, Cookies…); depois é só escolher da lista.
@@ -278,6 +283,12 @@ A lista sai das encomendas **confirmadas** do período, das receitas da sua plan
 - Encomenda pronta ou entregue aparece em **Dar baixa das encomendas**, com a quantidade sugerida. Corrija se precisar e toque em **Confirmar baixa**.
 - O total ficou diferente da prateleira? **Contei agora** corrige. Em **Últimas movimentações**, dá para desfazer o que veio depois da última contagem.
 - Precisa do arquivo `018_estoque.sql` no banco. Sem ele, a lista de compras funciona, mas o estoque não.
+
+## Canais de venda e entregas
+
+- **De onde veio?**, no orçamento e na encomenda, anota o canal (WhatsApp, Instagram, cardápio, iFood, 99Food e outros) e a taxa que ele cobrou. Em **Dinheiro**, a tabela **De onde vieram as vendas** mostra quanto vendeu e quanto sobrou em cada um. Ela só compara: o resumo do mês continua contando o que entrou e saiu.
+- O Fornada não se liga ao iFood nem à 99Food. Anote essas vendas à mão.
+- **Ver no mapa** abre o endereço no Google Maps. Na Agenda, com duas ou mais entregas no dia, aparece a rota com todas as paradas, na ordem do horário.
 
 ## Dinheiro
 

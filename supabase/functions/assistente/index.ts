@@ -16,7 +16,7 @@ export const MODEL = '@cf/google/gemma-4-26b-a4b-it';
  * O plano grátis dá 10.000 "neurons" por dia, para todas as contas juntas. O maior pedido possível gasta perto de 44 na Ajuda e 66
  * na receita (9.091 por milhão de tokens lidos e 27.273 por milhão escritos): 120 x 44 + 50 x 66 = 8.580. O teste refaz a conta.
  */
-export const DAILY = { help: { mine: 12, all: 120 }, recipe: { mine: 5, all: 50 } };
+export const DAILY = { help: { mine: 11, all: 110 }, recipe: { mine: 5, all: 50 } };
 /** Tamanho máximo da resposta, em tokens. */
 export const ANSWER = { help: 400, recipe: 1500 };
 /** Tamanho máximo de cada texto. O app corta antes; aqui é a garantia. */
@@ -35,8 +35,9 @@ const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', r
  */
 export const GUIDE = `
 # Telas e menu
-No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Compras e estoque», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita», «Dinheiro» e «Meus dados».
-Sem internet, dá para consultar a cópia guardada no aparelho, mas não para gravar.
+No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Compras e estoque», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita», «Dinheiro», «Meus dados», «Equipe» e «Instalar o app».
+Sem internet, dá para consultar a cópia guardada no aparelho e anotar orçamentos novos, que são enviados quando a internet volta. O resto não grava.
+O sino no topo mostra os avisos; «Escolher quais aparecem» desliga um tipo.
 Esta ajuda abre no ícone de robô com um ponto de interrogação, no canto de baixo, à direita. As «Dúvidas comuns» aparecem ali, sem usar IA.
 
 # Nome da confeitaria
@@ -60,11 +61,15 @@ Errou a etapa: «Desfazer» aparece por 10 segundos. Também dá para abrir a en
 Cancelar: «Cancelar encomenda». Se já houve pagamento, o app pergunta se você vai devolver. O app só anota; a devolução é feita por você. As canceladas ficam em «Ver canceladas», no fim da tela.
 Repetir: «Pedir de novo», numa encomenda entregue ou cancelada.
 WhatsApp: «Enviar confirmação» e «Avisar que está pronta» abrem a conversa com a mensagem escrita. Nada é enviado sozinho.
+«De onde veio? (opcional)» anota o canal da venda e a taxa de iFood ou 99Food. O resultado por canal aparece em «Dinheiro». «Ver no mapa» abre o endereço.
 
 # Meus dados
 Tela «Meus dados», no menu. «Excluídos» mostra clientes e encomendas excluídos: «Recuperar» traz de volta, com os valores; «Apagar de vez» não tem volta. Logo depois de excluir, também aparece «Desfazer» por 10 segundos.
 «Guardar uma cópia» baixa tabelas para o Excel ou «Tudo num arquivo só». As receitas não vão junto, porque já ficam na planilha do Google. O app ainda não traz essa cópia de volta sozinho.
 «Últimas mudanças» mostra o que foi mudado em clientes e encomendas.
+
+# Equipe
+Tela «Equipe», só para quem é dono: e-mail do Google da pessoa, o acesso (Gerente, Financeiro ou Produção) e «Convidar». O app não manda e-mail: avise a pessoa, que entra com esse e-mail e toca em «Entrar na equipe». Produção não vê preços nem dinheiro.
 
 # Agenda
 Toque num dia para ver as entregas e retiradas. «O que preparar» soma os produtos das encomendas confirmadas do dia ou da semana.
@@ -98,11 +103,12 @@ Preço = custo por unidade ÷ (1 − margem − taxa do cartão). A margem é pa
 Não entram no preço: tempo de trabalho, impostos, entrega e taxa de aplicativo.
 
 # Cardápio
-Serve só para mostrar; ninguém faz pedido por ele. Primeiro, «Montar meu cardápio» com nome e WhatsApp. Depois, «Novo produto» com foto, nome e preço. Por fim, «Colocar no ar» e «Copiar link».
+Mostra os produtos por um link. Primeiro, «Montar meu cardápio» com nome e WhatsApp. Depois, «Novo produto» com foto, nome e preço. Por fim, «Colocar no ar» e «Copiar link».
+«Receber pedidos pelo link» deixa a cliente montar o pedido no link. Ele chega em «Encomendas»: «Fazer o orçamento» ou «Não vou atender». Desligado, o botão do link abre o WhatsApp.
 «Esconder» tira um produto do link sem apagar. «Tirar do ar» fecha o cardápio.
 No produto, «Categoria» é texto livre; as setas ao lado do nome da categoria mudam a ordem. «Está na promoção» pede o «Preço da promoção», e o preço normal aparece riscado.
 Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um tamanho», preços por tamanho.
-«Aparência»: logo, foto de capa, cores prontas ou «Usar as cores da minha marca» (códigos como #C2257A), topo, formato dos produtos e letras. A prévia muda na hora; o link só muda ao salvar.
+«Aparência»: logo, foto de capa, cores prontas ou «Usar as cores da minha marca» (códigos como #C2257A), topo, formato dos produtos e letras do Google Fonts. A prévia muda na hora; o link só muda ao salvar.
 «Dados da confeitaria»: nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário, Instagram e mostrar ou esconder os preços.
 
 # Compras e estoque
@@ -118,8 +124,10 @@ Extrato: no app do banco, salve o extrato em OFX ou CSV. No Fornada, «Trazer do
 Se o app perguntar o que foi um valor, escolha a resposta. Use «Já está numa encomenda» para um depósito de encomenda já marcada como recebida. «Responder depois» deixa para outra hora.
 Em «Ajustes», no fim da tela, mudam-se os tipos de venda e gasto, e «Tirar do app» remove um arquivo que entrou errado.
 
+Contas a pagar e a receber: em «Dinheiro», «Nova conta», com valor, vencimento, parcelas ou repetição. Ao pagar, «Paguei». «Trazer nota de compra (XML)» lê o arquivo XML da nota do fornecedor.
+
 # O que o Fornada não faz hoje
-Compra automática com fornecedor, contas a pagar, nota fiscal, cobrança ou recebimento de pagamentos, pedidos pelo cardápio, envio automático de mensagens e publicação em redes sociais.
+Compra automática com fornecedor, emissão de nota fiscal, cobrança ou recebimento de pagamentos, ligação direta com iFood ou 99Food, envio automático de mensagens e publicação em redes sociais.
 `.trim();
 
 const UNSURE = 'Não encontrei isso nas orientações do Fornada. Para não ensinar errado, prefiro não adivinhar.';

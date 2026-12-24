@@ -1,10 +1,11 @@
 // Central de avisos: o que merece atenção agora, a partir do que já está carregado (sem tela e sem banco).
 import { QUOTE, addDays, byDue, isLive, isoDate } from './crm.js';
+import { openRequests } from './requests.js';
 import { billAlerts, dueText } from './finance/bills.js';
 
 /** Tipos de aviso que a pessoa pode desligar. */
 export const KINDS = [
-  ['entregas', 'Encomendas para hoje e amanhã'], ['atrasadas', 'Encomendas atrasadas'],
+  ['pedidos', 'Pedidos novos do cardápio'], ['entregas', 'Encomendas para hoje e amanhã'], ['atrasadas', 'Encomendas atrasadas'],
   ['contas', 'Contas a pagar'], ['orcamentos', 'Orçamentos sem resposta'],
 ];
 const QUIET = 3; // dias sem resposta para lembrar de um orçamento
@@ -13,11 +14,12 @@ const QUIET = 3; // dias sem resposta para lembrar de um orçamento
  * Lista do mais urgente para o menos. O `id` muda quando o assunto muda: é por ele que o app sabe o que já foi visto.
  * @returns {{ id:string, kind:string, text:string, view:string, stage?:string }[]}
  */
-export function notices({ clients, orders, bills }, today = isoDate()) {
+export function notices({ clients, orders, bills, order_requests }, today = isoDate()) {
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const who = (o) => name.get(o.client_id) || 'cliente';
   const out = [];
   const add = (kind, id, text, view, stage) => out.push({ id: `${kind}:${id}`, kind, text, view, ...(stage && { stage }) });
+  openRequests(order_requests, orders).forEach((r) => add('pedidos', r.id, `Pedido novo de ${r.name} pelo cardápio.`, 'orders', QUOTE.id));
   const open = orders.filter((o) => isLive(o) && o.status !== 'entregue' && !o.waiting).sort(byDue);
   open.filter((o) => o.due_date < today).forEach((o) => add('atrasadas', `${o.id}${o.due_date}`, `Encomenda de ${who(o)} era para ${o.due_date.slice(8, 10)}/${o.due_date.slice(5, 7)}.`, 'orders', o.status));
   const { late, today: now, soon } = billAlerts(bills || [], today);

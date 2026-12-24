@@ -136,6 +136,28 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   useEffect(() => { if (view === 'orders') setStartStage(''); }, [view]);
   const saveSettings = (s) => attempt(async () => { await store.saveSettings(s); writes.current++; setData((d) => ({ ...d, settings: s })); });
 
+  // pedido novo pelo cardápio aparece sem recarregar a página
+  const listens = !store.demo && !readOnly && !operator && !!data?.menus?.[0]?.take_orders;
+  useEffect(() => {
+    if (!listens) return undefined;
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      store.requests().then((order_requests) => setData((d) => ({ ...d, order_requests }))).catch(() => { /* fica para a próxima */ });
+    }, 120_000);
+    return () => clearInterval(t);
+  }, [listens, store]);
+  const answerRequest = (id, status) => attempt(async () => {
+    const mark = async (s) => { await store.answerRequest(id, s); setData((d) => ({ ...d, order_requests: d.order_requests.map((r) => (r.id === id ? { ...r, status: s } : r)) })); };
+    await mark(status);
+    if (status === 'recusado') setDone({ text: 'Pedido recusado.', undo: () => mark('novo') });
+  });
+  /** Orçamento que nasceu de um pedido: salvo, o pedido sai da lista de novos. */
+  const saveOrder = async (table, row, opts) => {
+    const r = await save(table, row, opts);
+    if (table === 'orders' && drawer.row.request) answerRequest(drawer.row.request, 'aceito');
+    return r;
+  };
+
   const openOrder = (row = {}) => {
     if (row.waiting) { setStartStage(row.status); onGo('orders'); return; }
     setDone(null);
@@ -166,7 +188,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
           {!operator && view === 'home' && <HomeView reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
-          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} startStage={openAt?.stage || startStage} />}
+          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
           {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} />}
@@ -179,7 +201,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
               <button className="icon-btn" onClick={() => setDone(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
             </div>
           )}
-          {drawer?.kind === 'order' && <OrderForm {...form} recipes={recipes} onCancelOrder={openCancel} />}
+          {drawer?.kind === 'order' && <OrderForm {...form} onSave={saveOrder} recipes={recipes} onCancelOrder={openCancel} />}
           {drawer?.kind === 'cancel' && <CancelForm {...form} />}
           {drawer?.kind === 'canceled' && <CanceledForm {...form} />}
           {drawer?.kind === 'client' && <ClientForm {...form} />}

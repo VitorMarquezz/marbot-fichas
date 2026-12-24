@@ -2,13 +2,17 @@ import { useEffect, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
 import { CANCELED, QUOTE, STATUS, byDue, dateBr, deliverChanges, isLive, isoDate, nextStatus, orderBalance, orderMessage, orderReceived, repeatOrder, statusOf, totalLabel, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
+import { mapLink } from '../lib/delivery.js';
+import { channelName } from '../lib/channels.js';
+import { requestToOrder } from '../lib/requests.js';
+import RequestsPanel from './RequestsPanel.jsx';
 import { PhotoButton } from './OrderPhoto.jsx';
 import { IconPencil, IconPlus } from './Icons.jsx';
 
 const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft }) {
+export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft, order_requests, answerRequest }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -53,6 +57,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
           <button className="btn small primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Novo orçamento</button>
         </div>
       </div>
+      <RequestsPanel order_requests={order_requests} orders={orders} readOnly={readOnly} onAccept={(r) => openOrder(requestToOrder(r, clients))} onAnswer={answerRequest} />
       <div className="segmented stage-tabs" role="radiogroup" aria-label="Etapa">
         {COLUMNS.map((s) => (
           <button key={s.id} role="radio" aria-checked={stage === s.id} className={stage === s.id ? 'on' : ''} onClick={() => setStage(s.id)}>{s.plural} ({column(s.id).length})</button>
@@ -120,9 +125,10 @@ export function OrderCard({ o, client, store, readOnly, openOrder, openCancel, o
         {dateBr(o.due_date)}{o.due_time && ` às ${o.due_time}`} · {o.delivery ? 'Entrega' : 'Retirada'}
         {late && <span className="tag bad">atrasada</span>}
       </p>
-      {o.delivery && o.address && <p className="muted small">{o.address}</p>}
+      {o.delivery && o.address && <p className="muted small">{o.address} <a href={mapLink(o.address)} target="_blank" rel="noreferrer">Ver no mapa</a></p>}
       <ul>{o.items.map((i, k) => <li key={k}>{String(i.qty).replace('.', ',')} × {i.name}</li>)}</ul>
       {client?.allergies && <p className="allergy small"><strong>Alergias:</strong> {client.allergies}</p>}
+      {o.channel && <p className="muted small">Veio de: {channelName(o.channel)}</p>}
       {o.notes && <p className="muted small">{o.notes}</p>}
       {o.photo && <PhotoButton store={store} path={o.photo} who={client?.name || 'cliente'} />}
       <dl className="order-money">

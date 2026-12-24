@@ -29,7 +29,7 @@ test('mensagem do WhatsApp: muda com a etapa e não leva observações nem ender
   assert.doesNotMatch(m.text, /Rua|cobrar/);
   const ready = orderMessage(order({ status: 'pronta', due_time: null, balance_paid: true }), 'Ana');
   assert.match(ready.text, /está pronta:[\s\S]*Retirada: 24\/12\/2026\n[\s\S]*Já está tudo pago\.$/);
-  assert.deepEqual(orderMessage(order({ status: 'entregue' })), { label: 'WhatsApp', text: '' });
+  assert.equal(orderMessage(order({ status: 'entregue' })).label, 'Agradecer');
   assert.equal(whatsappLink('(31) 90000-0001', 'Olá & até\n1'), 'https://wa.me/5531900000001?text=Ol%C3%A1%20%26%20at%C3%A9%0A1');
   assert.equal(whatsappLink('90000-0001', 'Olá'), '');
 });

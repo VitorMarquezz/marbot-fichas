@@ -1,5 +1,6 @@
 // Cópia dos dados em arquivos: tabelas que abrem no Excel e um arquivo completo para guardar (sem tela e sem banco).
 import { dateBr, isLive, isUnpriced, orderBalance, orderTotal, statusOf } from './crm.js';
+import { channelName } from './channels.js';
 import { cashFlow } from './cash.js';
 import { toNum } from './number.js';
 
@@ -51,7 +52,7 @@ export function bankTable(lines, categories = []) {
   ];
 }
 
-const WHOLE = ['organizations', 'clients', 'orders', 'cash_entries', 'accounts', 'categories', 'bills', 'menus', 'menu_items', 'settings'];
+const WHOLE = ['organizations', 'clients', 'orders', 'cash_entries', 'accounts', 'categories', 'bills', 'menus', 'menu_items', 'order_requests', 'settings'];
 /** Tudo num arquivo só, do jeito que está guardado. `deleted` são os clientes e encomendas excluídos; `stock`, os itens do estoque e as últimas movimentações. */
 export const wholeCopy = (data, lines, deleted, stock = null, now = new Date()) => JSON.stringify({
   app: 'Fornada', format: 1, made_at: now.toISOString(),

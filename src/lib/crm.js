@@ -138,7 +138,8 @@ const brl = (v) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, m
  * @returns {{ label:string, text:string }} text vazio = só abre a conversa
  */
 export function orderMessage(o, clientName = '') {
-  if (o.status === 'entregue' || o.status === CANCELED.id) return { label: 'WhatsApp', text: '' };
+  if (o.status === CANCELED.id) return { label: 'WhatsApp', text: '' };
+  if (o.status === 'entregue') return { label: 'Agradecer', text: `Olá${clientName ? `, ${clientName}` : ''}! Espero que tenha gostado da encomenda. Agradeço a confiança! Se puder, me conta o que achou?` };
   const quote = o.status === QUOTE.id;
   const ready = o.status === 'pronta';
   const deposit = toNum(o.deposit);
@@ -146,7 +147,7 @@ export function orderMessage(o, clientName = '') {
   const when = `${dateBr(o.due_date)}${o.due_time ? ` às ${o.due_time}` : ''}`;
   const open = quote && (o.items.some(isUnpriced) || orderTotal(o) === 0);
   const lines = [
-    `Olá${clientName ? `, ${clientName}` : ''}! ${quote ? 'Segue o seu orçamento:' : ready ? 'Sua encomenda está pronta:' : 'Sua encomenda está confirmada:'}`,
+    `Olá${clientName ? `, ${clientName}` : ''}! ${quote ? 'Segue o seu orçamento:' : ready ? (o.delivery ? 'Sua encomenda está pronta para a entrega:' : 'Sua encomenda está pronta:') : 'Sua encomenda está confirmada:'}`,
     ...o.items.map((i) => `• ${String(i.qty).replace('.', ',')} × ${i.name}${open && !toNum(i.price) ? ' (preço a combinar)' : ''}`),
     `${o.delivery ? 'Entrega' : 'Retirada'}: ${when}`,
     `Total: ${totalLabel(o).replace(/^A /, 'a ')}`,
@@ -204,6 +205,9 @@ export function suggestRecipe(product, orders, recipes) {
 }
 
 /** Deixa o formulário no formato do banco: números de verdade e sem linhas vazias. */
+/** Canais que costumam descontar uma parte da venda (ver channels.js). */
+export const hasFee = (id) => ['ifood', '99food', 'outro'].includes(id);
+
 export function cleanOrder(form) {
   // orçamento ainda não tem pagamento: o sinal é anotado quando o cliente aprova
   const f = form.status === QUOTE.id ? { ...form, deposit: 0, balance_paid: false } : form;
@@ -220,6 +224,7 @@ export function cleanOrder(form) {
     deposit_on: toNum(f.deposit) > 0 ? f.deposit_on || isoDate() : null,
     balance_on: f.balance_paid ? f.balance_on || isoDate() : null,
     notes: f.notes.trim(),
+    ...(f.channel !== undefined && { channel: f.channel, channel_fee: hasFee(f.channel) ? toNum(f.channel_fee) : 0 }), // banco sem a 022 não tem
     ...(f.photo !== undefined && { photo: f.photo }), // banco sem a 017 não tem o campo
   };
 }
@@ -238,6 +243,7 @@ export function orderProblem(o) {
   // no orçamento o preço pode ficar para depois; a encomenda confirmada já tem preço combinado
   const free = o.status !== QUOTE.id && o.items.find(isUnpriced);
   if (free) return `Coloque o preço de ${free.name}. Se for brinde, escreva 0.`;
+  if (o.channel_fee < 0 || (o.channel_fee > 0 && !o.items.some(isUnpriced) && o.channel_fee > orderTotal(o))) return 'A taxa do canal não pode passar do total da venda.';
   if (o.deposit > orderTotal(o)) return 'O sinal está maior que o total da encomenda.';
   return '';
 }
@@ -265,7 +271,7 @@ export const undoCancel = (status) => ({ status, canceled_on: null, refund: 0, r
 /** Ponto de partida de "Pedir de novo": produtos, entrega e observações. Data, sinal e pagamento são da encomenda antiga e não vêm. */
 export const repeatOrder = (o) => ({
   repeated: true, client_id: o.client_id, due_date: '', items: o.items.map((i) => ({ ...i })),
-  delivery: !!o.delivery, address: o.address || '', delivery_fee: o.delivery_fee || 0, notes: o.notes || '',
+  delivery: !!o.delivery, address: o.address || '', delivery_fee: o.delivery_fee || 0, notes: o.notes || '', ...(o.channel && { channel: o.channel }),
 });
 
 /** Produtos já vendidos, com o último preço cobrado, para completar ao digitar. */

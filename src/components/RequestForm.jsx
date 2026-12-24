@@ -1,0 +1,122 @@
+import { useLayoutEffect, useRef, useState } from 'react';
+import { whatsappLink } from '../lib/crm.js';
+import { menuGroups, priceLabel, sizePrice } from '../lib/menu.js';
+import { NO_REQUEST, firstDay, qtyOf, requestBody, requestText, requestTotal, setLine, stepProblem } from '../lib/requests.js';
+import { IconX } from './Icons.jsx';
+
+const TITLES = ['O que você quer?', 'Para quando?', 'Quem está pedindo?'];
+const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/**
+ * Pedido da cliente, em três passos. Sem conta, e nada fica guardado no aparelho dela.
+ * @param {{id:string,size:string}|null} props.first produto de onde ela veio
+ * @param {((id:string, request:object) => Promise<void>)|null} props.onSend null = prévia dentro do app
+ */
+export default function RequestForm({ menu, first, onSend, page, onClose }) {
+  const box = useRef(null);
+  const [id] = useState(() => crypto.randomUUID()); // enviar de novo não cria outro pedido
+  const [f, setF] = useState(() => ({ ...NO_REQUEST, lines: first ? [{ ...first, qty: 1 }] : [] }));
+  const [step, setStep] = useState(0);
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const patch = (x) => { setError(''); setF((old) => ({ ...old, ...x })); };
+  const set = (k) => (e) => patch({ [k]: e.target.value });
+  const done = useRef(onClose);
+  done.current = onClose;
+  // na página do link, o Voltar do celular fecha o pedido em vez de sair do cardápio
+  useLayoutEffect(() => {
+    const el = box.current;
+    el.showModal();
+    const back = () => done.current();
+    if (page) {
+      if (!window.history.state?.product) window.history.pushState({ product: true }, '');
+      window.addEventListener('popstate', back);
+    }
+    return () => { window.removeEventListener('popstate', back); el.close(); };
+  }, [page]);
+  const close = () => (page ? window.history.back() : onClose());
+  const total = requestTotal(f.lines, menu.items);
+  const talk = whatsappLink(menu.whatsapp, requestText(f, menu.items));
+
+  async function next(e) {
+    e.preventDefault();
+    const problem = stepProblem(step, f, menu);
+    if (problem) { setError(problem); return; }
+    setError('');
+    if (step < 2) { setStep(step + 1); box.current.scrollTo(0, 0); return; }
+    if (!onSend) { setError('Esta é só a prévia: nenhum pedido é enviado daqui.'); return; }
+    setBusy(true);
+    try { await onSend(id, requestBody(f)); setSent(true); } catch (err) { setError(err.message); }
+    setBusy(false);
+  }
+
+  const qty = (item, size, about) => {
+    const n = qtyOf(f.lines, item.id, size);
+    const name = `${item.name}${size ? `, ${size}` : ''}`;
+    const put = (v) => patch({ lines: setLine(f.lines, item.id, size, v) });
+    return (
+      <div className="ask-line" key={size}>
+        <span><strong>{size || item.name}</strong>{about && <small>{about}</small>}</span>
+        <span className="ask-qty">
+          <button type="button" aria-label={`Menos ${name}`} disabled={!n} onClick={() => put(n - 1)}>−</button>
+          <input inputMode="numeric" aria-label={`Quantidade de ${name}`} value={n || ''} placeholder="0" onChange={(e) => put(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+          <button type="button" aria-label={`Mais ${name}`} onClick={() => put(n + 1)}>+</button>
+        </span>
+      </div>
+    );
+  };
+
+  return (
+    <dialog ref={box} className="menu-detail menu-ask" aria-label="Fazer encomenda" onCancel={(e) => { e.preventDefault(); close(); }} onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }}>
+      <button type="button" className="menu-detail-close" onClick={close} aria-label="Fechar"><IconX /></button>
+      {sent ? (
+        <div className="ask-body" role="status">
+          <h2>Pedido enviado!</h2>
+          <p><strong>Ainda não está confirmado.</strong> {menu.title} vai conferir e responder no seu WhatsApp com o valor e a data.</p>
+          {talk && <a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Avisar no WhatsApp</a>}
+          <button type="button" className="ask-back" onClick={close}>Voltar ao cardápio</button>
+        </div>
+      ) : (
+        <form className="ask-body" onSubmit={next} noValidate>
+          <p className="ask-step">Passo {step + 1} de 3</p>
+          <h2>{TITLES[step]}</h2>
+          {step === 0 && menuGroups(menu.items).map((g) => (
+            <section key={g.name}>
+              {g.name && <h3>{g.name}</h3>}
+              {g.items.map((i) => (i.sizes?.length
+                ? <div className="ask-sizes" key={i.id}><strong>{i.name}</strong>{i.sizes.map((s) => qty(i, s.label, sizePrice(s, menu.show_prices)))}</div>
+                : <div key={i.id}>{qty(i, '', [i.size, priceLabel(i, menu.show_prices)].filter(Boolean).join(' · '))}</div>))}
+            </section>
+          ))}
+          {step === 1 && (
+            <>
+              <label>Dia<input type="date" min={firstDay(menu)} value={f.due_date} onChange={set('due_date')} /></label>
+              {menu.min_days > 0 && <small>Pedidos com pelo menos {menu.min_days} {menu.min_days === 1 ? 'dia' : 'dias'} de antecedência.</small>}
+              <label>Horário (opcional)<input type="time" value={f.due_time} onChange={set('due_time')} /></label>
+              <fieldset><legend>Como você recebe?</legend>
+                {[[false, 'Vou buscar'], [true, 'Quero entrega']].map(([v, l]) => <label className="ask-radio" key={l}><input type="radio" name="ask-delivery" checked={f.delivery === v} onChange={() => patch({ delivery: v })} />{l}</label>)}
+              </fieldset>
+              {f.delivery && <label>Endereço da entrega<textarea rows={2} maxLength={300} value={f.address} onChange={set('address')} autoComplete="street-address" placeholder="Rua, número e bairro" /></label>}
+              {menu.delivery && <small>{menu.delivery}</small>}
+            </>
+          )}
+          {step === 2 && (
+            <>
+              <label>Seu nome<input value={f.name} maxLength={80} onChange={set('name')} autoComplete="name" /></label>
+              <label>Seu WhatsApp<input type="tel" value={f.whatsapp} maxLength={30} onChange={set('whatsapp')} autoComplete="tel" placeholder="(31) 90000-0000" /></label>
+              <label>Algum recado? (opcional)<textarea rows={3} maxLength={500} value={f.notes} onChange={set('notes')} placeholder="Ex.: tema da festa, alergia, escrita no bolo" /></label>
+              <small>Seus dados vão só para {menu.title}, para responder a este pedido. O Fornada só guarda o pedido. <a href="./politica" target="_blank" rel="noreferrer">Privacidade</a></small>
+            </>
+          )}
+          {f.lines.length > 0 && menu.show_prices && <p className="ask-total">{total.cents > 0 ? <>Perto de <strong>{brl(total.cents)}</strong>{total.open && ', mais o que está a combinar'}{f.delivery && ', sem a taxa de entrega'}</> : 'Valor a combinar'}</p>}
+          {error && <p className="ask-error" role="alert">{error}</p>}
+          <div className="ask-foot">
+            {step > 0 && <button type="button" className="ask-back" onClick={() => { setError(''); setStep(step - 1); }}>Voltar</button>}
+            <button className="menu-cta" disabled={busy}>{step < 2 ? 'Continuar' : busy ? 'Enviando…' : 'Enviar pedido'}</button>
+          </div>
+        </form>
+      )}
+    </dialog>
+  );
+}

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { STATUS, addDays, byDue, dateBr, isoDate, nextStatus, parseDate, statusOf } from '../lib/crm.js';
+import { mapLink } from '../lib/delivery.js';
 import { InviteCard } from './TeamView.jsx';
 import { PhotoButton } from './OrderPhoto.jsx';
 
@@ -30,7 +31,7 @@ export default function WorkView({ clients, orders, invites, store, readOnly, on
               return (
                 <article key={o.id} className={`order-card s-${o.status}`}>
                   <header><strong>{o.due_time ? `${o.due_time} · ` : ''}{c?.name || 'Cliente'}</strong><span className={`pill s-${o.status}`}>{statusOf(o).label}</span></header>
-                  <p className="small">{o.delivery ? `Entrega${o.address ? `: ${o.address}` : ''}` : 'Retirada'}</p>
+                  <p className="small">{o.delivery ? `Entrega${o.address ? `: ${o.address}` : ''}` : 'Retirada'}{o.delivery && o.address && <> <a href={mapLink(o.address)} target="_blank" rel="noreferrer">Ver no mapa</a></>}</p>
                   <ul>{o.items.map((i, k) => <li key={k}>{String(i.qty).replace('.', ',')} × {i.name}</li>)}</ul>
                   {c?.allergies && <p className="allergy small"><strong>Alergias:</strong> {c.allergies}</p>}
                   {o.notes && <p className="muted small">{o.notes}</p>}

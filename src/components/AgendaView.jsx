@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { dayDeliveries, routeLink } from '../lib/delivery.js';
 import { QUOTE, birthdaysOn, byDue, dayLoad, isLive, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
 import { OrderCard } from './OrdersView.jsx';
@@ -19,6 +20,8 @@ export default function AgendaView({ clients, orders, settings, store, readOnly,
   const list = orders.filter((o) => isLive(o) && o.due_date === day).sort(byDue);
   const quotes = orders.filter((o) => o.status === QUOTE.id && o.due_date === day).sort(byDue);
   const load = dayLoad(orders, day, settings);
+  const deliveries = dayDeliveries(orders, day);
+  const route = routeLink(deliveries);
   const birthdays = birthdaysOn(clients, day);
   const mine = useMyEvents(agenda, month);
   const mineToday = myEventsOn(mine.events, day);
@@ -84,6 +87,7 @@ export default function AgendaView({ clients, orders, settings, store, readOnly,
               <ul>{mineToday.map((e) => <li key={e.id}><strong>{e.from === day && e.time ? e.time : e.time ? 'continua' : 'dia todo'}</strong> {e.link ? <a href={e.link} target="_blank" rel="noreferrer">{e.title}</a> : e.title}</li>)}</ul>
             </section>
           )}
+          {route && <p><a className="btn small" href={route} target="_blank" rel="noreferrer">Rota das {deliveries.length} entregas no mapa</a></p>}
           <Prepare orders={orders} day={day} />
           {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
           {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}

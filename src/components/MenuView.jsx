@@ -9,7 +9,7 @@ import FormDrawer from './FormDrawer.jsx';
 import { IconCake, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
 import MenuShow from './MenuShow.jsx';
 
-/** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Não recebe pedidos. */
+/** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Se ligar, também recebe pedidos por ele. */
 export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store }) {
   const [preview, setPreview] = useState(false);
   const [note, setNote] = useState('');
@@ -77,6 +77,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
           <button className="btn small" onClick={() => openDrawer('menu', menu)} disabled={readOnly}><IconPencil width={15} height={15} /> Dados da confeitaria</button>
           {menu.published && <button className="btn small ghost" onClick={() => publish(false)} disabled={readOnly}>Tirar do ar</button>}
         </div>
+        {'take_orders' in menu && <p className="small">{menu.take_orders ? <>A cliente pode <strong>fazer o pedido pelo link</strong>. Ele chega em Encomendas e só vale depois que você aceitar.</> : <>O botão “Fazer encomenda” abre o seu WhatsApp. Se preferir, a cliente pode montar o pedido no próprio link.</>} <button className="btn text small" disabled={readOnly} onClick={() => attempt(() => onPatch('menus', menu.id, { take_orders: !menu.take_orders }))}>{menu.take_orders ? 'Parar de receber pedidos pelo link' : 'Receber pedidos pelo link'}</button></p>}
         <p className="small" role="status">{note}</p>
       </section>
 
@@ -145,6 +146,7 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
     intro: row.intro || '',
     whatsapp: row.whatsapp || '',
     show_prices: row.show_prices ?? true,
+    ...('take_orders' in row && { min_days: String(row.min_days) }),
     ...(more && { lead_time: row.lead_time, delivery: row.delivery, hours: row.hours, instagram: row.instagram }),
   }));
   const [code] = useState(() => crypto.randomUUID().slice(0, 4));
@@ -157,7 +159,7 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
     if (instagram === null) throw new Error('Confira o Instagram. Escreva só o seu usuário, como @docesdaana.');
     const extra = more ? { lead_time: f.lead_time.trim(), delivery: f.delivery.trim(), hours: f.hours.trim(), instagram } : {};
     // o link não muda depois de criado: a cliente pode ter guardado
-    await onSave('menus', { ...f, title: f.title.trim(), intro: f.intro.trim(), whatsapp: f.whatsapp.trim(), ...extra, slug: row.slug || menuSlug(f.title, code), published: !!row.published }, isNew ? undefined : { was: row });
+    await onSave('menus', { ...f, title: f.title.trim(), intro: f.intro.trim(), whatsapp: f.whatsapp.trim(), ...extra, ...(f.min_days !== undefined && { min_days: Math.min(60, Math.max(0, Math.trunc(Number(f.min_days)) || 0)) }), slug: row.slug || menuSlug(f.title, code), published: !!row.published }, isNew ? undefined : { was: row });
   }
 
   return (
@@ -174,6 +176,7 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
           <p className="muted small">Tudo o que você escrever aqui aparece para quem abrir o link.</p>
         </>
       )}
+      {row.take_orders && <label className="field"><span>Pedidos com quantos dias de antecedência?</span><input inputMode="numeric" value={f.min_days} onChange={(e) => setF({ ...f, min_days: e.target.value.replace(/\D/g, '').slice(0, 2) })} /><small>No pedido pelo link, a cliente só escolhe datas a partir daí.</small></label>}
       <label className="toggle"><input type="checkbox" checked={f.show_prices} onChange={(e) => setF({ ...f, show_prices: e.target.checked })} /><span>Mostrar os preços para as clientes</span></label>
     </FormDrawer>
   );

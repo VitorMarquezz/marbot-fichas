@@ -424,3 +424,5 @@
 .work-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; align-items: start; }
 .order-card.waiting { border-style: dashed; background: var(--bg); box-shadow: none; }
 .install-steps { margin: 0; padding-left: 22px; line-height: 1.7; }
+.requests { margin-bottom: 20px; }
+.order-card.request { border-color: var(--brand); }

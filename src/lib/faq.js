@@ -15,9 +15,12 @@ export const FAQ = [
   ['O preço da receita saiu estranho', 'Confira primeiro quantas unidades ela rende e o que vem no pacote de cada ingrediente. Para mudar, abra a receita em «Minhas receitas» e toque em «Editar receita».'],
   ['O app pede para conectar o Google. É seguro?', 'O Fornada só abre a planilha que ele criou ou que você escolher. Ele não vê seus outros arquivos nem seus e-mails. Toque em «Conectar com o Google» e marque as permissões na página do Google.'],
   ['Como faço a lista de compras?', 'Na encomenda confirmada, escolha a «Receita usada» e quanto dela «Cada 1 usa». Depois abra «Compras e estoque»: o app soma os ingredientes, e você confere, muda o que quiser e toca em «Copiar lista». O que faltar informar aparece em «Falta conferir».'],
-  ['Como mostro meus produtos para os clientes?', 'Na tela «Cardápio», monte a lista com foto e preço, toque em «Colocar no ar» e depois em «Copiar link». A cliente vê os produtos e faz a encomenda pelo WhatsApp. Ninguém faz pedido por ali.'],
+  ['Como mostro meus produtos para os clientes?', 'Na tela «Cardápio», monte a lista com foto e preço, toque em «Colocar no ar» e depois em «Copiar link». A cliente vê os produtos e faz a encomenda pelo WhatsApp.'],
+  ['A cliente pode fazer o pedido pelo cardápio?', 'Pode, se você ligar. Na tela «Cardápio», toque em «Receber pedidos pelo link». O pedido chega em «Encomendas» e só vale depois que você toca em «Fazer o orçamento» e confirma com a cliente.'],
+  ['Como anoto uma conta para pagar?', 'Em «Dinheiro», toque em «Nova conta» e escreva o valor e o vencimento. Dá para dividir em parcelas ou repetir todo mês. Quando pagar, toque em «Paguei». O sino no topo avisa quando estiver perto.'],
+  ['Como chamo alguém para a equipe?', 'No menu, abra «Equipe», escreva o e-mail do Google da pessoa, escolha o acesso e toque em «Convidar». Avise a pessoa: ela entra no site com esse e-mail e toca em «Entrar na equipe». Quem é da produção não vê preços nem dinheiro.'],
   ['Como trago o extrato do banco?', 'No app do seu banco, salve o extrato em OFX ou CSV. Em «Dinheiro», toque em «Trazer do banco» e escolha o arquivo. Excel e PDF não servem.'],
-  ['Funciona sem internet?', 'Dá para consultar o que já estava aberto neste aparelho. Para gravar qualquer mudança, precisa de internet.'],
+  ['Funciona sem internet?', 'Dá para abrir, consultar a última cópia e anotar orçamentos novos. Eles ficam neste aparelho e vão para a sua conta quando a internet voltar. As outras mudanças precisam de internet.'],
 ];
 
 const SMALL = new Set(['a', 'o', 'e', 'as', 'os', 'de', 'do', 'da', 'em', 'um', 'uma', 'no', 'na', 'que', 'como', 'para', 'meu', 'minha', 'eu', 'faco', 'quero']);

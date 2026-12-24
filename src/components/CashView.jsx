@@ -3,6 +3,7 @@ import { money } from '../lib/costs.js';
 import { CASH_SALE, cashCategory, cashFlow, cashOfMonth, cleanEntry, entryProblem, isCashExpense, plainCategory } from '../lib/cash.js';
 import { dateBr, isoDate, orderBalance, parseDate, shiftMonth } from '../lib/crm.js';
 import { BillsPanel } from './finance/Bills.jsx';
+import ChannelPanel from './finance/ChannelPanel.jsx';
 import ReportPanel from './finance/ReportPanel.jsx';
 import { CARD_BILL, ORDERS, active, categoryFor, categoryNames, groupsFor, missingCategories, newCategory } from '../lib/finance/base.js';
 import { linkChanges, unpaid } from '../lib/finance/bills.js';
@@ -313,6 +314,8 @@ export default function CashView(props) {
       {months.some((m) => m.count > 0) && <MonthsChart months={months} current={month} onPick={pickMonth} />}
 
       {shares.parts.length > 0 && <SharesChart shares={shares} monthLabel={longMonth(month)} friendly={friendly} />}
+
+      <ChannelPanel orders={orders} month={month} />
 
       <ReportPanel items={items} categories={categories} month={month} />
 

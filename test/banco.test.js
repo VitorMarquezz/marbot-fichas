@@ -3,6 +3,7 @@ import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
+import { NO_REQUEST, requestBody } from '../src/lib/requests.js';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
@@ -274,7 +275,7 @@ test('cardápio: o link só mostra o que está no ar, e cada conta só mexe no s
 
   await as(A, 'update menus set published = true');
   const shown = await open('doceria-a1');
-  assert.deepEqual(Object.keys(shown).sort(), ['brand', 'cover', 'cover_focus', 'delivery', 'font', 'font_text', 'font_title', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'palette', 'show_prices', 'show_title', 'title', 'whatsapp']); // nada de códigos da empresa
+  assert.deepEqual(Object.keys(shown).sort(), ['brand', 'cover', 'cover_focus', 'delivery', 'font', 'font_text', 'font_title', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'min_days', 'palette', 'show_prices', 'show_title', 'take_orders', 'title', 'whatsapp']); // nada de códigos da empresa
   assert.deepEqual(shown.items.map((i) => [i.name, i.price_cents, i.price_per]), [['Brigadeiro', 250, 'unidade'], ['Bolo', null, '']]);
   await as(A, 'update menus set show_prices = false');
   assert.ok((await open('doceria-a1')).items.every((i) => i.price_cents === null && i.price_per === ''));
@@ -647,4 +648,46 @@ test('021: equipe: convite só para o dono do e-mail, papel de produção sem di
   assert.deepEqual([(await team(B)).role, (await as(B, 'select * from clients')).length, (await as(A, 'select * from clients')).length], ['dono', 0, 1]);
   for (const q of ['select * from team_invites', "insert into team_invites (email, role) values ('z@x.com', 'gerente')", 'select my_email()', 'select owner_org()']) await assert.rejects(as(A, q), /permission denied/);
   await assert.rejects(as(null, 'select team()'), /permission denied/);
+});
+
+test('022: pedido pelo cardápio: só com a opção ligada, preço do banco, sem repetir, com limite, e cada confeitaria vê os seus', async () => {
+  const as = await database();
+  const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await as(A, "insert into menus (slug, title, whatsapp, published) values ('doce-a', 'Doce A', '31900000000', true)");
+  const [cake] = await as(A, "insert into menu_items (name, price_cents, promo_cents) values ('Bolo', 9000, 8000) returning id");
+  const [box] = await as(A, `insert into menu_items (name, sizes) values ('Caixa', '[{"label":"P","price_cents":1000},{"label":"G","price_cents":null}]') returning id`);
+  const [gone] = await as(A, "insert into menu_items (name, visible) values ('Escondido', false) returning id");
+  let n = 0;
+  const uuid = () => `11111111-1111-4111-8111-${String(++n).padStart(12, '0')}`;
+  const send = (x = {}, id = uuid(), who = null) => as(who, 'select send_order_request($1, $2, $3)', ['doce-a', id, { name: 'Ana', whatsapp: '(31) 90000-0001', due_date: day(10), items: [{ id: cake.id, qty: 2 }], ...x }]);
+  await assert.rejects(send(), /não está recebendo/);
+  await as(A, 'update menus set take_orders = true, min_days = 3');
+  const first = uuid();
+  await send({ items: [{ id: cake.id, qty: 2, price_cents: 1 }, { id: box.id, size: 'G', qty: 1 }], delivery: true, address: 'Rua 1', status: 'aceito', org_id: B }, first);
+  await send({ name: 'Outra' }, first); // o mesmo pedido de novo
+  const rows = await as(A, 'select * from order_requests');
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].status, rows[0].name, rows[0].whatsapp, rows[0].address, rows[0].items.map((i) => [i.name, i.size, i.qty, i.price_cents])], ['novo', 'Ana', '31900000001', 'Rua 1', [['Bolo', '', 2, 8000], ['Caixa', 'G', 1, null]]]);
+  for (const [bad, why] of [[{ name: ' ' }, /nome/], [{ whatsapp: '123' }, /WhatsApp/], [{ due_date: day(1) }, /prazo mínimo/], [{ due_date: 'x' }, /data/], [{ due_date: null }, /outra data/], [{ items: [] }, /produto/], [{ items: 'x' }, /produto/],
+    [{ items: [{ id: gone.id, qty: 1 }] }, /saiu/], [{ items: [{ id: cake.id, qty: 0 }] }, /quantidade/], [{ items: [{ id: cake.id, qty: '1.5' }] }, /quantidade/], [{ items: [{ id: box.id, qty: 1 }] }, /tamanho/], [{ delivery: true }, /endereço/], [{ notes: 'x'.repeat(501) }, /comprido/]]) await assert.rejects(send(bad), why, JSON.stringify(bad));
+  for (let i = 0; i < 4; i++) await send();
+  await assert.rejects(send(), /Muitos pedidos/);
+  // o que o formulário monta é o que o banco entende
+  await as(null, 'select send_order_request($1, $2, $3)', ['doce-a', uuid(), requestBody({ ...NO_REQUEST, lines: [{ id: cake.id, size: '', qty: 1 }, { id: box.id, size: 'P', qty: 3 }], due_date: day(10), name: 'Bia', whatsapp: '31 90000-0002' })]);
+  // a cliente não lê nada; outra confeitaria também não; a produção não vê valores
+  await assert.rejects(as(null, 'select * from order_requests'), /permission denied/);
+  assert.equal((await as(B, 'select * from order_requests')).length, 0);
+  assert.equal((await as(B, "update order_requests set status = 'aceito' returning id")).length, 0);
+  await assert.rejects(as(A, "update order_requests set name = 'x'"), /permission denied/);
+  await as(A, "update order_requests set status = 'aceito' where id = $1", [first]);
+  await as.db.exec(`update order_requests set created_at = now() - interval '61 days' where id = '${first}'`);
+  await send({ whatsapp: '31900000003' });
+  assert.equal((await as(A, 'select * from order_requests where id = $1', [first])).length, 0); // respondido há muito tempo: apagado
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id");
+  await as(A, "insert into orders (client_id, due_date, status, channel, channel_fee) values ($1, $2, 'confirmada', 'ifood', 12.5)", [c.id, day(3)]);
+  await assert.rejects(as(A, "update orders set channel = 'x'"), /check/);
+  const [{ work_orders: w }] = await as(A, 'select work_orders()');
+  assert.ok(!('channel_fee' in w) && !('channel' in w) && !('deposit' in w));
+  await as.db.exec(`update members set role = 'operador' where user_id = '${A}'`);
+  assert.equal((await as(A, 'select * from order_requests')).length, 0);
 });

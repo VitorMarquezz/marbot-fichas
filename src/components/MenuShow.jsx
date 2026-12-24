@@ -1,3 +1,4 @@
+import RequestForm from './RequestForm.jsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { askLink, itemPhotos, menuGroups, oldPrice, photoUrl, priceLabel, sizePrice } from '../lib/menu.js';
 import { fontUrls, lookOf, menuStyle } from '../lib/menuLook.js';
@@ -16,7 +17,7 @@ function useMenuFonts(look) {
 }
 
 /** O cardápio como a cliente vê: na página do link e nas prévias dentro do app. `page`: é a página do link, e o Voltar do celular fecha o produto. */
-export default function MenuShow({ menu, photoBase, page = false }) {
+export default function MenuShow({ menu, photoBase, page = false, onSend = null }) {
   const look = lookOf(menu);
   const [open, setOpen] = useState(null); // produto aberto
   const [broken, setBroken] = useState([]); // logo ou capa que não carregou
@@ -25,6 +26,11 @@ export default function MenuShow({ menu, photoBase, page = false }) {
   useMenuFonts(look);
 
   const talk = askLink(menu);
+  const [asking, setAsking] = useState(null); // pedido aberto: { first }
+  const ask = (first = null) => { setOpen(null); setAsking({ first }); };
+  // com os pedidos ligados, o botão abre o formulário; sem eles, a conversa no WhatsApp
+  const cta = menu.take_orders && menu.items.length ? <button type="button" className="menu-cta" onClick={() => ask()}>Fazer encomenda</button>
+    : talk ? <a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Fazer encomenda</a> : null;
   const groups = menuGroups(menu.items);
   const split = groups.some((g) => g.name); // sem nenhuma categoria, os produtos aparecem direto
   const image = (path) => (broken.includes(path) ? '' : path);
@@ -44,9 +50,9 @@ export default function MenuShow({ menu, photoBase, page = false }) {
           {logo && <img className={`menu-logo ${look.logo_shape}`} src={photoUrl(photoBase, logo)} alt={look.show_title ? '' : menu.title} onError={() => fail(logo)} />}
           <h1 className={logo && !look.show_title ? 'sr-only' : ''}>{menu.title}</h1>
           {menu.intro && <p>{menu.intro}</p>}
-          {(talk || look.instagram) && (
+          {(cta || look.instagram) && (
             <div className="menu-links">
-              {talk && <a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Fazer encomenda</a>}
+              {cta}
               {look.instagram && <a className="menu-link-text" href={`https://www.instagram.com/${look.instagram}`} target="_blank" rel="noreferrer">@{look.instagram}<span className="sr-only"> no Instagram</span></a>}
             </div>
           )}
@@ -72,8 +78,9 @@ export default function MenuShow({ menu, photoBase, page = false }) {
         ))}
       </div>
 
-      {talk && <div className="menu-talk"><a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Fazer encomenda</a></div>}
-      {open && <Detail item={open} menu={menu} photoBase={photoBase} page={page} onClose={() => setOpen(null)} />}
+      {cta && <div className="menu-talk">{cta}</div>}
+      {open && <Detail item={open} menu={menu} photoBase={photoBase} page={page} onAsk={menu.take_orders ? ask : null} onClose={() => setOpen(null)} />}
+      {asking && <RequestForm menu={menu} first={asking.first} onSend={onSend} page={page} onClose={() => setAsking(null)} />}
     </div>
   );
 }
@@ -103,7 +110,7 @@ function Card({ item, menu, photoBase, Title, onOpen }) {
 }
 
 /** Produto aberto: foto inteira, descrição completa e a conversa no WhatsApp já com o nome dele. */
-function Detail({ item, menu, photoBase, page, onClose }) {
+function Detail({ item, menu, photoBase, page, onAsk, onClose }) {
   const box = useRef(null);
   const done = useRef(onClose);
   done.current = onClose;
@@ -147,7 +154,7 @@ function Detail({ item, menu, photoBase, page, onClose }) {
             : <Price item={item} menu={menu} />}
           {!item.sizes?.length && item.size && <p className="menu-size">{item.size}</p>}
           {item.description && <p className="menu-detail-about">{item.description}</p>}
-          {ask && <a className="menu-cta" href={ask} target="_blank" rel="noreferrer">Encomendar este</a>}
+          {onAsk ? <button type="button" className="menu-cta" onClick={() => onAsk(item.sizes?.length ? null : { id: item.id, size: '' })}>Encomendar este</button> : ask && <a className="menu-cta" href={ask} target="_blank" rel="noreferrer">Encomendar este</a>}
         </div>
       </div>
     </dialog>

@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isUnpriced, isoDate, linkProblem, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, suggestRecipe, totalLabel } from '../lib/crm.js';
+import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, hasFee, isUnpriced, isoDate, linkProblem, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, suggestRecipe, totalLabel } from '../lib/crm.js';
+import { CHANNELS } from '../lib/channels.js';
 import { norm } from '../lib/match.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
@@ -22,11 +23,13 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
   // dois clientes com o mesmo nome se distinguem pelo WhatsApp
   const label = (c) => (clients.some((x) => x.id !== c.id && norm(x.name) === norm(c.name)) ? `${c.name} · ${c.whatsapp || c.id.slice(0, 4)}` : c.name);
   const start = clients.find((c) => c.id === row.client_id);
-  const [who, setWho] = useState(start ? label(start) : '');
-  const [phone, setPhone] = useState('');
+  const [who, setWho] = useState(start ? label(start) : row.guest?.name || '');
+  const [phone, setPhone] = useState(row.guest?.whatsapp || '');
   const [newId] = useState(() => crypto.randomUUID()); // cliente criado junto: salvar de novo não duplica
   const [filled, setF] = useState(() => ({
-    id: row.id || crypto.randomUUID(),
+    id: row.id || row.new_id || crypto.randomUUID(),
+    channel: row.channel || '',
+    channel_fee: cash(row.channel_fee),
     status: row.status || QUOTE.id, // tudo começa como orçamento; a aprovação do cliente é que vira encomenda
     due_date: row.due_date ?? '', // em branco de propósito: com o dia de hoje já escrito, passava sem conferir
     due_time: row.due_time || '',
@@ -128,6 +131,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
     <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} closeText="Voltar" onSave={() => save()} dirty={changed || !!phone.trim() || !!blob} question={pricing && askPrice} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={`${paid > 0 ? `Excluir tira do Dinheiro os ${money(paid)} que o cliente pagou. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}${'deleted_at' in row ? ' Dá para recuperar depois, em Meus dados.' : ''}`}>
       {away && <p className="limit-note small">Sem internet, o orçamento fica guardado neste aparelho e vai para a sua conta quando a conexão voltar. A foto e a aprovação ficam para depois.</p>}
       {row.approved && <p className="limit-note small">Confira a data e os produtos. Se o cliente já pagou o sinal, anote aqui embaixo.</p>}
+      {row.request && <p className="limit-note small">Este pedido veio do seu cardápio. Confira os produtos, os preços e a taxa de entrega. Ao salvar, ele vira um orçamento, e você manda pelo WhatsApp.</p>}
       {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior para um orçamento novo. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
       <div className="field">
         <span>Cliente</span>
@@ -191,6 +195,10 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
       </div>}
       {!quote && <label className="toggle"><input type="checkbox" checked={f.balance_paid} onChange={(e) => patch({ balance_paid: e.target.checked })} /><span>O saldo já foi recebido</span></label>}
       {!quote && f.balance_paid && <label className="field"><span>Saldo recebido em</span><input type="date" value={f.balance_on} onChange={set('balance_on')} /></label>}
+      <div className="grid-2">
+        <label className="field"><span>De onde veio? (opcional)</span><select value={f.channel} onChange={set('channel')}><option value="">Não anotar</option>{CHANNELS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+        {hasFee(f.channel) && <label className="field"><span>Taxa que o canal cobrou</span><input inputMode="decimal" placeholder="0,00" value={f.channel_fee} onChange={set('channel_fee')} /></label>}
+      </div>
       <dl className="order-money form-money">
         <div><dt>Total</dt><dd>{totalLabel(o)}</dd></div>
         {!quote && <div className={orderBalance(o) > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{money(orderBalance(o))}</dd></div>}
