@@ -131,7 +131,7 @@ export async function askAssistant(body, signal) {
   if (error && error.name !== 'FunctionsHttpError') throw new Error(problemText('offline'));
   const answer = error ? await error.context.json().catch(() => ({})) : {};
   // função ainda não publicada: o Supabase responde 404, sem o nosso código
-  throw new Error(problemText(typeof answer.error === 'string' ? answer.error : error?.context?.status === 404 ? 'not-configured' : 'busy'));
+  throw new Error(problemText(typeof answer.error === 'string' ? answer.error : error?.context?.status === 404 ? 'not-configured' : 'busy', new Date(), body.action));
 }
 
 /** Sem internet, a conta que já estava aberta neste aparelho continua valendo (só para consulta). */

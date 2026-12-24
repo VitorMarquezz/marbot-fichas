@@ -2,7 +2,9 @@
 // Quem fala com a IA é a função do Supabase (supabase/functions/assistente). O app não tem chave nenhuma.
 
 /** Os mesmos tamanhos da função: passando disto, ela recusa. */
-export const MAX = { question: 600, turn: 1500, turns: 6, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300 };
+export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300 };
+/** Rascunhos por conta em um dia. Quem garante é a função (`DAILY`); aqui é só para avisar. Pedir mudança também conta. */
+export const RECIPES_A_DAY = 5;
 
 export const SCREENS = {
   home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', finance: 'Dinheiro',
@@ -71,8 +73,9 @@ const TEXTS = {
   offline: 'Não consegui falar com a IA. Verifique sua internet e tente de novo.',
 };
 
-/** Aviso para a tela, a partir do código que a função devolveu. */
-export function problemText(code, now) {
+/** Aviso para a tela, a partir do código que a função devolveu. @param {'help'|'recipe'} kind assistente que fez o pedido */
+export function problemText(code, now, kind) {
+  if (code === 'my-limit' && kind === 'recipe') return `Você já usou os rascunhos de hoje. A IA volta ${backAt(now)}. Enquanto isso, dá para colar uma receita ou preencher à mão.`;
   if (code === 'my-limit') return `Você chegou ao limite de pedidos à IA de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;
   if (code === 'quota') return `A IA chegou ao limite de uso de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;
   return TEXTS[code] || TEXTS.busy;

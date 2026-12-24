@@ -2,7 +2,7 @@ const base = { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke
 
 export const IconCheck = (p) => (<svg {...base} {...p}><path d="M20 6 9 17l-5-5" /></svg>);
 export const IconX = (p) => (<svg {...base} {...p}><path d="M18 6 6 18M6 6l12 12" /></svg>);
-export const IconHelp = (p) => (<svg {...base} {...p}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.6 2.2c-.7.4-1.100.9-1.100 1.800M12 16.800h.01" /></svg>);
+export const IconBot = (p) => (<svg {...base} {...p}><rect x="4" y="8" width="16" height="11" rx="3.5" /><path d="M12 8V4.500M2 12.500v2M22 12.500v2M9.200 12.300v1.400M14.800 12.300v1.400M10 16.300h4" /><circle cx="12" cy="3.500" r="1" /></svg>);
 export const IconFile = (p) => (<svg {...base} {...p}><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6" /></svg>);
 export const IconPlus = (p) => (<svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>);
 export const IconTrash = (p) => (<svg {...base} {...p}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>);

@@ -3,7 +3,7 @@ import { money } from '../lib/costs.js';
 import { readRecipeFile } from '../lib/recipeFile.js';
 import { EMPTY_FIELDS, splitRecipe } from '../lib/recipeText.js';
 import RecipeHelper from './RecipeHelper.jsx';
-import { IconArrowLeft, IconFile } from './Icons.jsx';
+import { IconArrowLeft, IconBot, IconFile, IconPencil } from './Icons.jsx';
 
 /** Etapa 1: a pessoa cola a receita, o app separa ingredientes e preparo, e ela confere os campos. */
 export default function RecipeStep({ text, setText, fields, setFields, onAnalyze, busy, history, onClearHistory, demo, onSample, ready, aiOff }) {
@@ -88,8 +88,8 @@ function PasteRecipe({ text, setText, onSplit, onManual, demo, onSample, onHelp 
           <button className="btn ghost" onClick={() => fileRef.current?.click()}><IconFile /> Anexar Word ou texto</button>
           <input ref={fileRef} type="file" accept=".docx,.txt" hidden onChange={(e) => { addFile(e.target.files[0]); e.target.value = ''; }} />
           {demo && <button className="btn text" onClick={onSample}>Usar receita de exemplo</button>}
-          {!text.trim() && <button className="btn text" onClick={onManual}>Prefiro preencher à mão</button>}
-          {!text.trim() && <button className="btn text" onClick={onHelp}>Me ajude a criar a receita</button>}
+          {!text.trim() && <button className="btn" onClick={onManual}><IconPencil /> Prefiro preencher à mão</button>}
+          {!text.trim() && <button className="btn" onClick={onHelp}><IconBot /> Me ajude a criar a receita</button>}
         </div>
         <button className="btn primary" disabled={!text.trim()} onClick={onSplit}>Ler receita</button>
       </div>

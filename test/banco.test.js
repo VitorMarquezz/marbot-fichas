@@ -44,9 +44,18 @@ test('assistentes de IA: conta os pedidos do dia, e só o servidor alcança a co
   await as.db.exec(`insert into ai_usage values ('${A}', '2020-01-01', 99)`);
   assert.deepEqual([await take(A), await take(A), await take(A), await take(B), await take(B)], ['ok', 'ok', 'mine', 'ok', 'all']);
   assert.deepEqual((await as.db.query('select user_id, used from ai_usage order by user_id')).rows, [{ user_id: A, used: 2 }, { user_id: B, used: 1 }]); // o dia velho saiu
+  // Ajuda e receita contam separado (migração 014)
+  const kind = async (u, k, mine = 2, all = 3) => {
+    await as.db.exec('set role service_role');
+    try { return (await as.db.query('select public.ai_take($1, $2, $3, $4) as r', [u, mine, all, k])).rows[0].r; } finally { await as.db.exec('reset role'); }
+  };
+  assert.deepEqual([await kind(A, 'help'), await kind(A, 'recipe'), await kind(A, 'recipe'), await kind(A, 'recipe'), await kind(B, 'recipe'), await kind(B, 'recipe')], ['mine', 'ok', 'ok', 'mine', 'ok', 'all']);
+  assert.deepEqual((await as.db.query('select used, recipes from ai_usage order by user_id')).rows, [{ used: 2, recipes: 2 }, { used: 1, recipes: 1 }]);
+  await assert.rejects(kind(A, 'outro'), /desconhecido/);
   for (const u of [A, null]) {
     await assert.rejects(as(u, 'select * from ai_usage'), /permission denied/);
     await assert.rejects(as(u, 'select public.ai_take($1, 9, 9)', [A]), /permission denied/);
+    await assert.rejects(as(u, "select public.ai_take($1, 9, 9, 'help')", [A]), /permission denied/);
   }
 });
 

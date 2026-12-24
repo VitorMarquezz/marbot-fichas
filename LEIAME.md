@@ -121,23 +121,25 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 
 ### Para quem usa
 
-- **Ajuda**, no alto da tela: um chat que explica como usar o app, um passo por vez. Fica aberto ao lado enquanto você mexe nas telas. Ele só explica; não vê nem muda os seus dados.
+- **Ajuda**, no ícone de robô do canto de baixo, à direita: um chat que explica como usar o app, um passo por vez. Fica aberto ao lado enquanto você mexe nas telas. Ele só explica; não vê nem muda os seus dados.
 - **Me ajude a criar a receita**, em **Nova receita**: responda até três perguntas e receba um rascunho. Confira, corrija ou peça uma mudança, e toque em **Usar este rascunho**. A receita só é guardada no fim do caminho normal, quando você confirma.
 - **O que é enviado para a IA (Cloudflare):** o que você escrever ali e, na Ajuda, o nome da tela aberta e o aviso de erro das telas de receitas. Clientes, encomendas, dinheiro, receitas guardadas, e-mail e nome da confeitaria não vão. Não escreva dados de clientes na pergunta.
-- **Limite do dia:** 30 pedidos por conta e 220 somando todas as contas. Quando acaba, o app avisa. Volta às 21h, no horário de Brasília.
+- **Limite do dia, por conta:** 5 rascunhos de receita (pedir uma mudança também conta) e 12 perguntas na Ajuda. Um não gasta o outro. Foi calculado para 10 contas usarem tudo no mesmo dia sem passar da cota grátis. Somando todas as contas, são 50 rascunhos e 120 perguntas. Quando acaba, o app avisa. Volta às 21h, no horário de Brasília.
 - Nada da conversa fica guardado. É preciso ter conta e internet.
 
 ### Para quem cuida do app (uma vez só)
 
 Nada disso cobra, **desde que a conta do Cloudflare esteja no plano grátis (Workers Free)**. No plano pago (Workers Paid), o que passar da cota grátis é cobrado. **Siga a ordem: o site novo vem por último.**
 
-1. **Banco:** no **SQL Editor** do Supabase, rode `supabase/migrations/013_assistente.sql`. Ela guarda só quantos pedidos cada conta fez no dia.
+1. **Banco:** no **SQL Editor** do Supabase, rode `supabase/migrations/013_assistente.sql` e depois `014_limite_receitas.sql`, da mesma pasta. Elas guardam só quantos pedidos cada conta fez no dia. **Rode a 014 antes de publicar a função**, ou os assistentes param de responder.
 2. **Cloudflare:** em **https://dash.cloudflare.com**, confira que a conta está no plano **Free**, sem Workers Paid. Abra **Workers AI → Use REST API**. Copie o **Account ID** e clique em **Create a Workers AI API Token**. A chave precisa só das permissões de Workers AI (Read e Edit). Não ligue o AI Gateway: ele pode registrar as conversas.
 3. **Supabase → Edge Functions → Secrets:** crie `CLOUDFLARE_ACCOUNT_ID` (o Account ID) e `CLOUDFLARE_AI_TOKEN` (a chave). Não mande a chave a ninguém. O `SITE_ORIGIN` é o mesmo da `google-conta`.
 4. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `assistente`, apague o exemplo, cole todo o arquivo `supabase/functions/assistente/index.ts` e clique em **Deploy function**. Nas configurações da função, desligue **Verify JWT with legacy secret**, como na `google-conta`: a própria função confere a conta de quem pede.
 5. Publique o site e, depois, gere de novo o app do Windows. Antes dos passos acima, os dois assistentes não respondem e só mostram um aviso; o resto do app funciona.
 
 Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receita. Se aparecer "A IA ainda não está ligada", veja os **Logs** da função: eles mostram só o número do erro do Cloudflare, nunca o que foi escrito.
+
+**Vai ter mais de 10 contas?** Os limites estão em `DAILY`, no começo de `supabase/functions/assistente/index.ts`. Com mais gente, baixe o limite de cada um; o `npm test` refaz a conta da cota grátis.
 
 **Mudou uma tela do app?** O que a Ajuda sabe está no texto `GUIDE`, no começo de `supabase/functions/assistente/index.ts`. Atualize e publique a função de novo. O `npm test` avisa se um botão citado ali deixou de existir.
 

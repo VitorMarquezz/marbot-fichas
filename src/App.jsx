@@ -8,7 +8,7 @@ import CrmSection from './components/CrmSection.jsx';
 import ConnectSheet from './components/ConnectSheet.jsx';
 import SheetLink from './components/SheetLink.jsx';
 import { PublishStep, ResultStep } from './components/PublishStep.jsx';
-import { IconAlert, IconHelp, IconMenu, IconX } from './components/Icons.jsx';
+import { IconAlert, IconBot, IconMenu, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
 import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, readGoogle, refreshGoogle, signOutGoogle } from './lib/google.js';
@@ -401,7 +401,6 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
               <span className={`status ${sheetsOk ? 'ok' : 'off'}`}>{sheetsOk ? (catalog?.title || 'Planilha conectada') : 'Planilha desconectada'}</span>
             </>
           )}
-          <button className="btn small help-open" aria-expanded={helpOpen} onClick={() => setHelpOpen((v) => !v)}><IconHelp /> Ajuda</button>
         </div>
       </header>
 
@@ -526,6 +525,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       </>)}
       </div>
       <BottomNav view={view} crm={!!crm} onGo={go} onMenu={() => setMenuOpen(true)} />
+      <button className="help-open" aria-label="Abrir a ajuda" title="Ajuda" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={28} height={28} /></button>
       {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
     </div>
   );
