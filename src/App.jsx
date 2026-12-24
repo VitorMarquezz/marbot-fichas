@@ -217,6 +217,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     if (catalog && !force) return catalog;
     const c = await client.loadCatalog();
     setCatalog(c);
+    recipeCache.current.at = 0; // uma aba pode ter saído: o orçamento lê as receitas de novo
     if (!demo) setGoogleOn(true);
     return c;
   }
@@ -525,7 +526,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       </>)}
       </div>
       <BottomNav view={view} crm={!!crm} onGo={go} onMenu={() => setMenuOpen(true)} />
-      <button className="help-open" aria-label="Abrir a ajuda" title="Ajuda" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={28} height={28} /></button>
+      <button className="help-open" aria-label="Abrir a ajuda" title="Tirar dúvidas" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={28} height={28} /><span aria-hidden="true">?</span></button>
       {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
     </div>
   );

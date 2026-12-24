@@ -2,6 +2,7 @@
 
 /* ícone da ajuda, no canto de baixo à direita; some enquanto o chat está aberto */
 .help-open { position: fixed; z-index: 35; right: 24px; bottom: 24px; width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--brand); color: #fff; cursor: pointer; box-shadow: 0 8px 22px -6px rgba(35, 37, 59, 0.55); }
+.help-open span { position: absolute; top: -5px; right: -5px; width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid var(--brand); border-radius: 50%; background: #fff; color: var(--brand); font-size: 15px; font-weight: 800; line-height: 1; }
 .help-open:hover { background: var(--brand-dark); }
 .help-open:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .app:has(.help-chat) .help-open { visibility: hidden; }

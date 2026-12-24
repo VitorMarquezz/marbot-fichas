@@ -44,6 +44,8 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 
 A ligação continua entre um dia e outro, e em todos os aparelhos. O Google só aparece de novo se você retirar o acesso, ficar seis meses sem usar, escolher uma planilha que já tem ou pedir para ver seus compromissos, ou se o próprio Google exigir.
 
+Para apagar um tipo de doce inteiro, escolha a aba em **Minhas receitas** e toque em **Excluir aba**. O app mostra quantas receitas saem junto e pede a confirmação. Se apagar sem querer, abra a planilha no Google e use **Arquivo → Histórico de versões**.
+
 Para trocar de planilha ou desconectar, vá até o fim da tela **Minhas receitas**, em **Sua planilha**. Desconectar vale para todos os aparelhos e inclui a agenda. Quem usava a versão antiga conecta de novo uma vez.
 
 ### Encomendas no Google Agenda
@@ -121,7 +123,7 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 
 ### Para quem usa
 
-- **Ajuda**, no ícone de robô do canto de baixo, à direita: um chat que explica como usar o app, um passo por vez. Fica aberto ao lado enquanto você mexe nas telas. Ele só explica; não vê nem muda os seus dados.
+- **Ajuda**, no ícone de robô com um “?”, no canto de baixo, à direita: um chat que explica como usar o app, um passo por vez. Fica aberto ao lado enquanto você mexe nas telas. Ele só explica; não vê nem muda os seus dados.
 - **Me ajude a criar a receita**, em **Nova receita**: responda até três perguntas e receba um rascunho. Confira, corrija ou peça uma mudança, e toque em **Usar este rascunho**. A receita só é guardada no fim do caminho normal, quando você confirma.
 - **O que é enviado para a IA (Cloudflare):** o que você escrever ali e, na Ajuda, o nome da tela aberta e o aviso de erro das telas de receitas. Clientes, encomendas, dinheiro, receitas guardadas, e-mail e nome da confeitaria não vão. Não escreva dados de clientes na pergunta.
 - **Limite do dia, por conta:** 5 rascunhos de receita (pedir uma mudança também conta) e 12 perguntas na Ajuda. Um não gasta o outro. Foi calculado para 10 contas usarem tudo no mesmo dia sem passar da cota grátis. Somando todas as contas, são 50 rascunhos e 120 perguntas. Quando acaba, o app avisa. Volta às 21h, no horário de Brasília.

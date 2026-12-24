@@ -37,7 +37,7 @@ export const GUIDE = `
 # Telas e menu
 No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita» e «Dinheiro».
 Sem internet, dá para consultar a cópia guardada no aparelho, mas não para gravar.
-Esta ajuda abre no ícone de robô, no canto de baixo, à direita.
+Esta ajuda abre no ícone de robô com um ponto de interrogação, no canto de baixo, à direita.
 
 # Nome da confeitaria
 Na tela «Início», ao lado da saudação: «Dizer o nome da confeitaria» ou «Mudar nome». O nome do cardápio é mudado à parte, na tela «Cardápio».
@@ -82,6 +82,7 @@ Rendeu diferente: «Corrigir rendimento».
 
 # Minhas receitas, ingredientes e embalagens
 Tela «Minhas receitas»: escolha o tipo de doce e toque na receita para ver custo, preço e lucro. «Editar receita» muda; termine em «Salvar receita». Os botões ½, 1x, 2x e 3x só mostram outras medidas.
+Apagar uma receita: abra a receita e toque na lixeira. Apagar um tipo de doce inteiro: escolha a aba, «Excluir aba» e «Sim, excluir a aba». As receitas dela saem junto e o app não desfaz.
 Tela «Ingredientes»: «Adicionar ingrediente» pede nome, o que vem no pacote e o preço. O lápis muda o preço. As embalagens ficam na mesma tela, em «Adicionar embalagem».
 
 # Como o preço é calculado

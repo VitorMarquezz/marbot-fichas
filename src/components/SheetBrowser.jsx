@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { costParts, money, qtyFmt, unitSummary } from '../lib/costs.js';
 import { lacksUnitProfit } from '../lib/browse.js';
 import { toNum } from '../lib/number.js';
@@ -87,6 +87,29 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
     await load(true);
   }
 
+  const [asking, setAsking] = useState(''); // aba que a pessoa pediu para excluir, esperando a confirmação
+  const [removing, setRemoving] = useState(false);
+  const askBox = useRef(null);
+  useEffect(() => { setAsking(''); }, [active]);
+  useEffect(() => { if (asking) askBox.current?.focus(); }, [asking]);
+
+  async function removeTab() {
+    const i = tabs.findIndex((t) => t.title === active);
+    const near = (tabs[i + 1] || tabs[i - 1])?.title || '';
+    setRemoving(true);
+    try {
+      await client.deleteTab(tab.title, tab.sheetId, cache[active].map((f) => f.name));
+      setActive(near);
+      setCache((c) => { const n = { ...c }; delete n[active]; return n; });
+    } catch (e) {
+      onError(e.message);
+    }
+    // também depois de um erro: a planilha pode ter apagado e a resposta se perdido no caminho
+    await loadCatalog(true).catch((e) => onError(e.message));
+    setAsking('');
+    setRemoving(false);
+  }
+
   async function editFicha(f, data) {
     const res = await client.rewriteFicha(tab.title, tab.sheetId, f, data, settings.formulaSyntax);
     if (res.syntax !== settings.formulaSyntax) onSyntax?.(res.syntax);
@@ -150,8 +173,24 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
           {tab && !tab.isIngredients && !tab.isParams && (
             <button className="btn small primary" onClick={() => onNewInTab(tab.title)} disabled={readOnly}><IconPlus width={16} height={16} /> Nova receita aqui</button>
           )}
+          {tab && recipes && !asking && (
+            <button className="btn small ghost danger-text" onClick={() => setAsking(tab.title)} disabled={readOnly || loading || !cache[active]}><IconTrash width={16} height={16} /> Excluir aba</button>
+          )}
         </div>
       </div>
+
+      {tab && asking === tab.title && (
+        <div className="callout bad tab-remove" role="group" aria-label="Confirmar exclusão da aba" tabIndex={-1} ref={askBox}>
+          <p>
+            <strong>{fichas.length === 0 ? `Excluir a aba “${tab.label}”?` : `Excluir a aba “${tab.label}” e ${fichas.length === 1 ? 'a receita que está nela' : `as ${fichas.length} receitas que estão nela`}?`}</strong>{' '}
+            Tudo o que estiver nessa aba sai da sua planilha do Google. O app não tem como desfazer.
+          </p>
+          <span className="confirm-del">
+            <button className="btn small ghost" onClick={() => setAsking('')} disabled={removing}>Cancelar</button>
+            <button className="btn small danger" onClick={removeTab} disabled={removing || loading}>{removing ? 'Excluindo…' : 'Sim, excluir a aba'}</button>
+          </span>
+        </div>
+      )}
 
       {tab?.isParams ? (
         <ParamsView params={catalog.params} tabs={catalog.tabs} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} storageKey={settings.demo ? 'demo' : settings.spreadsheetId} />

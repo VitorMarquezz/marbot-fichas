@@ -19,6 +19,7 @@ class FakeSheet extends SheetsClient {
     this.failAt = 0; // número do pedido de escrita que falha
     this.applied = false; // true: a planilha grava, mas a resposta se perde
   }
+  async meta() { return { sheets: this.tabs.map(({ title, sheetId, hidden }, index) => ({ properties: { title, sheetId, index, hidden } })) }; }
   byId(id) { const t = this.tabs.find((x) => x.sheetId === id); assert.ok(t, `aba ${id}`); return t; }
   byRange(r) {
     const m = (r.includes(':') ? r : `${r}:${r.split('!')[1]}`).match(/^'(.+)'!([A-Z])(\d+):([A-Z])(\d*)$/);
@@ -51,6 +52,8 @@ class FakeSheet extends SheetsClient {
       const [k] = Object.keys(q);
       const a = q[k];
       if (k === 'duplicateSheet') this.tabs.push({ title: a.newSheetName, sheetId: a.newSheetId, rows: structuredClone(this.byId(a.sourceSheetId).rows) });
+      if (k === 'addSheet') this.tabs.push({ title: a.properties.title, sheetId: a.properties.sheetId, rows: Array.from({ length: 20 }, () => []) });
+      if (k === 'deleteSheet') this.tabs.splice(this.tabs.indexOf(this.byId(a.sheetId)), 1);
       if (k === 'insertDimension') this.byId(a.range.sheetId).rows.splice(a.range.startIndex, 0, ...Array.from({ length: a.range.endIndex - a.range.startIndex }, () => []));
       if (k === 'deleteDimension') this.byId(a.range.sheetId).rows.splice(a.range.startIndex, a.range.endIndex - a.range.startIndex);
       if (k === 'repeatCell' && a.fields.includes('userEnteredValue')) {
@@ -61,7 +64,7 @@ class FakeSheet extends SheetsClient {
         const t = this.byId(a.range.sheetId);
         for (let y = a.range.startRowIndex; y < Math.min(a.range.endRowIndex ?? Infinity, t.rows.length); y++) if ((a.range.startColumnIndex ?? 0) <= 1) t.rows[y].note = a.cell.note || '';
       }
-      if (k === 'updateCells') a.rows[0].values.forEach(({ userEnteredValue: v }, i) => { this.byId(a.start.sheetId).rows[a.start.rowIndex][a.start.columnIndex + i] = v.stringValue ?? v.formulaValue; });
+      if (k === 'updateCells') a.rows[0].values?.forEach(({ userEnteredValue: v }, i) => { if (v) this.byId(a.start.sheetId).rows[a.start.rowIndex][a.start.columnIndex + i] = v.stringValue ?? v.formulaValue; });
     }));
   }
   async loadTabNotes(title) {
@@ -290,4 +293,47 @@ test('receita antiga editada no app também ganha a linha, sem encostar na próx
   assert.deepEqual(now.map((f) => f.name), ['Antes', 'Meio', 'Depois']);
   assert.equal(s.tabs[0].rows[now[1].row - 1 + 14][7], 'LUCRO POR UNIDADE');
   assert.ok(s.tabs[0].rows[now[2].row - 2].slice(1, 9).every((v) => !v));
+});
+
+/** Planilha com três receitas em BISCOITOS e as abas de apoio, com BISCOITOS e BOLOS em PARÂMETROS. */
+async function withParams() {
+  const s = await sheet();
+  const params = Array.from({ length: 13 }, () => []);
+  [[4, 0.05], [5, 0], [6, 0.5], [7, 0.6]].forEach(([y, v]) => { params[y][2] = v; });
+  params[11] = ['', 'BISCOITOS', 0.6, 0.4];
+  params[12] = ['', 'BOLOS', 0.9, 0.5];
+  s.tabs.push({ title: 'BOLOS', sheetId: 2, rows: header('BOLOS') }, { title: 'INGREDIENTES', sheetId: 3, rows: [] }, { title: 'PARÂMETROS', sheetId: 4, rows: params });
+  return s;
+}
+const left = (s) => s.tabs.map((t) => t.title);
+
+test('excluir uma aba tira as receitas e a linha dela em PARÂMETROS, num pedido só', async () => {
+  const s = await withParams();
+  await s.deleteTab('BISCOITOS', 1, ['Antes', 'Meio', 'Depois']);
+  assert.equal(s.calls, 1);
+  assert.deepEqual(left(s), ['BOLOS', 'INGREDIENTES', 'PARÂMETROS']);
+  const p = await s.loadParams();
+  assert.deepEqual(p.perTab.map((x) => [x.tab, x.fixed, x.margin]), [['BOLOS', 0.9, 0.5]]);
+  assert.deepEqual([p.loss, p.card, p.margin, p.fixed], [0.05, 0, 0.5, 0.6]);
+  // aba vazia também sai, e depois dá para criar outra com o mesmo nome
+  await s.deleteTab('BOLOS', 2, []);
+  await publish(s, 'BOLOS', recipe('Fubá'));
+  assert.deepEqual(s.names('BOLOS'), ['Fubá']);
+});
+
+test('excluir uma aba não apaga nada se a planilha mudou, se é aba de apoio ou se a conexão cai', async () => {
+  const s = await withParams();
+  const all = left(s);
+  const three = ['Antes', 'Meio', 'Depois'];
+  await assert.rejects(s.deleteTab('BISCOITOS', 1, three.slice(0, 2)), /planilha mudou/); // entrou uma receita depois da confirmação
+  await assert.rejects(s.deleteTab('BISCOITOS', 9, three), /planilha mudou/); // outra aba com o mesmo nome
+  await assert.rejects(s.deleteTab('INGREDIENTES', 3, []), /não pode ser excluída/);
+  await assert.rejects(s.deleteTab('PARÂMETROS', 4, []), /não pode ser excluída/);
+  assert.equal(s.calls, 0);
+  s.failAt = 1;
+  await assert.rejects(s.deleteTab('BISCOITOS', 1, three), /caiu/);
+  assert.deepEqual(left(s), all);
+  assert.equal((await s.loadParams()).perTab.length, 2);
+  const only = await sheet();
+  await assert.rejects(only.deleteTab('BISCOITOS', 1, three), /única aba/);
 });

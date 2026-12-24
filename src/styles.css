@@ -95,6 +95,8 @@ strong { font-weight: 600; }
 .callout.bad { background: var(--bad-soft); border-color: #f6c3ce; color: var(--bad); }
 .callout.bad p { color: #8a1733; }
 .callout.bad .icon-btn { margin-left: auto; color: var(--bad); }
+.callout.tab-remove { align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 18px; }
+.callout.tab-remove p { flex: 1 1 320px; margin: 0; }
 .callout.good { background: var(--ok-soft); border-color: var(--ok); }
 .callout.good .icon-btn { margin-left: auto; }
 .callout.info { align-items: center; justify-content: space-between; flex-wrap: wrap; }

@@ -68,6 +68,14 @@ export class DemoClient {
   async saveParams(p) { await this.wait(); this.catalog.params = { ...this.catalog.params, ...p, perTab: p.perTab.map((x, i) => ({ ...x, row: 12 + i })) }; }
   async prefetchAll() {}
   async deleteFicha(tab, _sheetId, ficha) { await this.wait(); this.fichas[tab] = (this.fichas[tab] || []).filter((f) => f.name !== ficha.name); }
+  async deleteTab(tab) {
+    await this.wait();
+    const other = (x) => x.title !== tab;
+    this.catalog.tabs = this.catalog.tabs.filter(other);
+    this.catalog.allSheets = this.catalog.allSheets.filter(other);
+    this.catalog.params.perTab = this.catalog.params.perTab.filter((x) => x.tab !== tab);
+    delete this.fichas[tab];
+  }
   async rewriteFicha(tab, _sheetId, ficha, data) {
     await this.wait();
     this.fichas[tab] = (this.fichas[tab] || []).map((f) => (f.name === ficha.name ? { ...data, fixedTimes: data.fixedTimes ?? f.fixedTimes } : f));

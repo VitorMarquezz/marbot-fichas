@@ -268,6 +268,27 @@ export class SheetsClient {
   }
 
   /**
+   * Apaga uma aba de receitas inteira e a linha dela em PARÂMETROS, num pedido só: ou sai tudo, ou nada muda.
+   * Relê antes: se a aba tem receitas diferentes das que a pessoa viu ao confirmar, não apaga.
+   * @param {string[]} names nomes das receitas mostradas na confirmação
+   */
+  async deleteTab(tab, sheetId, names) {
+    assertOnline();
+    const sheets = (await this.meta()).sheets.map((x) => x.properties);
+    const found = sheets.some((x) => x.sheetId === sheetId && x.title === tab);
+    const now = found ? parseFichas(await this.loadTabRows(tab)).map((f) => f.name) : [];
+    if (!found || now.join('\n') !== names.join('\n')) throw new Error('A planilha mudou desde a última leitura. Clique em Atualizar e tente de novo.');
+    if (tab === this.s.ingredientsTab || tab === this.paramsTab) throw new Error('Esta aba guarda os preços e não pode ser excluída.');
+    if (!sheets.some((x) => x.sheetId !== sheetId && !x.hidden)) throw new Error('Esta é a única aba à vista na planilha. O Google não deixa excluir.');
+    const params = sheets.find((x) => x.title === this.paramsTab);
+    const rows = params ? (await this.loadParams()).perTab.filter((x) => x.tab.toLowerCase() === tab.toLowerCase()) : [];
+    await this.batch([
+      { deleteSheet: { sheetId } },
+      ...rows.map(({ row }) => ({ repeatCell: { range: { sheetId: params.sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: 1, endColumnIndex: 4 }, cell: {}, fields: 'userEnteredValue' } })),
+    ]);
+  }
+
+  /**
    * Reescreve uma ficha existente com ingredientes/embalagens editados, no mesmo lugar.
    * Acrescenta ou tira linhas conforme o tamanho novo e mantém uma margem própria, se houver.
    * A ficha antiga só sai quando a nova entra, no mesmo pedido: se a conexão cair, uma das duas está inteira na planilha.
