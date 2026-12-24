@@ -274,3 +274,13 @@ test('o acesso ao Google guardado não é lido nem gravado por ninguém além da
   const link = "select confdeltype from pg_constraint where conrelid = 'google_connections'::regclass and contype = 'f'";
   assert.deepEqual((await as.db.query(link)).rows, [{ confdeltype: 'c' }]);
 });
+
+test('lembrete: começa vazio e aceita só o que o Google aceita', async () => {
+  const as = await database();
+  const [client] = await as(A, "insert into clients (name) values ('Ana') returning *");
+  const [order] = await as(A, "insert into orders (client_id, due_date) values ($1, '2026-12-24') returning *", [client.id]);
+  assert.equal(order.remind, null);
+  assert.equal((await as(A, 'update orders set remind = 1440 returning remind'))[0].remind, 1440);
+  await assert.rejects(as(A, 'update orders set remind = -1'), /orders_remind_check/);
+  await assert.rejects(as(A, 'update orders set remind = 40321'), /orders_remind_check/);
+});

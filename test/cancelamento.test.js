@@ -37,7 +37,7 @@ test('desfazer o cancelamento volta tudo como era', () => {
   assert.deepEqual(cashFlow([back], []).map((x) => x.kind), ['entrada']);
 });
 
-test('orçamento e cancelada não ocupam a agenda, não são venda e não vão para o Google', () => {
+test('orçamento e cancelada não ocupam a agenda nem são venda; no Google, só a cancelada sai', () => {
   const list = [order(), order({ id: 'b2', status: 'orcamento', deposit: 0 }), order({ id: 'c3', status: 'cancelada' })];
   assert.deepEqual(list.map(isLive), [true, false, false]);
   assert.equal(dayLoad(list, '2027-01-10').count, 1);
@@ -46,7 +46,7 @@ test('orçamento e cancelada não ocupam a agenda, não são venda e não vão p
   const h = clientHistory(list, 'c');
   assert.deepEqual([h.list.length, h.total, h.owed], [3, 200, 150]);
   const plan = planSync([{ id: eventId('c3') }], { orders: list, clients }, '2027-01-01');
-  assert.deepEqual([plan.insert.map((e) => e.id), plan.remove], [[eventId('a1')], [eventId('c3')]]);
+  assert.deepEqual([plan.insert.map((e) => e.id), plan.remove], [[eventId('a1'), eventId('b2')], [eventId('c3')]]);
 });
 
 test('orçamento: sem pagamento, mensagem própria e aprovação como passo separado', () => {

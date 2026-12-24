@@ -24,7 +24,7 @@ Para quem tem uma confeitaria pequena e cuida de tudo no meio do trabalho. As te
 - Guarda contato, endereço, aniversário, alergias, preferências e histórico de compras de cada cliente.
 - Agenda do mês, com lista do que preparar e limite de encomendas por dia, opcional.
 - Abre o WhatsApp com a mensagem pronta. Quem confere e envia é a pessoa.
-- Se a pessoa quiser, envia as encomendas para um calendário próprio no Google Agenda.
+- Se a pessoa quiser, envia as encomendas e os orçamentos para um calendário próprio no Google Agenda, com lembrete no celular.
 
 **Receitas e preços**
 - Lê uma receita colada ou em arquivo `.docx` ou `.txt`, no próprio aparelho e sem IA. O que não souber classificar vira pergunta.
@@ -116,7 +116,7 @@ test/                  testes automáticos
 - **Clientes, encomendas e dinheiro:** ficam no Supabase. Regras no próprio banco separam os dados de cada confeitaria, e há testes automáticos dessa separação. Quem administra o projeto no Supabase tem acesso ao banco.
 - **Google Drive:** o app só alcança a planilha que criou ou que a pessoa escolheu.
 - **Acesso ao Google:** o acesso permanente fica cifrado no servidor. O aparelho recebe só um acesso temporário, de cerca de uma hora.
-- **Google Agenda:** se a pessoa ligar o envio, vão nome do cliente, produtos, data, hora e endereço da entrega. Alergias, observações, telefone e valores não vão.
+- **Google Agenda:** se a pessoa ligar o envio, vão nome do cliente, produtos, data, hora, endereço da entrega e o lembrete escolhido, das encomendas e dos orçamentos. Alergias, observações, telefone e valores não vão.
 - **Cardápio:** quando está no ar, quem tem o link vê o nome da confeitaria, o recado, o WhatsApp e os produtos à mostra.
 - **No aparelho:** fica uma cópia dos dados para consulta sem internet.
 

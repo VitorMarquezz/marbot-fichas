@@ -164,6 +164,16 @@ export function clientProblem(c) {
   return '';
 }
 
+// ---------- lembrete (chega pelo Google Agenda) ----------
+
+const DAY = 1440;
+/** Opções de lembrete, em minutos antes. Sem horário marcado só cabem as de dia inteiro, que chegam às 9h. */
+export const reminderOptions = (time) => (time
+  ? [[30, '30 minutos antes'], [60, '1 hora antes'], [120, '2 horas antes'], [DAY, '1 dia antes'], [2 * DAY, '2 dias antes']]
+  : [[DAY, '1 dia antes, às 9h'], [2 * DAY, '2 dias antes, às 9h']]);
+/** Lembrete que vale para a encomenda, ou null. Se o horário foi tirado, "1 hora antes" vira "1 dia antes". */
+export const reminderOf = (o) => (o.remind == null ? null : o.due_time ? o.remind : Math.max(DAY, o.remind));
+
 // ---------- encomendas ----------
 
 /** Deixa o formulário no formato do banco: números de verdade e sem linhas vazias. */

@@ -120,7 +120,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
               <button className="icon-btn" onClick={() => setDone(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
             </div>
           )}
-          {drawer?.kind === 'order' && <OrderForm {...form} recipes={recipes} onCancelOrder={openCancel} />}
+          {drawer?.kind === 'order' && <OrderForm {...form} agenda={agenda} recipes={recipes} onCancelOrder={openCancel} />}
           {drawer?.kind === 'cancel' && <CancelForm {...form} />}
           {drawer?.kind === 'canceled' && <CanceledForm {...form} />}
           {drawer?.kind === 'client' && <ClientForm {...form} />}

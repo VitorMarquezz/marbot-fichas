@@ -48,12 +48,13 @@ Para trocar de planilha ou desconectar, vá até o fim da tela **Minhas receitas
 
 ### Encomendas no Google Agenda
 
-Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu Google um calendário chamado **Fornada: encomendas** e coloca lá cada encomenda, com o cliente, os produtos, a hora e o endereço da entrega. Alergias, observações, telefone e valores não vão.
+Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu Google um calendário chamado **Fornada: encomendas** e coloca lá cada encomenda e cada orçamento, com o cliente, os produtos, a hora e o endereço da entrega. Alergias, observações, telefone e valores não vão.
 
 - Com o Fornada aberto, as mudanças vão sozinhas. Com o app fechado, nada é enviado.
 - As encomendas vão só do Fornada para o Google. Se você mudar uma encomenda no Google, ela não muda no app.
 - Para ver também os seus compromissos no Fornada, marque **Mostrar aqui os compromissos do meu Google Agenda**. É só leitura, da sua agenda principal, e nada fica guardado. O Google pede mais uma permissão, uma vez.
-- Vão as encomendas dos últimos 30 dias em diante. Orçamentos não vão. Encomenda apagada ou cancelada no Fornada sai do Google na próxima atualização.
+- Vão as encomendas e os orçamentos dos últimos 30 dias em diante. O orçamento aparece com "Orçamento" no título, até o cliente aprovar. O que for apagado ou cancelado no Fornada sai do Google na próxima atualização.
+- Com o Google Agenda ligado, o orçamento e a encomenda têm o campo **Lembrar pelo Google Agenda**. Sem horário marcado, o lembrete chega às 9h. Para o aviso tocar, as notificações do Google Agenda precisam estar ligadas no celular. Precisa do arquivo `010_lembrete.sql` no banco.
 - **Desligar** para o envio e deixa o que já está lá. Para tirar tudo, apague o calendário no Google Agenda.
 - Desconectar a planilha retira a autorização do Fornada no Google, e isso inclui a da agenda. Para voltar, clique em **Atualizar** na Agenda ou em **Conectar com o Google** na Planilha.
 
