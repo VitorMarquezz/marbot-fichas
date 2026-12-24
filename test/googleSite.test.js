@@ -33,7 +33,7 @@ function site({ w = world(), person, api = () => new Response('{"ok":1}'), block
     authorize: web.authorize, cancel: web.cancel,
     server: async (body) => { if (down) throw new TypeError('rede'); const r = await w.call(body, { session }); return r.status === 200 ? { data: r.body } : r.body; },
     onSession: async (s) => { session = s.access_token; log.sessions.push(s); },
-    memo: { read: () => JSON.parse(kept.get('g') || 'null'), write: (v) => kept.set('g', JSON.stringify(v)), clear: () => kept.delete('g') },
+    memo: { read: () => JSON.parse(kept.get('g') || 'null'), write: (v) => kept.set('g', JSON.stringify(v)), clear: () => kept.delete('g'), leaving: (v) => { if (v) kept.set('saindo', '1'); if (v === false) kept.delete('saindo'); return !!kept.get('saindo'); } },
     fetch: async (url, init) => { log.api.push([url, init]); return api(url, init, log.api.length); },
   });
   const enter = async (who = ANA) => { const { body } = await w.login(who); session = body.session.access_token; google.apply(body.google); return body; };
@@ -225,4 +225,24 @@ test('na tela não sobrou entrada por e-mail e senha, e a demonstração continu
   assert.ok(!/type="?(password|email)|signInWithPassword|signUp\(|resetPassword/.test(page + account));
   assert.match(page, /Continuar com Google/);
   assert.match(page, /onDemo/);
+});
+
+test('desconectar sem conexão: o app repete o pedido antes de renovar, e conectar de novo cancela o pedido', async () => {
+  const s = site();
+  await s.enter();
+  s.offline(true);
+  assert.deepEqual(await s.google.signOut(), { revoked: false, later: true });
+  assert.equal(s.w.rows.size, 1); // o servidor ainda não soube
+  assert.deepEqual(await s.google.refresh(), {}); // sem internet, continua desconectado
+  s.offline(false);
+  assert.deepEqual(await s.google.refresh(), {}); // antes, aqui o acesso voltava sozinho
+  assert.deepEqual([s.w.rows.size, tokens(s), s.kept.has('saindo')], [0, 0, false]);
+
+  await s.google.connect();
+  s.offline(true);
+  await s.google.signOut();
+  s.offline(false);
+  await s.google.connect(); // mudou de ideia
+  assert.equal((await s.google.refresh()).sheet, true);
+  assert.equal(s.w.rows.size, 1);
 });

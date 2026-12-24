@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { cashFlow, cashOfMonth } from '../src/lib/cash.js';
-import { UNDO_CANCEL, cancelChanges, cleanOrder, clientHistory, dayLoad, isLive, nextStatus, orderBalance, orderMessage, orderReceived, salesBetween, toPrepare } from '../src/lib/crm.js';
+import { cancelChanges, cleanOrder, clientHistory, dayLoad, isLive, nextStatus, orderBalance, orderMessage, orderReceived, salesBetween, toPrepare, undoCancel } from '../src/lib/crm.js';
 import { CrmStore } from '../src/lib/crmStore.js';
 import { joinBank } from '../src/lib/finance/join.js';
 import { eventId, planSync } from '../src/lib/googleAgenda.js';
@@ -32,7 +32,7 @@ test('cancelar: com pagamento exige a resposta; sem pagamento não pergunta; sal
 });
 
 test('desfazer o cancelamento volta tudo como era', () => {
-  const back = { ...order(), ...cancelChanges(order(), true, '2027-01-05'), ...UNDO_CANCEL };
+  const back = { ...order(), ...cancelChanges(order(), true, '2027-01-05'), ...undoCancel('confirmada') };
   assert.equal(orderBalance(back), 150);
   assert.deepEqual(cashFlow([back], []).map((x) => x.kind), ['entrada']);
 });

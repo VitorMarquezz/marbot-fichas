@@ -58,7 +58,7 @@ test('renova o acesso sem o Google abrir, e cada pessoa recebe só o seu', async
   // mesmo que alguém troque as linhas no banco, a cifra é presa à conta
   const [ra, rb] = [w.rows.get('conta-1'), w.rows.get('conta-2')];
   w.rows.set('conta-2', { ...ra, user_id: 'conta-2' });
-  assert.deepEqual([(await w.token(b)).body.error, w.rows.has('conta-2')], ['reconnect', false]);
+  assert.deepEqual([(await w.token(b)).body.error, w.rows.has('conta-2')], ['reconnect', true]); // não abre, mas não apaga: pode ser só a chave do servidor trocada
   w.rows.set('conta-2', rb);
   assert.equal((await w.token(b)).status, 200);
 });

@@ -20,6 +20,8 @@ export default function ImportForm({ store, accounts, onClose, onDone }) {
   const [fileError, setFileError] = useState('');
   const [preview, setPreview] = useState(null);
   const turn = useRef(0);
+  const ids = useRef({}); // código da conta e do modelo novos: salvar de novo, depois de uma queda, não cria outros
+  const idFor = (key) => (ids.current[key] ||= crypto.randomUUID());
 
   const st = !file ? null : file.format === 'ofx' ? file.statements[part] : mapping && !mappingProblem(mapping) ? applyMapping(file.csv.rows, mapping) : null;
   const ref = st?.ref || '';
@@ -83,11 +85,11 @@ export default function ImportForm({ store, accounts, onClose, onDone }) {
     let account = acc;
     if (!account) {
       const name = file.format === 'ofx' ? bankName(ref) : 'Banco';
-      const taken = accounts.some((a) => a.name === name);
-      account = await store.save('accounts', { id: crypto.randomUUID(), type: 'banco', name: taken ? `${name} 2` : name, initial_cents: 0, initial_date: preview.target.initial_date });
+      const taken = accounts.some((a) => a.name === name && a.id !== idFor(`conta ${ref}`));
+      account = await store.save('accounts', { id: idFor(`conta ${ref}`), type: 'banco', name: taken ? `${name} 2` : name, initial_cents: 0, initial_date: preview.target.initial_date });
     }
     if (file.format === 'csv' && (!template || JSON.stringify(template.mapping) !== JSON.stringify(mapping))) {
-      await store.save('csv_templates', { id: template?.id || crypto.randomUUID(), name: account.name, signature: file.csv.signature, mapping });
+      await store.save('csv_templates', { id: template?.id || idFor(`modelo ${file.csv.signature}`), name: account.name, signature: file.csv.signature, mapping });
     }
     await onDone(await store.importStatement({
       p_account: account.id, p_file: file.name, p_format: file.format, p_from: preview.from, p_to: preview.to, p_total: preview.rows.length, p_bank_ref: ref,

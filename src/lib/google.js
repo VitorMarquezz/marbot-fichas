@@ -4,6 +4,7 @@ import { AT_LOGIN, SCOPES, createGoogleAccount } from './googleAccount.js';
 import { createWebAuthorize } from './googleWeb.js';
 
 const MEMO = 'marbot.google'; // o que foi autorizado neste aparelho; nenhum token
+const LEAVING = 'marbot.google.leaving'; // conta que desconectou sem conseguir avisar o servidor
 const desktop = typeof window !== 'undefined' ? window.marbotDesktop?.google : null;
 export const isDesktop = !!desktop;
 const webClientId = String(import.meta.env?.VITE_WEB_GOOGLE_CLIENT_ID || '').trim();
@@ -48,6 +49,13 @@ export function enableGoogle(server, onSession) {
       read: () => { try { return JSON.parse(localStorage.getItem(MEMO) || 'null'); } catch { return null; } },
       write: (services) => localStorage.setItem(MEMO, JSON.stringify(services)),
       clear: () => localStorage.removeItem(MEMO),
+      // vale só para a conta que pediu: outra pessoa no mesmo aparelho não é desconectada
+      leaving: (v) => {
+        const mine = !!email && localStorage.getItem(LEAVING) === email;
+        if (v === true && email) localStorage.setItem(LEAVING, email);
+        if (v === false) localStorage.removeItem(LEAVING);
+        return v ?? mine;
+      },
     },
     fetch: (url, init) => window.fetch(url, init),
   });

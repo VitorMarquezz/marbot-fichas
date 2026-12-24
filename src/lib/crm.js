@@ -76,8 +76,9 @@ export function dayLoad(orders, date, settings = DEFAULT_CRM_SETTINGS) {
 }
 
 export const birthdaysOn = (clients, iso) => {
-  const [, m, d] = iso.split('-').map(Number);
-  return clients.filter((c) => c.birth_month === m && c.birth_day === d);
+  const [y, m, d] = iso.split('-').map(Number);
+  const short = m === 2 && d === 28 && new Date(y, 2, 0).getDate() === 28; // quem nasceu em 29/02 aparece no dia 28 nos outros anos
+  return clients.filter((c) => c.birth_month === m && (c.birth_day === d || (short && c.birth_day === 29)));
 };
 
 /** Aniversários de hoje e dos próximos dias, em ordem: [{ client, date }]. */
@@ -177,6 +178,12 @@ export function cleanRecipeLink(r) {
   return { tab: r.tab, name: r.name, ...((per === 'all' || per > 0) && { per }) };
 }
 
+/** Quantidade da receita escrita errado ("cem", zero, em branco depois de escolher "outra quantidade"): avisa, em vez de sumir com ela. */
+export function linkProblem(items) {
+  const bad = items.find((i) => i.name.trim() && i.recipe && i.recipe.per !== undefined && i.recipe.per !== 'all' && !(toNum(i.recipe.per) > 0));
+  return bad ? `Em ${bad.name.trim()}, escreva quantas unidades da receita vão em cada 1. Se não souber, volte para “Escolher…”.` : '';
+}
+
 /** A ficha atual do vínculo, achada por tipo de doce e nome (a linha muda na planilha). */
 export const findRecipe = (recipes, link) => (link ? recipes.find((r) => norm(r.tab) === norm(link.tab) && norm(r.name) === norm(link.name)) || null : null);
 
@@ -216,6 +223,12 @@ export function cleanOrder(form) {
   };
 }
 
+const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v ?? null);
+/** Mesmo valor, sem ligar para a ordem dos campos: o banco devolve os produtos com os campos em outra ordem. */
+export const sameValue = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+/** Só o que mudou entre duas versões, para gravar sem devolver ao banco os campos que a pessoa não tocou. */
+export const changedFields = (before, now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => !sameValue(v, before[k])));
+
 export function orderProblem(o) {
   if (!o.due_date) return 'Escolha a data em “Para quando é?”.';
   if (!o.items.length) return 'Coloque pelo menos um produto.';
@@ -240,7 +253,13 @@ export function cancelChanges(o, giveBack, refundOn, today = isoDate()) {
   if (refund > 0 && !refundOn) throw new Error('Escolha o dia da devolução.');
   return { status: CANCELED.id, canceled_on: today, refund, refund_on: refund > 0 ? refundOn : null };
 }
-export const UNDO_CANCEL = { status: 'confirmada', canceled_on: null, refund: 0, refund_on: null };
+/** Etapas para onde uma cancelada pode voltar. O banco não guarda a de antes, então a pessoa confirma; a primeira é a mais provável. */
+export function undoStages(o) {
+  if (orderReceived(o) > 0) return ['confirmada', 'pronta']; // já teve pagamento: não era orçamento
+  const open = !(o.items || []).length || o.items.some(isUnpriced) || orderTotal(o) === 0;
+  return open ? [QUOTE.id] : ['confirmada', QUOTE.id, 'pronta'];
+}
+export const undoCancel = (status) => ({ status, canceled_on: null, refund: 0, refund_on: null });
 
 /** Ponto de partida de "Pedir de novo": produtos, entrega e observações. Data, sinal e pagamento são da encomenda antiga e não vêm. */
 export const repeatOrder = (o) => ({

@@ -327,3 +327,36 @@ test('o acesso ao Google guardado não é lido nem gravado por ninguém além da
   const link = "select confdeltype from pg_constraint where conrelid = 'google_connections'::regclass and contype = 'f'";
   assert.deepEqual((await as.db.query(link)).rows, [{ confdeltype: 'c' }]);
 });
+
+test('rodar o 001 sozinho de novo não traz de volta as regras antigas', async () => {
+  const as = await database();
+  const rules = async () => (await as.db.query("select tablename, policyname from pg_policies where tablename in ('clients', 'orders', 'cash_entries', 'crm_settings') order by 1, 2")).rows;
+  const before = await rules();
+  await as(A, "insert into clients (name) values ('Ana')");
+  const [{ id: orgA }] = await as(A, 'select id from organizations');
+  await as.db.exec(FILES[0]);
+  assert.deepEqual(await rules(), before);
+  await assert.rejects(as(B, "insert into clients (name, org_id) values ('intruso', $1)", [orgA]), /row-level security/);
+});
+
+test('015: extratos desfeitos em qualquer ordem devolvem o saldo de antes', async () => {
+  for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+    const as = await database();
+    const [acc] = await as(A, "insert into accounts (type, name, initial_cents, initial_date) values ('banco', 'PJ', 1000, '2026-09-01') returning id");
+    const ids = [];
+    for (const [i, [date, cents]] of [['2026-10-31', 5000], ['2026-11-30', 9000], ['2026-12-20', 7000]].entries()) {
+      ids.push((await as(A, "select (public.import_statement($1, 'f', 'ofx', $2::date, $2::date, 1, $3::jsonb, '', $4, $2::date)).id", [acc.id, date, JSON.stringify([{ date, description: 'x', cents: 1, fitid: String(i), dedup_key: String(i) }]), cents]))[0].id);
+    }
+    for (const i of order) await as(A, 'select public.undo_import($1)', [ids[i]]);
+    assert.deepEqual((await as(A, 'select initial_cents::int as c, initial_date::text as d from accounts'))[0], { c: 1000, d: '2026-09-01' }, order.join());
+  }
+});
+
+test('015: só o servidor devolve um pedido aos assistentes, sem passar de zero', async () => {
+  const as = await database();
+  const server = async (q, p) => { await as.db.exec('set role service_role'); try { return (await as.db.query(q, p)).rows; } finally { await as.db.exec('reset role'); } };
+  await server("select public.ai_take($1, 5, 50, 'recipe')", [A]);
+  for (const k of ['recipe', 'recipe', 'help']) await server('select public.ai_give_back($1, $2)', [A, k]);
+  assert.deepEqual((await as.db.query('select used, recipes from ai_usage')).rows, [{ used: 0, recipes: 0 }]);
+  await assert.rejects(as(A, "select public.ai_give_back($1, 'help')", [A]), /permission denied/);
+});

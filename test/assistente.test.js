@@ -28,6 +28,7 @@ async function call(body, { ai = () => says('Toque em "Novo orçamento".'), coun
       calls.push([url, init]);
       if (url.endsWith('/auth/v1/user')) return init.headers.Authorization === 'Bearer sessao' ? json({ id: 'conta-ana', email: 'ana@exemplo.com' }) : json({}, 401);
       if (url.endsWith('/rpc/ai_take')) return count === null ? json({}, 404) : json(count);
+      if (url.endsWith('/rpc/ai_give_back')) return json(null, 200);
       return ai(url, init);
     });
     const text = await res.text();
@@ -202,4 +203,15 @@ test('saudação pelo horário e nome da confeitaria sem copiar dados', () => {
   assert.equal(shopName({ organizations: [{ name: 'Minha empresa' }], menus: [{ title: 'Doces da Lia' }] }), 'Doces da Lia');
   assert.equal(shopName({ organizations: [{ name: 'Minha empresa' }], menus: [] }), '');
   assert.equal(shopName({}), '');
+});
+
+test('falha do serviço devolve o pedido do dia; resposta ruim ou fora do assunto continua contada', async () => {
+  const back = (r) => r.calls.filter(([u]) => u.endsWith('/rpc/ai_give_back')).map(([, i]) => JSON.parse(i.body));
+  const recipe = { action: 'recipe', idea: 'brigadeiro' };
+  for (const ai of [() => { throw new TypeError('rede'); }, () => json({}, 500), () => json({}, 403), () => json({ errors: [{ code: 3036 }] }, 429)]) {
+    assert.deepEqual(back(await call(recipe, { ai })), [{ p_user: 'conta-ana', p_kind: 'recipe' }]);
+  }
+  for (const ai of [() => says('FORA'), () => says('Pela metade', 'length')]) assert.deepEqual(back(await call(recipe, { ai })), []);
+  assert.deepEqual(back(await call(help('oi'))), []);
+  assert.deepEqual(back(await call(help('oi'), { count: 'mine' })), []); // nem chegou a contar
 });

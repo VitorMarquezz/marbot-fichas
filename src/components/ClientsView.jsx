@@ -105,7 +105,7 @@ export function ClientForm({ row, onSave, onRemove, onClose }) {
       birth_month: f.birth_month,
       allergies: f.allergies.trim(),
       preferences: f.preferences.trim(),
-    });
+    }, isNew ? undefined : { was: row });
   }
 
   return (

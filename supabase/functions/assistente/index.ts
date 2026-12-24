@@ -240,16 +240,24 @@ export async function handle(req, env, fetch) {
   }
 
   /** Conta mais um pedido de hoje (migrações 013 e 014). Só o número é guardado, nunca o texto. */
-  async function take(userId, kind) {
+  /** Chama uma função do banco que só o servidor alcança. */
+  function rpc(name, args) {
     let secret = '';
     try { secret = JSON.parse(env('SUPABASE_SECRET_KEYS') || '{}').default || ''; } catch { /* usa a antiga */ }
     secret ||= env('SUPABASE_SERVICE_ROLE_KEY') || '';
-    const res = await fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/ai_take`, {
+    return fetch(`${env('SUPABASE_URL')}/rest/v1/rpc/${name}`, {
       method: 'POST',
       // a chave nova (sb_secret_) vai só em apikey; a antiga é um JWT e vai também em Authorization
       headers: { apikey: secret, ...(secret.startsWith('sb_') ? {} : { Authorization: `Bearer ${secret}` }), 'Content-Type': 'application/json' },
-      body: JSON.stringify({ p_user: userId, p_mine: DAILY[kind].mine, p_all: DAILY[kind].all, p_kind: kind }),
+      body: JSON.stringify(args),
     });
+  }
+
+  /** O serviço falhou, e não a pessoa: o pedido não conta. Sem a migração 015, ou sem conexão, fica contado. */
+  const giveBack = (userId, kind) => rpc('ai_give_back', { p_user: userId, p_kind: kind }).catch(() => null);
+
+  async function take(userId, kind) {
+    const res = await rpc('ai_take', { p_user: userId, p_mine: DAILY[kind].mine, p_all: DAILY[kind].all, p_kind: kind });
     const answer = res.ok ? await res.json().catch(() => '') : '';
     if (answer === 'ok') return;
     if (answer === 'mine') throw fail(429, 'my-limit');
@@ -304,7 +312,13 @@ export async function handle(req, env, fetch) {
     const messages = read(body); // pedido errado não gasta a cota
     if (!env('CLOUDFLARE_ACCOUNT_ID') || !env('CLOUDFLARE_AI_TOKEN')) throw fail(500, 'not-configured');
     await take(userId, body.action);
-    return reply(200, await answer(messages));
+    try {
+      return reply(200, await answer(messages));
+    } catch (e) {
+      // recusado antes de escrever: não gastou a cota do dia. Resposta ruim ou fora do assunto gastou, e continua contada
+      if (['busy', 'not-configured', 'quota'].includes(e.code)) await giveBack(userId, body.action);
+      throw e;
+    }
   } catch (e) {
     return e.status ? reply(e.status, { error: e.code }) : reply(502, { error: 'busy' });
   }

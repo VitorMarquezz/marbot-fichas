@@ -12,7 +12,7 @@ import OrdersView from './OrdersView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
 import { shopName } from '../lib/shop.js';
-import { CANCELED, changeNote, savedNote, undoChanges } from '../lib/crm.js';
+import { CANCELED, changeNote, changedFields, savedNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
 export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, onShopName, nameSkipped, onSkipName }) {
@@ -55,9 +55,13 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const agenda = useGoogleAgenda({ store, data, readOnly });
 
   const put = (table, row) => { writes.current++; setData((d) => ({ ...d, [table]: [...d[table].filter((x) => x.id !== row.id), row] })); };
-  const save = async (table, row) => {
-    const before = table === 'orders' && data.orders.find((o) => o.id === row.id);
-    const r = await store.save(table, row);
+  /**
+   * Grava o que veio de um formulário. `was` é o registro como estava ao abrir: com ele, só os campos mudados vão para o banco,
+   * e o registro apagado em outro aparelho não volta. `base` é o mesmo registro no formato do formulário, para comparar.
+   */
+  const save = async (table, row, { was, base = was } = {}) => {
+    const before = table === 'orders' && (was || data.orders.find((o) => o.id === row.id));
+    const r = was ? await store.change(table, was, changedFields(base, row)).catch((e) => { if (e.changed) load(); throw e; }) : await store.save(table, row);
     put(table, r);
     if (table === 'orders') setDone({ text: savedNote(before, r) });
     return r;

@@ -153,10 +153,10 @@ export async function handle(req, env, fetch) {
     return data;
   }
 
-  /** @returns {Promise<object|null>} acesso novo, ou null se o Google não aceita mais o que está guardado */
+  /** @returns {Promise<object|null>} acesso novo, ou null se o Google não aceita mais o que está guardado. Se a cifra não abre, avisa sem apagar. */
   async function renew(row, box, userId) {
     let refresh_token;
-    try { refresh_token = await box.unlock(row.refresh_token, userId); } catch { return null; } // a chave mudou, ou a linha foi mexida
+    try { refresh_token = await box.unlock(row.refresh_token, userId); } catch { throw fail(409, 'reconnect'); } // a chave mudou, ou a linha foi mexida: com a chave certa de volta, ainda serve
     const res = await google('token', { grant_type: 'refresh_token', ...client(row.client), refresh_token });
     const data = await res.json().catch(() => ({}));
     if (res.ok && isText(data.access_token)) return data;
@@ -178,7 +178,7 @@ export async function handle(req, env, fetch) {
     if (!isText(data.refresh_token)) return { ...access(data, scopes, same), ...(same ? {} : { consent: true }) };
     if (same && old.scopes.some((s) => !scopes.includes(s))) {
       // o de antes permite mais (ex.: ver os compromissos): fica ele, se ainda valer
-      const alive = await renew(old, box, userId);
+      const alive = await renew(old, box, userId).catch((e) => { if (e.code === 'reconnect') return null; throw e; });
       if (alive) return access(alive, list(alive.scope || old.scopes.join(' ')), true);
     }
     if (scopes.length) await db.save({ user_id: userId, google_sub: who.sub, client: kind, scopes, refresh_token: await box.lock(data.refresh_token, userId) });

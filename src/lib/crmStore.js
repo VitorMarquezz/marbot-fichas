@@ -1,5 +1,5 @@
 // Onde ficam clientes, encomendas, lançamentos e o limite da agenda: no banco da conta (Supabase) ou na memória (demonstração).
-import { DEFAULT_CRM_SETTINGS, isoDate } from './crm.js';
+import { DEFAULT_CRM_SETTINGS, isoDate, sameValue } from './crm.js';
 import { missingCategories } from './finance/base.js';
 import { balanceAt, markDuplicates } from './finance/statement.js';
 import { LOOK } from './menuLook.js';
@@ -68,6 +68,14 @@ export class CrmStore {
     return fromDb(await this.run(this.db.from(table).upsert(row).select().single()));
   }
 
+  /** Grava só os campos mudados num formulário. Relê antes: não passa por cima do que mudou em outro aparelho, nem recria o que foi apagado. */
+  async change(table, was, changes) {
+    assertOnline();
+    const now = await this.run(this.db.from(table).select('*').eq('id', was.id).maybeSingle());
+    checkChange(was, now && fromDb(now), changes);
+    return Object.keys(changes).length ? this.patch(table, was.id, changes) : fromDb(now);
+  }
+
   async saveMany(table, rows) {
     assertOnline();
     return this.run(this.db.from(table).upsert(rows).select());
@@ -116,6 +124,14 @@ export class CrmStore {
 
 // o banco devolve a hora com segundos ("14:30:00")
 const fromDb = (row) => (row.due_time ? { ...row, due_time: row.due_time.slice(0, 5) } : row);
+
+/** @param {object|null} now como o registro está agora no banco */
+function checkChange(was, now, changes) {
+  if (!now || (now.deleted_at && !was.deleted_at)) throw Object.assign(new Error('Este registro foi apagado em outro aparelho, então nada foi salvo. Feche sem salvar.'), { changed: true });
+  if (Object.keys(changes).some((k) => !sameValue(now[k], was[k]) && !sameValue(now[k], changes[k]))) {
+    throw Object.assign(new Error('Isto foi mudado em outro aparelho enquanto estava aberto aqui, então nada foi salvo. Feche sem salvar, abra de novo e refaça a mudança.'), { changed: true });
+  }
+}
 
 /** Dados de exemplo: ficam só na memória e somem ao fechar. */
 export class DemoCrmStore {
@@ -191,6 +207,7 @@ export class DemoCrmStore {
   }
   async load() { return structuredClone(this.data); }
   async save(table, row) { this.data[table] = [...this.data[table].filter((x) => x.id !== row.id), row]; return row; }
+  async change(table, was, changes) { checkChange(was, this.data[table].find((x) => x.id === was.id), changes); return this.patch(table, was.id, changes); }
   async saveMany(table, rows) { this.data[table] = [...this.data[table].filter((x) => !rows.some((r) => r.id === x.id)), ...rows]; return rows; }
   async savePhoto(blob) { return URL.createObjectURL(blob); }
   async removePhoto(url) { URL.revokeObjectURL(url); }

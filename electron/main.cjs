@@ -76,7 +76,7 @@ app.whenReady().then(() => {
     const { pathname } = new URL(req.url);
     let rel = decodeURIComponent(pathname).replace(/^\/+/, '') || 'index.html';
     const file = path.normalize(path.join(DIST, rel));
-    if (!file.startsWith(DIST)) return new Response('Proibido', { status: 403 });
+    if (!file.startsWith(DIST + path.sep)) return new Response('Proibido', { status: 403 });
     return net.fetch(pathToFileURL(file).toString());
   });
 

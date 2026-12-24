@@ -44,7 +44,7 @@ class FakeSheet extends SheetsClient {
     this.write(() => data.forEach(({ range, values }) => {
       const { t, c1, r1, r2 } = this.byRange(range);
       assert.ok(values.length <= r2 - r1, 'valores maiores que o intervalo');
-      values.forEach((row, i) => { const y = r1 + i; while (t.rows.length <= y) t.rows.push([]); row.forEach((v, j) => { t.rows[y][c1 + j] = v; }); });
+      values.forEach((row, i) => { const y = r1 + i; while (t.rows.length <= y) t.rows.push([]); row.forEach((v, j) => { t.rows[y][c1 + j] = typeof v === 'string' ? v.replace(/^'/, '') : v; }); });
     }));
   }
   async batch(reqs) {
@@ -78,7 +78,7 @@ class FakeSheet extends SheetsClient {
 const header = (t) => [['', `MARBOT ATELIÊ  ·  ${t}`], [], []];
 const item = (qty, name) => ({ qty, name });
 const recipe = (name, n = 3) => ({ name, yieldUnits: 10, ingredients: Array.from({ length: n }, (_, i) => item(100 + i, `Ing ${i}`)), packaging: [] });
-const catalogOf = (s) => ({ nextIngredientRow: 5, params: null, allSheets: s.tabs.map(({ title, sheetId }) => ({ title, sheetId })), tabs: s.tabs.map(({ title, sheetId }) => ({ title, sheetId })) });
+const catalogOf = (s) => ({ params: null, allSheets: s.tabs.map(({ title, sheetId }) => ({ title, sheetId })), tabs: s.tabs.map(({ title, sheetId }) => ({ title, sheetId })) });
 const publish = (s, title, r, attempt) => publishRecipe(s, { tab: { title, isNew: !s.tabs.some((t) => t.title === title) }, recipe: r, newIngredients: [] }, catalogOf(s), () => {}, 'ptbr', attempt);
 
 async function sheet() {
@@ -236,8 +236,8 @@ test('embalagens: cadastrar, editar e remover sem mexer nos ingredientes', async
     const col = (y) => rows[y]?.slice(r.startColumnIndex, r.endColumnIndex) ?? [];
     for (let y = r.startRowIndex; y < rows.length; y++) for (let x = r.startColumnIndex; x < r.endColumnIndex; x++) rows[y][x] = col(y + 1)[x - r.startColumnIndex] ?? '';
   };
-  await s.addPackaging({ name: 'Caixa 4 doces', qty: 50, price: 42 }, 6);
-  await s.addPackaging({ name: 'Fita de cetim', qty: 10, price: 8.5 }, 7);
+  await s.addPackaging({ name: 'Caixa 4 doces', qty: 50, price: 42 });
+  await s.addPackaging({ name: 'Fita de cetim', qty: 10, price: 8.5 });
   await s.updatePackaging(6, 'Caixa 4 doces', { name: 'Caixa 4 doces', qty: 50, price: 45 });
   assert.deepEqual(rows[5].slice(6), ['Caixa 4 doces', 50, 45]);
   await assert.rejects(s.updatePackaging(6, 'Outra', { name: 'x', qty: 1, price: 1 }), /mudou na planilha/);

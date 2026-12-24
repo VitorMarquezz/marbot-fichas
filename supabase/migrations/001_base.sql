@@ -68,18 +68,17 @@ alter table public.orders enable row level security;
 alter table public.crm_settings enable row level security;
 alter table public.cash_entries enable row level security;
 
-drop policy if exists "própria conta" on public.clients;
-create policy "própria conta" on public.clients for all to authenticated
-  using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
-drop policy if exists "própria conta" on public.orders;
-create policy "própria conta" on public.orders for all to authenticated
-  using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
-drop policy if exists "própria conta" on public.crm_settings;
-create policy "própria conta" on public.crm_settings for all to authenticated
-  using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
-drop policy if exists "própria conta" on public.cash_entries;
-create policy "própria conta" on public.cash_entries for all to authenticated
-  using (owner = (select auth.uid())) with check (owner = (select auth.uid()));
+-- depois do 002, clientes, encomendas e lançamentos são da empresa e têm outras regras: rodar este arquivo de novo não pode trazer as antigas de volta
+do $$
+declare t text;
+begin
+  foreach t in array array['clients', 'orders', 'crm_settings', 'cash_entries'] loop
+    execute format('drop policy if exists "própria conta" on public.%I', t);
+    if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = t and column_name = 'org_id') then
+      execute format('create policy "própria conta" on public.%I for all to authenticated using (owner = (select auth.uid())) with check (owner = (select auth.uid()))', t);
+    end if;
+  end loop;
+end $$;
 
 revoke all on public.clients, public.orders, public.crm_settings, public.cash_entries from anon;
 grant select, insert, update, delete on public.clients, public.orders, public.crm_settings, public.cash_entries to authenticated;

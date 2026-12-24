@@ -112,6 +112,7 @@ export class DemoClient {
     this.catalog.tabs.push({ title: name, sheetId: 999, index: this.catalog.tabs.length + 1 });
     return 999;
   }
+  async makeRoom() {}
   async nextStartRow() { await this.wait(200); return 64; }
   async writeFicha({ tab, startRow, recipe }) {
     await this.wait();

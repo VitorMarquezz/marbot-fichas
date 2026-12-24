@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
-import { QUOTE, UNDO_CANCEL, cancelChanges, dateBr, isoDate, orderReceived } from '../lib/crm.js';
+import { QUOTE, STATUS, cancelChanges, dateBr, isoDate, orderReceived, undoCancel, undoStages } from '../lib/crm.js';
 import FormDrawer from './FormDrawer.jsx';
 
 const Summary = ({ row, clients }) => (
@@ -35,15 +35,25 @@ export default function CancelForm({ row, clients, onPatch, onClose }) {
 export function CanceledForm({ row, clients, onPatch, onRemove, onClose }) {
   const paid = orderReceived(row);
   const refund = Number(row.refund) || 0;
+  const stages = undoStages(row);
+  const [to, setTo] = useState(stages[0]);
   return (
     <FormDrawer
-      title="Encomenda cancelada" saveText="Desfazer cancelamento" closeText="Voltar" onClose={onClose} onSave={() => onPatch('orders', row.id, UNDO_CANCEL)}
+      title="Encomenda cancelada" saveText="Desfazer cancelamento" closeText="Voltar" onClose={onClose} onSave={() => onPatch('orders', row.id, undoCancel(to))}
       onRemove={() => onRemove('orders', row.id)} removeText={paid > 0 ? `Excluir apaga também os ${money(paid)} que o cliente pagou${refund > 0 ? ' e a devolução' : ''}, e o Dinheiro muda.` : 'Excluir de vez?'}
     >
       <Summary row={row} clients={clients} />
       {row.canceled_on && <p>Cancelada em {dateBr(row.canceled_on)}.</p>}
       {paid > 0 && <p>{refund > 0 ? `${money(refund)} devolvidos ao cliente em ${dateBr(row.refund_on)}.` : `O cliente tinha pago ${money(paid)}, e o dinheiro ficou com você.`}</p>}
-      <p className="muted small">Desfazer leva de volta para Confirmadas{refund > 0 ? ' e tira a devolução do Dinheiro' : ''}. Se o cliente quer uma encomenda nova, use “Pedir de novo”.</p>
+      {stages.length > 1 && (
+        <div className="field">
+          <span>Ao desfazer, ela volta para onde?</span>
+          <div className="segmented three" role="radiogroup" aria-label="Volta para onde">
+            {stages.map((id) => <button type="button" key={id} role="radio" aria-checked={to === id} className={to === id ? 'on' : ''} onClick={() => setTo(id)}>{[QUOTE, ...STATUS].find((s) => s.id === id).plural}</button>)}
+          </div>
+        </div>
+      )}
+      <p className="muted small">Desfazer leva de volta para {[QUOTE, ...STATUS].find((s) => s.id === to).plural}{refund > 0 ? ' e tira a devolução do Dinheiro' : ''}. Se o cliente quer uma encomenda nova, use “Pedir de novo”.</p>
     </FormDrawer>
   );
 }

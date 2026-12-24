@@ -94,7 +94,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   useEffect(() => { if (!crm && isCrm) setView('sheet'); }, [crm, isCrm]);
 
   useEffect(() => onOfflineChange(setOfflineState), []);
-  useEffect(() => { setCatalog(null); }, [client]);
+  useEffect(() => { setCatalog(null); recipeCache.current = { at: 0, list: [] }; }, [client]); // outra planilha, ou saiu da demonstração
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step, view]);
 
   function connectStage() {
@@ -209,8 +209,8 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     setHistory(clearHistory());
     saveExpenses('', null);
     save({ ...settings, spreadsheetId: '' });
-    const { revoked } = await signOutGoogle();
-    setError(revoked ? '' : 'A conta foi desconectada neste aparelho, mas não consegui avisar o Google. Para retirar o acesso por lá, abra myaccount.google.com/connections.');
+    const { revoked, later } = await signOutGoogle();
+    setError(revoked ? '' : later ? 'A conta foi desconectada neste aparelho, mas não consegui falar com o servidor. Vou tentar de novo quando você abrir o Fornada com internet.' : 'A conta foi desconectada neste aparelho, mas não consegui avisar o Google. Para retirar o acesso por lá, abra myaccount.google.com/connections.');
   }
 
   async function ensureCatalog(force = false) {

@@ -391,7 +391,7 @@ export function EntryForm({ row, cash_entries: entries, categories, onSave, onRe
     const x = cleanEntry({ ...f, description: f.description.trim() || friendly(f.category), category: cashOut ? cashCategory(f.category) : f.category });
     const problem = entryProblem(x);
     if (problem) throw new Error(problem);
-    await onSave('cash_entries', x);
+    await onSave('cash_entries', x, isNew ? undefined : { was: row });
   }
 
   return (

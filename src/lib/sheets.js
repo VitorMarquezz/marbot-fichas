@@ -1,8 +1,8 @@
 import { sheetsRequest } from './google.js';
 import { missingTabs, newSpreadsheet, prepareRequests, recipeTabRequests } from './newSheet.js';
-import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, methodFromNote, noteWithMethod, quoteTab, UNIT_PROFIT, unitProfitFormula } from './formulas.js';
+import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, methodFromNote, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula } from './formulas.js';
 import { parseFichas, readBox, unitProfitPlan } from './browse.js';
-import { assertOnline, cacheGet, cacheSet, isNetworkError, setOffline } from './net.js';
+import { OfflineError, assertOnline, cacheGet, cacheSet, isNetworkError, isOffline, setOffline } from './net.js';
 
 // Linhas fixas da aba PARÂMETROS
 const P_GENERAL = 'C5:C8'; // perda, taxa do cartão, margem padrão, custo fixo padrão
@@ -57,7 +57,7 @@ export class SheetsClient {
   }
 
   async meta() {
-    return this.api('?fields=properties.title,sheets.properties(sheetId,title,index,hidden)');
+    return this.api('?fields=properties.title,sheets.properties(sheetId,title,index,hidden,gridProperties.rowCount)');
   }
 
   async getValues(ranges, render = 'UNFORMATTED_VALUE') {
@@ -110,8 +110,6 @@ export class SheetsClient {
       allSheets: sheets,
       ingredients,
       packaging,
-      nextIngredientRow: 5 + ing.length,
-      nextPackagingRow: Math.max(6, 5 + pack.length), // a linha 5 é o cabeçalho
       params: hasParams ? await this.loadParams() : null,
     };
   }
@@ -132,21 +130,45 @@ export class SheetsClient {
 
   /** Grava os parâmetros. p = { loss, card, margin, fixed, perTab:[{tab,fixed,margin,row?}] } (percentuais em fração: 0,05 = 5%). */
   async saveParams(p) {
+    if (p.perTab.length > P_TABLE_LAST - P_TABLE_FIRST + 1) throw new Error(`A planilha guarda valores próprios de até ${P_TABLE_LAST - P_TABLE_FIRST + 1} tipos de doce. Tire algum da lista e salve de novo.`);
     const t = quoteTab(this.paramsTab);
     const data = [{ range: `${t}!${P_GENERAL}`, values: [[p.loss], [p.card], [p.margin], [p.fixed]] }];
     // "em branco" vira uma referência ao valor geral: célula vazia valeria zero nas fórmulas das fichas
-    const rows = p.perTab.map((x) => [x.tab, x.fixed ?? SAME_FIXED, x.margin ?? SAME_MARGIN]);
+    const rows = p.perTab.map((x) => [plainText(x.tab), x.fixed ?? SAME_FIXED, x.margin ?? SAME_MARGIN]);
     // reescreve a tabela inteira (linhas removidas ficam em branco)
     while (rows.length < P_TABLE_LAST - P_TABLE_FIRST + 1) rows.push(['', '', '']);
     data.push({ range: `${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`, values: rows });
     await this.setValues(data);
   }
 
-  async addIngredients(list, nextRow) {
+  /**
+   * Primeira linha livre de uma lista da aba de ingredientes, lida na hora: outro aparelho, ou a pessoa na planilha,
+   * pode ter acrescentado linhas depois da última leitura, e gravar por cima apagaria o que está lá.
+   */
+  async freeRow(first, last, names) {
+    const [rows] = await this.getValues([`${quoteTab(this.s.ingredientsTab)}!${first}5:${last}`]);
+    if (isOffline()) throw new OfflineError(); // a leitura veio da cópia do aparelho, que pode estar velha
+    const taken = new Set(rows.map((r) => str(r[0]).toLowerCase()).filter(Boolean));
+    const again = names.find((n) => taken.has(str(n).toLowerCase()));
+    if (again) throw new Error(`“${again}” já está na planilha. Clique em Atualizar para ver.`);
+    return Math.max(6, 5 + rows.length); // a linha 5 é o cabeçalho
+  }
+
+  /** Acrescenta linhas no fim da aba se faltar espaço: o Google recusa gravar depois da última. */
+  async makeRoom(title, lastRow) {
+    const tab = (await this.meta()).sheets.map((x) => x.properties).find((x) => x.title === title);
+    const missing = lastRow - (tab?.gridProperties?.rowCount ?? Infinity);
+    if (missing > 0) await this.batch([{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: missing + 100 } }]);
+  }
+
+  async addIngredients(list) {
     if (!list.length) return;
+    assertOnline();
     const tab = quoteTab(this.s.ingredientsTab);
+    const row = await this.freeRow('B', 'E', list.map((x) => x.name));
+    await this.makeRoom(this.s.ingredientsTab, row + list.length - 1);
     await this.setValues(
-      list.map((x, i) => ({ range: `${tab}!B${nextRow + i}:E${nextRow + i}`, values: [[x.name, Number(x.pack), x.unit, Number(x.price)]] }))
+      list.map((x, i) => ({ range: `${tab}!B${row + i}:E${row + i}`, values: [[plainText(x.name), Number(x.pack), x.unit, Number(x.price)]] }))
     );
   }
 
@@ -172,7 +194,7 @@ export class SheetsClient {
     // a aba nova ganha sua linha em PARÂMETROS, com os valores padrão
     const params = catalog.params;
     if (params && !params.perTab.some((x) => x.tab.toLowerCase() === newName.toLowerCase()) && params.nextRow <= P_TABLE_LAST) {
-      await this.setValues([{ range: `${quoteTab(this.paramsTab)}!B${params.nextRow}:D${params.nextRow}`, values: [[newName, SAME_FIXED, SAME_MARGIN]] }]);
+      await this.setValues([{ range: `${quoteTab(this.paramsTab)}!B${params.nextRow}:D${params.nextRow}`, values: [[plainText(newName), SAME_FIXED, SAME_MARGIN]] }]);
     }
     return sheetId;
   }
@@ -365,7 +387,7 @@ export class SheetsClient {
   async updateIngredient(row, oldName, x) {
     assertOnline();
     await this.checkIngredientRow(row, oldName);
-    await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!B${row}:E${row}`, values: [[x.name, Number(x.pack), x.unit, Number(x.price)]] }]);
+    await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!B${row}:E${row}`, values: [[plainText(x.name), Number(x.pack), x.unit, Number(x.price)]] }]);
   }
 
   /** Remove só as células B:E da linha (as embalagens, em G:I, ficam onde estão). */
@@ -380,9 +402,15 @@ export class SheetsClient {
 
   // ---------- embalagens (G:I da mesma aba): nome, quanto vem e preço ----------
 
-  async addPackaging(x, row) {
+  async addPackaging(x) {
     assertOnline();
-    await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!G${row}:I${row}`, values: [[x.name, Number(x.qty), Number(x.price)]] }]);
+    const row = await this.freeRow('G', 'I', [x.name]);
+    await this.makeRoom(this.s.ingredientsTab, row);
+    await this.writePackaging(x, row);
+  }
+
+  async writePackaging(x, row) {
+    await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!G${row}:I${row}`, values: [[plainText(x.name), Number(x.qty), Number(x.price)]] }]);
   }
 
   async checkPackagingRow(row, name) {
@@ -395,7 +423,7 @@ export class SheetsClient {
   async updatePackaging(row, oldName, x) {
     assertOnline();
     await this.checkPackagingRow(row, oldName);
-    await this.addPackaging(x, row);
+    await this.writePackaging(x, row);
   }
 
   /** Remove só as células G:I da linha (os ingredientes, em B:E, ficam onde estão). */
@@ -452,7 +480,7 @@ export async function publishRecipe(client, plan, catalog, onStep, syntax, attem
 
   onStep('ingredients', plan.newIngredients.length ? 'run' : 'skip');
   if (plan.newIngredients.length) {
-    await client.addIngredients(plan.newIngredients, catalog.nextIngredientRow);
+    await client.addIngredients(plan.newIngredients);
     onStep('ingredients', 'done');
     notes.push(`Ingrediente novo cadastrado: ${plan.newIngredients.map((x) => x.name).join(', ')}.`);
   }
@@ -474,6 +502,7 @@ export async function publishRecipe(client, plan, catalog, onStep, syntax, attem
   // anotado antes de escrever: a planilha pode gravar e a resposta se perder no caminho
   const { end } = fichaLayout(startRow, plan.recipe.ingredients.length, plan.recipe.packaging?.length || 3);
   Object.assign(attempt, { tab: plan.tab.title, sheetId, startRow, end, name: plan.recipe.name });
+  await client.makeRoom(plan.tab.title, end);
   let layout = await client.writeFicha({ tab: plan.tab.title, startRow, recipe: plan.recipe, syntax });
   onStep('write', 'done');
 

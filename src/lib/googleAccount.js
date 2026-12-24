@@ -43,7 +43,8 @@ const SERVER = {
  * @param {(body:object)=>Promise<{data?:object, error?:string, email?:string}>} o.server chama a função do Supabase
  * @param {(req:{scope:string, prompt?:string, hint?:string, pick?:boolean})=>Promise<{code:string, verifier:string, redirectUri:string, fileId:string}>} o.authorize abre o Google (janela no site, navegador no Windows)
  * @param {()=>void} o.cancel desiste de esperar a pessoa
- * @param {{read:()=>object|null, write:(services:object)=>void, clear:()=>void}} o.memo lembra, neste aparelho, o que foi autorizado
+ * @param {{read:()=>object|null, write:(services:object)=>void, clear:()=>void, leaving?:(v?:boolean)=>boolean}} o.memo lembra, neste aparelho,
+ *   o que foi autorizado; `leaving` diz (ou anota) que a pessoa desta conta desconectou e o servidor ainda não soube
  * @param {(session:object)=>Promise<void>} o.onSession a ligação trocou a sessão do Fornada
  */
 export function createGoogleAccount({ server, authorize, cancel, memo, fetch, onSession = async () => {} }) {
@@ -65,10 +66,20 @@ export function createGoogleAccount({ server, authorize, cancel, memo, fetch, on
   function apply(google) {
     access = google.accessToken ? { token: google.accessToken, expiresAt: Date.now() + google.expiresIn * 1000 } : null;
     memo.write(google.services);
+    memo.leaving?.(false); // a pessoa conectou de novo: o pedido antigo de desconectar não vale mais
+  }
+
+  /** Pede ao servidor para desligar. Sem resposta, fica anotado para repetir antes de qualquer renovação. */
+  async function revoke() {
+    memo.leaving?.(true);
+    const { revoked } = await call({ action: 'revoke' });
+    memo.leaving?.(false);
+    return { revoked };
   }
 
   async function token() {
     if (access && access.expiresAt > Date.now() + 60_000) return access.token;
+    if (memo.leaving?.()) { await revoke(); throw fail('reconnect', RECONNECT); }
     const me = owner;
     renewing ||= call({ action: 'token' })
       .then((google) => { if (me === owner) apply(google); }, (e) => {
@@ -134,11 +145,11 @@ export function createGoogleAccount({ server, authorize, cancel, memo, fetch, on
     services, apply, connect, pickSheet, request, cancel, forget, call,
     /** Confere com o servidor o que está autorizado. Outro aparelho pode ter conectado ou desconectado. */
     refresh: async () => { try { await token(); } catch { /* sem acesso, ou sem internet: a tela mostra o que sabe */ } return services(); },
-    /** Desliga o Google em todos os aparelhos. @returns {Promise<{revoked:boolean}>} revoked=false: o Google não foi avisado */
+    /** Desliga o Google em todos os aparelhos. @returns {Promise<{revoked:boolean, later?:boolean}>} revoked=false: o Google não foi avisado; later: o app tenta de novo na próxima abertura */
     async signOut() {
       cancel();
       forget();
-      return call({ action: 'revoke' }).then(({ revoked }) => ({ revoked }), () => ({ revoked: false }));
+      return revoke().catch(() => ({ revoked: false, later: !!memo.leaving?.() }));
     },
   };
 }

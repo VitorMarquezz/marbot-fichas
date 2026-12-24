@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isUnpriced, isoDate, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, suggestRecipe, totalLabel } from '../lib/crm.js';
+import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isUnpriced, isoDate, linkProblem, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, suggestRecipe, totalLabel } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
@@ -65,6 +65,8 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
     if (!who.trim()) throw new Error('Escolha o cliente ou escreva o nome de um novo.');
     const basic = orderProblem({ ...o, deposit: 0, items: o.items.map((i) => ({ ...i, price: i.price ?? 0 })) });
     if (basic) throw new Error(basic);
+    const link = linkProblem(form.items);
+    if (link) throw new Error(link);
     const free = form.items.findIndex((i, k) => i.name.trim() && isUnpriced(i) && !(o.status === QUOTE.id && skipped.current.has(k)));
     if (free >= 0) { setPricing({ i: free, value: '' }); return false; }
     setPricing(null);
@@ -77,7 +79,9 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
       if (wrong) throw new Error(wrong);
       clientId = (await onSave('clients', fresh)).id;
     }
-    await onSave('orders', { ...o, client_id: clientId });
+    // encomenda que já existe: só vai o que a pessoa mudou aqui; o resto pode ter mudado em outro aparelho
+    const was = !isNew && { ...row, status: row.approved ? QUOTE.id : row.status };
+    await onSave('orders', { ...o, client_id: clientId }, was && { was, base: { ...cleanOrder(JSON.parse(first)), status: was.status, client_id: row.client_id } });
     return true;
   }
 

@@ -46,7 +46,9 @@ const isBalanceLine = (d) => /^(s a l d o|saldo( (anterior|do dia|total|final|in
 
 // ---------- OFX ----------
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
-const clean = (s) => s.replace(/&(#\d+|\w+);/g, (all, e) => (e[0] === '#' ? String.fromCodePoint(Number(e.slice(1))) : ENTITIES[e.toLowerCase()] ?? all)).replace(/\s+/g, ' ').trim();
+/** Código fora do que existe (arquivo com defeito) fica como veio, em vez de parar a leitura. */
+const charOf = (code, raw) => { try { return String.fromCodePoint(code); } catch { return raw; } };
+const clean = (s) => s.replace(/&(#\d+|\w+);/g, (all, e) => (e[0] === '#' ? charOf(Number(e.slice(1)), all) : ENTITIES[e.toLowerCase()] ?? all)).replace(/\s+/g, ' ').trim();
 // no OFX antigo (SGML) as marcas não fecham: o valor vai até a próxima marca ou o fim da linha
 const tag = (block, name) => clean(block.match(new RegExp(`<${name}>([^<\\r\\n]*)`, 'i'))?.[1] || '');
 const ofxDay = (s) => parseDay(s.replace(/^(\d{4})(\d{2})(\d{2}).*$/, '$1-$2-$3'));

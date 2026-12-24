@@ -16,6 +16,12 @@ const SIZE_MARK = /× (\d+)/;
 const fixedLabel = (times) => `Custo fixo (aluguel, limpeza, energia, água…)${times > 1 ? ` × ${times}` : ''}`;
 export const fixedTimesFrom = (label) => Number(SIZE_MARK.exec(String(label || ''))?.[1]) || 1;
 
+/**
+ * Nome para gravar na planilha como texto. Sem o apóstrofo, o Google lê "1/2 amargo", "=..." ou "Maio 10" como data, conta ou erro.
+ * O apóstrofo não aparece na célula nem volta na leitura.
+ */
+export const plainText = (v) => { const s = String(v ?? ''); return s && (/\d/.test(s) || !/^\p{L}/u.test(s) || /^(true|false|verdadeiro|falso)$/i.test(s.trim())) ? `'${s}` : s; };
+
 const COL = { B: 0, C: 1, D: 2, E: 3, F: 4, G: 5, H: 6, I: 7 };
 export const BOX_ROWS = { ingredients: 1, loss: 2, fixed: 3, packaging: 4, yieldUnits: 5, total: 7, unitCost: 8, margin: 9, unitPrice: 10, recipePrice: 11, card: 12, profit: 13, unitProfit: 14 };
 
@@ -60,7 +66,7 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
   const rows = Array.from({ length: end - R + 1 }, () => Array(8).fill(''));
   const set = (row, col, v) => { rows[row - R][COL[col]] = v; };
 
-  set(R, 'B', name);
+  set(R, 'B', plainText(name));
   set(R + 1, 'B', 'Medidas');
   set(R + 1, 'C', 'Ingredientes');
   set(R + 1, 'D', 'Custo dos ingredientes');
@@ -69,10 +75,10 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
 
   ingredients.forEach((ing, i) => {
     const r = firstIng + i;
-    if (ing.type === 'section') { set(r, 'B', ing.name); return; } // subtítulo da ficha
-    if (ing.type === 'note') { set(r, 'C', ing.name); return; } // observação
+    if (ing.type === 'section') { set(r, 'B', plainText(ing.name)); return; } // subtítulo da ficha
+    if (ing.type === 'note') { set(r, 'C', plainText(ing.name)); return; } // observação
     set(r, 'B', Number(ing.qty));
-    set(r, 'C', ing.name);
+    set(r, 'C', plainText(ing.name));
     set(r, 'D', `=IFERROR(VLOOKUP(C${r}${S}${T}!B:E${S}4${S}0)${S}"")`);
     set(r, 'E', `=IFERROR(VLOOKUP(C${r}${S}${T}!B:E${S}2${S}0)${S}"")`);
     set(r, 'F', `=IFERROR(D${r}/E${r}*B${r}${S}0)`);
@@ -81,11 +87,11 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
   set(M, 'B', 'Embalagem');
   for (let r = firstPack; r <= lastPack; r++) {
     const pk = packaging[r - firstPack];
-    if (pk?.type === 'section') { set(r, 'B', pk.name); continue; }
-    if (pk?.type === 'note') { set(r, 'C', pk.name); continue; }
+    if (pk?.type === 'section') { set(r, 'B', plainText(pk.name)); continue; }
+    if (pk?.type === 'note') { set(r, 'C', plainText(pk.name)); continue; }
     if (pk) {
       set(r, 'B', Number(pk.qty));
-      set(r, 'C', pk.name);
+      set(r, 'C', plainText(pk.name));
     }
     set(r, 'D', `=IFERROR(VLOOKUP(C${r}${S}${T}!G:I${S}3${S}0)${S}"")`);
     set(r, 'E', `=IFERROR(VLOOKUP(C${r}${S}${T}!G:I${S}2${S}0)${S}"")`);

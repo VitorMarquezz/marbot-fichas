@@ -157,7 +157,7 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
     if (instagram === null) throw new Error('Confira o Instagram. Escreva só o seu usuário, como @docesdaana.');
     const extra = more ? { lead_time: f.lead_time.trim(), delivery: f.delivery.trim(), hours: f.hours.trim(), instagram } : {};
     // o link não muda depois de criado: a cliente pode ter guardado
-    await onSave('menus', { ...f, title: f.title.trim(), intro: f.intro.trim(), whatsapp: f.whatsapp.trim(), ...extra, slug: row.slug || menuSlug(f.title, code), published: !!row.published });
+    await onSave('menus', { ...f, title: f.title.trim(), intro: f.intro.trim(), whatsapp: f.whatsapp.trim(), ...extra, slug: row.slug || menuSlug(f.title, code), published: !!row.published }, isNew ? undefined : { was: row });
   }
 
   return (
@@ -227,7 +227,7 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
     if (problem) throw new Error(problem);
     const photo = blob ? await store.savePhoto(blob) : f.photo;
     try {
-      await onSave('menu_items', { ...item, photo });
+      await onSave('menu_items', { ...item, photo }, isNew ? undefined : { was: row });
     } catch (e) {
       if (blob) store.removePhoto(photo); // o produto não foi salvo: a foto não pode ficar sobrando
       throw e;

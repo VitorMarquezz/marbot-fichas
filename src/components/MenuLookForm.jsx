@@ -62,7 +62,7 @@ export default function MenuLookForm({ row, menu_items, store, onSave, onClose }
     let next;
     try {
       next = { logo: logoNew.blob ? await send(logoNew.blob) : f.logo, cover: coverNew.blob ? await send(coverNew.blob) : f.cover };
-      await onSave('menus', { ...row, ...f, ...next, show_title: next.logo ? f.show_title : true });
+      await onSave('menus', { ...row, ...f, ...next, show_title: next.logo ? f.show_title : true }, { was: row });
     } catch (e) {
       sent.forEach((path) => store.removePhoto(path)); // a aparência não foi salva: as imagens não podem ficar sobrando
       throw e;

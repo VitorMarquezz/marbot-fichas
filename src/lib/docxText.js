@@ -41,8 +41,9 @@ async function inflate(data) {
   return new Uint8Array(await new Blob(chunks).arrayBuffer());
 }
 
+const charOf = (code, raw) => { try { return String.fromCodePoint(code); } catch { return raw; } }; // código que não existe fica como veio
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
-const unescape = (s) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => (name ? ENTITIES[name] ?? all : String.fromCodePoint(parseInt(hex || dec, hex ? 16 : 10))));
+const unescape = (s) => s.replace(/&(?:#x([\da-f]+)|#(\d+)|(\w+));/gi, (all, hex, dec, name) => (name ? ENTITIES[name] ?? all : charOf(parseInt(hex || dec, hex ? 16 : 10), all)));
 
 /** Texto do document.xml, um parágrafo por linha. Numa tabela, cada linha vira uma linha ("200 g" | "Farinha"). */
 export function docxXmlToText(xml) {

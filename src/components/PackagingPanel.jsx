@@ -49,7 +49,7 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
     if (busy || !valid || dup) return;
     run(async () => {
       const x = { name: form.name.trim(), qty: toNum(form.qty), price: toNum(form.price) };
-      if (editing === 'new') await client.addPackaging(x, catalog.nextPackagingRow);
+      if (editing === 'new') await client.addPackaging(x);
       else await client.updatePackaging(editing, current.name, x);
       setEditing(null);
     });

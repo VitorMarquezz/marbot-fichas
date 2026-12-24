@@ -415,7 +415,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
   const canSave = !busy && valid && !dup(form.name, editing);
   const save = () => canSave && run(async () => {
     const x = { name: form.name.trim(), pack: toNum(form.pack), unit: form.unit, price: toNum(form.price) };
-    if (editing === 'new') await client.addIngredients([x], catalog.nextIngredientRow);
+    if (editing === 'new') await client.addIngredients([x]);
     else await client.updateIngredient(editing, catalog.ingredients.find((i) => i.row === editing).name, x);
     setEditing(null);
   });
