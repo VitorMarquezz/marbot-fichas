@@ -166,6 +166,36 @@ export function clientProblem(c) {
 
 // ---------- encomendas ----------
 
+// ---------- receita de cada item ----------
+// item.recipe = { tab, name, per? }. per = quantas unidades da receita vão em 1 produto, ou 'all' (a receita inteira);
+// sem per, a pessoa ainda não disse. null = ela escolheu "Sem receita". Sem o campo = ainda não decidiu.
+
+/** Deixa o vínculo no formato do banco. */
+export function cleanRecipeLink(r) {
+  if (!r?.name) return null;
+  const per = r.per === 'all' ? 'all' : toNum(r.per);
+  return { tab: r.tab, name: r.name, ...((per === 'all' || per > 0) && { per }) };
+}
+
+/** A ficha atual do vínculo, achada por tipo de doce e nome (a linha muda na planilha). */
+export const findRecipe = (recipes, link) => (link ? recipes.find((r) => norm(r.tab) === norm(link.tab) && norm(r.name) === norm(link.name)) || null : null);
+
+/**
+ * Receita para sugerir a um produto: a da última encomenda com o mesmo nome ou, se nunca houve,
+ * a única ficha com o mesmo nome (aí falta dizer quanto dela vai em 1 produto).
+ * Só sugere receita que existe; null = nada a sugerir.
+ */
+export function suggestRecipe(product, orders, recipes) {
+  const key = norm(product);
+  if (!key) return null;
+  let last;
+  [...orders].sort(byDue).forEach((o) => o.items.forEach((i) => { if (norm(i.name) === key && i.recipe !== undefined) last = i.recipe; }));
+  if (last === null) return null; // da última vez ela disse que não tem receita
+  if (last && findRecipe(recipes, last)) return { ...last };
+  const same = recipes.filter((r) => norm(r.name) === key);
+  return same.length === 1 ? { tab: same[0].tab, name: same[0].name } : null;
+}
+
 /** Deixa o formulário no formato do banco: números de verdade e sem linhas vazias. */
 export function cleanOrder(form) {
   // orçamento ainda não tem pagamento: o sinal é anotado quando o cliente aprova
@@ -173,7 +203,10 @@ export function cleanOrder(form) {
   return {
     ...f,
     due_time: f.due_time || null,
-    items: f.items.filter((i) => i.name.trim()).map((i) => ({ name: i.name.trim(), qty: toNum(i.qty), price: isUnpriced(i) ? null : toNum(i.price) })),
+    items: f.items.filter((i) => i.name.trim()).map((i) => ({
+      name: i.name.trim(), qty: toNum(i.qty), price: isUnpriced(i) ? null : toNum(i.price),
+      ...(i.recipe !== undefined && { recipe: cleanRecipeLink(i.recipe) }),
+    })),
     address: f.delivery ? f.address.trim() : '',
     delivery_fee: f.delivery ? toNum(f.delivery_fee) : 0,
     deposit: toNum(f.deposit),

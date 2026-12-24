@@ -222,13 +222,13 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   }
 
   const recipeCache = useRef({ at: 0, list: [] });
-  /** Nome e preço por unidade das receitas, para sugerir no orçamento. Sem planilha ligada, lista vazia. */
+  /** Tipo de doce, nome e preço por unidade das receitas, para o orçamento. Sem planilha ligada, lista vazia. */
   async function loadRecipes() {
     if (!sheetsOk) return [];
     if (Date.now() - recipeCache.current.at < 300_000) return recipeCache.current.list;
     const c = await ensureCatalog();
     const lists = await Promise.all(c.tabs.map((t) => client.loadFichas(t.title)));
-    const list = lists.flat().map((f) => ({ name: f.name, price: f.hasErrors ? null : f.totals.unitPrice }));
+    const list = lists.flatMap((fichas, i) => fichas.map((f) => ({ tab: c.tabs[i].title, name: f.name, price: f.hasErrors ? null : f.totals.unitPrice })));
     recipeCache.current = { at: Date.now(), list };
     return list;
   }

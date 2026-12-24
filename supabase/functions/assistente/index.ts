@@ -51,6 +51,7 @@ Mudar: tocar no cliente e em «Editar». O «Histórico de compras» aparece ali
 Tudo começa por um orçamento. Não existe botão de nova encomenda.
 Fazer: «Novo orçamento» (em «Início», «Agenda», «Encomendas» ou no cliente). Escolher ou escrever o cliente, a data em «Para quando é?», os produtos, a quantidade e o preço. Depois, retirada ou entrega.
 Em «O cliente já aprovou?», «Ainda não» guarda como orçamento, que não conta como venda. «Sim, aprovou» vira encomenda e deixa anotar o «Sinal pago».
+Em cada produto dá para escolher a «Receita usada» e, em «Cada 1 usa», quanto dela vai em um. É opcional e precisa da planilha conectada. O app ainda não faz lista de compras nem controla estoque.
 Sem preço ainda: ao salvar, «Ainda não sei o preço». Para virar encomenda, o preço é obrigatório.
 Quando o cliente responder: na tela «Encomendas», em «Orçamentos», «Cliente aprovou» ou «Cliente não quis».
 Etapas da encomenda: «Confirmadas», «Prontas» e «Entregues». Para andar: «Marcar como pronta» e «Marcar como entregue». Se faltar receber, o app pergunta; responda «Sim, recebi» ou «Ainda não». Depois, use «Recebi o saldo».

@@ -1,9 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isUnpriced, isoDate, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, totalLabel } from '../lib/crm.js';
+import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, isUnpriced, isoDate, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, suggestRecipe, totalLabel } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
+import ItemRecipe from './ItemRecipe.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
 const br = (n) => (n ? String(n).replace('.', ',') : '');
@@ -27,7 +28,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
     status: row.status || QUOTE.id, // tudo começa como orçamento; a aprovação do cliente é que vira encomenda
     due_date: row.due_date ?? '', // em branco de propósito: com o dia de hoje já escrito, passava sem conferir
     due_time: row.due_time || '',
-    items: row.items?.length ? row.items.map((i) => ({ name: i.name, qty: br(i.qty), price: priceIn(i, !row.status || row.status === QUOTE.id || row.approved) })) : [LINE],
+    items: row.items?.length ? row.items.map((i) => ({ name: i.name, qty: br(i.qty), price: priceIn(i, !row.status || row.status === QUOTE.id || row.approved), ...(i.recipe !== undefined && { recipe: i.recipe }) })) : [LINE],
     delivery: !!row.delivery,
     address: row.address || '',
     delivery_fee: cash(row.delivery_fee),
@@ -42,6 +43,11 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
   const set = (k) => (e) => patch({ [k]: e.target.value });
   const setItem = (i, x) => setF((old) => ({ ...old, items: old.items.map((it, j) => (j === i ? { ...it, ...x } : it)) }));
 
+  // item sem decisão mostra a sugestão, e é ela que vai salva
+  const others = orders.filter((x) => x.id !== f.id);
+  const linkOf = (it) => (it.recipe !== undefined ? it.recipe : suggestRecipe(it.name, others, recipes) || undefined);
+  const withRecipes = (form) => ({ ...form, items: form.items.map((it) => { const recipe = linkOf(it); return recipe === undefined ? it : { ...it, recipe }; }) });
+
   const client = clients.find((c) => norm(label(c)) === norm(who));
   const o = cleanOrder(f);
   const quote = f.status === QUOTE.id;
@@ -55,7 +61,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
 
   async function save(form = f) {
     // `form` vem com o preço que a pessoa acabou de responder
-    const o = cleanOrder(form);
+    const o = cleanOrder(withRecipes(form));
     if (!who.trim()) throw new Error('Escolha o cliente ou escreva o nome de um novo.');
     const basic = orderProblem({ ...o, deposit: 0, items: o.items.map((i) => ({ ...i, price: i.price ?? 0 })) });
     if (basic) throw new Error(basic);
@@ -128,11 +134,12 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         <div className="crm-item head" aria-hidden="true"><span>Produto</span><span>Qtd.</span><span>Preço un.</span><span /></div>
         {f.items.map((it, i) => (
           <div className="crm-item" key={i}>
-            <Combo aria-label="Produto" placeholder="Ex.: Brigadeiro" value={it.name} options={[...products.keys()]} onChange={(v) => setItem(i, { name: v })} onPick={(v) => { const p = products.get(v); if (p?.price && (!it.price || it.from)) setItem(i, { price: cash(p.price), from: p.from }); }} />
+            <Combo aria-label="Produto" placeholder="Ex.: Brigadeiro" value={it.name} options={[...products.keys()]} onChange={(v) => setItem(i, { name: v, ...(norm(v) !== norm(it.name) && { recipe: undefined }) })} onPick={(v) => { const p = products.get(v); if (p?.price && (!it.price || it.from)) setItem(i, { price: cash(p.price), from: p.from }); }} />
             <label><small aria-hidden="true">Qtd.</small><input aria-label="Quantidade" inputMode="decimal" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} /></label>
             <label><small aria-hidden="true">Preço un.</small><input aria-label="Preço por unidade" inputMode="decimal" placeholder="0,00" value={it.price} onChange={(e) => setItem(i, { price: e.target.value, from: '' })} /></label>
             <button type="button" className="icon-btn trash" aria-label="Remover produto" onClick={() => { skipped.current.clear(); patch({ items: f.items.length > 1 ? f.items.filter((_, j) => j !== i) : [LINE] }); }}><IconTrash width={15} height={15} /></button>
             {it.from && <small className="item-from">{it.from}. Mude se combinou outro.</small>}
+            {it.name.trim() && <ItemRecipe product={it.name.trim()} link={linkOf(it)} recipes={recipes} onChange={(recipe) => setItem(i, { recipe })} />}
           </div>
         ))}
         <button type="button" className="btn text" onClick={() => patch({ items: [...f.items, LINE] })}><IconPlus width={15} height={15} /> Adicionar produto</button>
