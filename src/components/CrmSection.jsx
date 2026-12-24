@@ -11,10 +11,11 @@ import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
+import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, savedNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, onShopName, nameSkipped, onSkipName }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
@@ -37,6 +38,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   }, [store]);
 
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (data) onShopName(shopName(data)); }, [data, onShopName]); // a ajuda, fora daqui, também cumprimenta pelo nome
   useEffect(() => {
     // o que foi mudado no celular aparece ao voltar para esta janela
     const back = () => { if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 15_000) load(); };
@@ -108,7 +110,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
       {!data && !error && <section className="panel browser-empty"><span className="spinner" aria-hidden="true" /> Carregando…</section>}
       {data && (
         <>
-          {view === 'home' && <HomeView {...shared} answers={answers} onGo={(v, stage = '') => { setStartStage(stage); onGo(v); }} />}
+          {view === 'home' && <HomeView {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView {...shared} startStage={startStage} />}
           {view === 'clients' && <ClientsView {...shared} />}

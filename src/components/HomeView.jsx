@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
 import { QUOTE, birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, orderBalance, parseDate, salesBetween, shiftMonth, statusOf, topProducts, totalLabel } from '../lib/crm.js';
+import { SHOP_NAME_MAX, hello, shopName } from '../lib/shop.js';
 import { homePlan } from '../lib/welcome.js';
 import ProgressPanel from './ProgressPanel.jsx';
 import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconPlus, IconSheet, IconUsers, IconWallet } from './Icons.jsx';
@@ -9,7 +10,7 @@ const SHORTCUT_ICONS = { quote: IconPlus, orders: IconBag, agenda: IconCalendar,
 
 const br = (n) => String(n).replace('.', ',');
 
-export default function HomeView({ clients, orders, answers, readOnly, openOrder, onGo }) {
+export default function HomeView({ clients, orders, answers, readOnly, openOrder, onGo, organizations, menus, onPatch, openDrawer, nameSkipped, onSkipName }) {
   const [period, setPeriod] = useState('months');
   const today = isoDate();
   const ym = today.slice(0, 7);
@@ -27,6 +28,9 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
   const byId = new Map(clients.map((c) => [c.id, c]));
   const birthdays = birthdaysSoon(clients, today);
   const bdayWhen = (iso) => (iso === today ? 'hoje' : `${parseDate(iso).toLocaleDateString('pt-BR', { weekday: 'long' })}, ${dateBr(iso).slice(0, 5)}`);
+  const org = organizations?.[0]; // banco antigo pode não ter: aí o nome não é pedido
+  const name = shopName({ organizations, menus });
+  const asking = !!org && !name && !nameSkipped && !readOnly;
   const plan = homePlan(answers, orders.length > 0);
   const shortcuts = plan.shortcuts.length > 0 && (
     <section className="shortcuts" aria-labelledby="shortcuts-title">
@@ -51,11 +55,14 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
     <div className="browser">
       <div className="browser-bar">
         <div>
-          <h1 className="display browser-title">Início</h1>
+          <h1 className="display browser-title">{hello(name)}</h1>
           <p className="muted small">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
+          {org && !asking && <button className="btn text shop-edit" onClick={() => openDrawer('setup', {})} disabled={readOnly}>{name ? 'Mudar nome' : 'Dizer o nome da confeitaria'}</button>}
         </div>
         {orders.length > 0 && <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Novo orçamento</button>}
       </div>
+
+      {asking && <AskName onSave={(v) => onPatch('organizations', org.id, { name: v })} onSkip={onSkipName} />}
 
       {(orders.length > 0 || plan.beforeFirstQuote) && shortcuts}
 
@@ -147,6 +154,32 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
         </section>
       </div>
     </div>
+  );
+}
+
+/** Pede o nome da confeitaria uma vez. Quem pula pode dizer depois, no botão ao lado da saudação. */
+function AskName({ onSave, onSkip }) {
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  async function save(e) {
+    e.preventDefault();
+    if (busy || !name.trim()) return;
+    setBusy(true);
+    setError('');
+    try { await onSave(name.trim()); } catch (x) { setError(x.message); setBusy(false); }
+  }
+  return (
+    <section className="panel shop-ask" aria-labelledby="shop-title">
+      <h2 id="shop-title" className="section-title">Qual é o nome da sua confeitaria?</h2>
+      <p className="muted small">É só para o app cumprimentar você. Dá para mudar depois.</p>
+      <form onSubmit={save}>
+        <label className="field"><span>Nome da confeitaria</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={SHOP_NAME_MAX} autoComplete="organization" /></label>
+        <button className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Guardando…' : 'Guardar'}</button>
+        <button type="button" className="btn ghost" onClick={onSkip} disabled={busy}>Agora não</button>
+      </form>
+      {error && <p className="warn-text small" role="alert">{error}</p>}
+    </section>
   );
 }
 

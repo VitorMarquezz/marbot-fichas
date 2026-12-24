@@ -35,6 +35,21 @@ async function database(then) {
   return Object.assign(as, { db });
 }
 
+test('assistentes de IA: conta os pedidos do dia, e só o servidor alcança a contagem', async () => {
+  const as = await database();
+  const take = async (u, mine = 2, all = 3) => {
+    await as.db.exec('set role service_role');
+    try { return (await as.db.query('select public.ai_take($1, $2, $3) as r', [u, mine, all])).rows[0].r; } finally { await as.db.exec('reset role'); }
+  };
+  await as.db.exec(`insert into ai_usage values ('${A}', '2020-01-01', 99)`);
+  assert.deepEqual([await take(A), await take(A), await take(A), await take(B), await take(B)], ['ok', 'ok', 'mine', 'ok', 'all']);
+  assert.deepEqual((await as.db.query('select user_id, used from ai_usage order by user_id')).rows, [{ user_id: A, used: 2 }, { user_id: B, used: 1 }]); // o dia velho saiu
+  for (const u of [A, null]) {
+    await assert.rejects(as(u, 'select * from ai_usage'), /permission denied/);
+    await assert.rejects(as(u, 'select public.ai_take($1, 9, 9)', [A]), /permission denied/);
+  }
+});
+
 test('cada conta só vê e muda os próprios dados', async () => {
   const as = await database();
   const [client] = await as(A, "insert into clients (name) values ('Ana') returning *");
