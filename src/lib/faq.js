@@ -10,11 +10,12 @@ export const FAQ = [
   ['Excluí um cliente ou uma encomenda sem querer', 'Abra «Meus dados», no menu, e toque em «Recuperar» ao lado do que foi excluído. A encomenda volta com o cliente e com os valores.'],
   ['Como guardo uma cópia de tudo?', 'Abra «Meus dados», no menu. Dá para baixar tabelas que abrem no Excel ou «Tudo num arquivo só». As receitas não vão junto: elas já ficam na sua planilha do Google.'],
   ['Como calculo o preço de um doce?', 'Em «Nova receita», cole a receita e responda às perguntas. O app soma ingredientes, embalagem e custo fixo e mostra o preço por unidade. A margem é mudada em «Como calculo o preço».'],
+  ['Trabalho em casa. Como sei o meu custo fixo?', 'Em «Como calculo o preço», toque em «Não sei calcular, me ajude». O app pergunta sobre a casa, o forno e a geladeira e separa a parte da confeitaria nas contas. É uma estimativa, e você pode ajustar.'],
   ['O preço de um ingrediente mudou', 'Abra «Ingredientes», toque no lápis ao lado dele e escreva o preço novo. As receitas que usam o ingrediente se atualizam sozinhas.'],
   ['O preço da receita saiu estranho', 'Confira primeiro quantas unidades ela rende e o que vem no pacote de cada ingrediente. Para mudar, abra a receita em «Minhas receitas» e toque em «Editar receita».'],
   ['O app pede para conectar o Google. É seguro?', 'O Fornada só abre a planilha que ele criou ou que você escolher. Ele não vê seus outros arquivos nem seus e-mails. Toque em «Conectar com o Google» e marque as permissões na página do Google.'],
   ['Como faço a lista de compras?', 'Na encomenda confirmada, escolha a «Receita usada» e quanto dela «Cada 1 usa». Depois abra «Compras e estoque»: o app soma os ingredientes, e você confere, muda o que quiser e toca em «Copiar lista». O que faltar informar aparece em «Falta conferir».'],
-  ['Como mostro meus produtos para os clientes?', 'Na tela «Cardápio», monte a lista com foto e preço, toque em «Colocar no ar» e depois em «Copiar link». A cliente vê os produtos e chama você no WhatsApp. Ninguém faz pedido por ali.'],
+  ['Como mostro meus produtos para os clientes?', 'Na tela «Cardápio», monte a lista com foto e preço, toque em «Colocar no ar» e depois em «Copiar link». A cliente vê os produtos e faz a encomenda pelo WhatsApp. Ninguém faz pedido por ali.'],
   ['Como trago o extrato do banco?', 'No app do seu banco, salve o extrato em OFX ou CSV. Em «Dinheiro», toque em «Trazer do banco» e escolha o arquivo. Excel e PDF não servem.'],
   ['Funciona sem internet?', 'Dá para consultar o que já estava aberto neste aparelho. Para gravar qualquer mudança, precisa de internet.'],
 ];

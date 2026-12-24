@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { productOptions } from '../src/lib/crm.js';
 import { askLink, cleanSizes, fitSize, itemPhotos, itemProblem, lowestPrice, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, requestedMenu, sameCategory, sizePrice, sizesProblem } from '../src/lib/menu.js';
-import { BRAND, contrast, fontUrl, FONTS, hasLook, hexColor, instagramUser, LOOK, menuColors, PALETTES } from '../src/lib/menuLook.js';
+import { BRAND, contrast, familyUrl, FONT_KINDS, FONT_PICKS, fontUrl, fontUrls, FONTS, hasFonts, hasLook, hexColor, instagramUser, LOOK, menuColors, menuFonts, PALETTES } from '../src/lib/menuLook.js';
+import googleFonts from '../src/assets/googleFonts.json' with { type: 'json' };
 import { DemoCrmStore } from '../src/lib/crmStore.js';
 
 const item = (id, position, x = {}) => ({ id, name: id, description: '', price_cents: 250, price_per: 'unidade', photo: '', visible: true, position, ...x });
@@ -144,4 +145,21 @@ test('aparência: padrão sem a migração 012, letras da lista e Instagram', ()
   assert.equal(fontUrl('x'), fontUrl(LOOK.font));
   assert.ok(fontUrl('classica').includes(FONTS.classica.url));
   assert.deepEqual(['@doces.da_ana', 'https://www.instagram.com/doces.da_ana/?hl=pt', ' ', 'doces da ana', 'a".onclick'].map(instagramUser), ['doces.da_ana', 'doces.da_ana', '', null, null]);
+});
+
+test('letras do Google Fonts: lista, endereço e volta ao conjunto pronto', () => {
+  const all = Object.values(googleFonts).flat();
+  assert.deepEqual(Object.keys(googleFonts).sort(), Object.keys(FONT_KINDS).sort());
+  assert.ok(all.length > 1000 && new Set(all).size === all.length);
+  for (const n of [...all, ...FONT_PICKS]) assert.match(n, /^[A-Za-z0-9][A-Za-z0-9 ]{0,59}$/, n); // o que o banco aceita
+  assert.ok(FONT_PICKS.every((n) => all.includes(n)));
+  const look = { ...LOOK, font: 'classica', font_title: 'Lobster' };
+  assert.equal(menuFonts(look).title, 'Lobster');
+  assert.equal(menuFonts(look).text, FONTS.classica.text);
+  assert.ok(fontUrls(look).every((u) => u.startsWith('https://fonts.googleapis.com/')));
+  assert.ok(fontUrls(look).includes(familyUrl('Lobster')));
+  // nome estranho vindo do banco não vira endereço nem estilo
+  assert.equal(menuFonts({ ...look, font_title: "x'; } body {" }).title, FONTS.classica.title);
+  assert.equal(hasFonts({ font: 'modern' }), false);
+  assert.equal(hasFonts(LOOK), true);
 });

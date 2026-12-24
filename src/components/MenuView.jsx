@@ -27,7 +27,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
       <section className="panel menu-start">
         <IconCake width={40} height={40} />
         <h1 className="display browser-title">Mostre seus produtos com um link</h1>
-        <p>Coloque fotos e preços uma vez só e mande o link para as clientes. Elas olham e chamam você no WhatsApp.</p>
+        <p>Coloque fotos e preços uma vez só e mande o link para as clientes. Elas olham e fazem a encomenda pelo WhatsApp.</p>
         <button className="btn primary" onClick={() => openDrawer('menu', {})} disabled={readOnly}>Montar meu cardápio</button>
       </section>
     );

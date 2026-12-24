@@ -3,6 +3,7 @@ import { money, salePrice, savedNotice, validateParams } from '../lib/costs.js';
 import { EXAMPLE, SIZES, SUGGESTION } from '../lib/fixedCost.js';
 import { toNum } from '../lib/number.js';
 import FixedCostHelper from './FixedCostHelper.jsx';
+import FixedCostQuiz from './FixedCostQuiz.jsx';
 import { IconAlert, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
 
 const pctIn = (v) => (v == null ? '' : String(Math.round(v * 10000) / 100).replace('.', ','));
@@ -28,7 +29,7 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
   const [f, setF] = useState(() => toForm(params));
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [detail, setDetail] = useState(false);
+  const [detail, setDetail] = useState(''); // '' | 'quiz' | 'form'
   const [help, setHelp] = useState(false);
   const [notice, setNotice] = useState('');
   useEffect(() => { if (!editing) setF(toForm(params)); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -44,7 +45,7 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
   function useFixed(value) {
     setF((cur) => ({ ...cur, fixed: moneyIn(value) }));
     setEditing(true);
-    setDetail(false);
+    setDetail('');
     setNotice(`Coloquei ${money(value)} no custo fixo. Ele só vale depois que você clicar em “Salvar”.${own.length ? ' Alguns tipos de doce têm valor próprio: toque no “?” do custo fixo para ver.' : ''}`);
   }
 
@@ -120,11 +121,13 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
               </div>
             )}
             {!readOnly && (
-              <button type="button" className="btn small" aria-expanded={detail} onClick={() => setDetail(!detail)}>
-                {detail ? 'Fechar o detalhamento' : 'Quero detalhar meus gastos'}
-              </button>
+              <div className="inline">
+                <button type="button" className="btn small" aria-expanded={detail === 'quiz'} onClick={() => setDetail(detail === 'quiz' ? '' : 'quiz')}>{detail === 'quiz' ? 'Fechar as perguntas' : 'Não sei calcular, me ajude'}</button>
+                <button type="button" className="btn text" aria-expanded={detail === 'form'} onClick={() => setDetail(detail === 'form' ? '' : 'form')}>{detail === 'form' ? 'Fechar o detalhamento' : 'Quero detalhar meus gastos'}</button>
+              </div>
             )}
-            {detail && <FixedCostHelper storageKey={storageKey} onUse={useFixed} />}
+            {detail === 'quiz' && <FixedCostQuiz storageKey={storageKey} onUse={useFixed} onAdjust={() => setDetail('form')} />}
+            {detail === 'form' && <FixedCostHelper storageKey={storageKey} onUse={useFixed} />}
           </div>
         </div>
       </section>

@@ -40,7 +40,7 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 
 1. Entre no Fornada com **Continuar com Google**. A mesma autorização já vale para a planilha e para a agenda. A senha é digitada só na página do Google.
 2. O app procura sozinho a planilha que você já usa nele, inclusive em outro aparelho. Se houver mais de uma, abre a última usada. Se não houver nenhuma, na tela **Minhas receitas**, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
-3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo de R$ 0,60 por unidade, que é só uma estimativa. Uma unidade média (brownie, fatia) conta como 3 pequenas, e uma grande (bolo inteiro), como 15; esses pesos também são estimativa. Ajuste em **Como calculo o preço**, no botão **Editar valores**. Se quiser, o botão **Quero detalhar meus gastos** ajuda a fazer a conta.
+3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo de R$ 0,60 por unidade, que é só uma estimativa. Uma unidade média (brownie, fatia) conta como 3 pequenas, e uma grande (bolo inteiro), como 15; esses pesos também são estimativa. Ajuste em **Como calculo o preço**, no botão **Editar valores**. Se não souber quanto colocar, **Não sei calcular, me ajude** faz perguntas sobre a cozinha e separa a parte da confeitaria nas contas da casa. É uma estimativa, sem IA; os consumos usados estão em `src/lib/fixedQuiz.js`. **Quero detalhar meus gastos** deixa ajustar conta por conta.
 
 A ligação continua entre um dia e outro, e em todos os aparelhos. O Google só aparece de novo se você retirar o acesso, ficar seis meses sem usar, escolher uma planilha que já tem ou pedir para ver seus compromissos, ou se o próprio Google exigir.
 
@@ -245,7 +245,7 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 
 ## Cardápio
 
-Serve só para mostrar: a cliente abre o link, vê fotos e preços e chama você no WhatsApp. Ninguém faz pedido por ele.
+Serve só para mostrar: a cliente abre o link, vê fotos e preços e, em **Fazer encomenda**, abre a conversa no WhatsApp.
 
 1. No menu, abra **Cardápio** e clique em **Montar meu cardápio**. Escreva o nome da confeitaria e o WhatsApp.
 2. Em **Novo produto**, coloque foto, nome e preço. Sem preço, aparece "Preço a combinar". Em **Categoria**, escreva o nome que quiser (Bolos, Cookies…); depois é só escolher da lista.
@@ -256,7 +256,7 @@ Serve só para mostrar: a cliente abre o link, vê fotos e preços e chama você
 - **Fotos:** cada produto pode ter até 5. A principal aparece na lista; as outras, quando a cliente abre o produto.
 - **Tem mais de um tamanho:** marque e escreva cada tamanho com o seu preço. Na lista aparece "A partir de" com o menor. Na encomenda, cada tamanho já vem com o preço certo.
 - **Esconder** tira um produto do link sem apagar. **Tirar do ar** fecha o cardápio inteiro.
-- **Aparência:** coloque sua logo e uma foto de capa e escolha as cores, o topo, as letras e o jeito de mostrar os produtos. A prévia muda na hora, e o link só muda quando você salvar. A foto de capa pode ficar atrás do nome ou acima dele. Em **Usar as cores da minha marca**, escreva os códigos das suas cores (como #C2257A); eles ficam guardados.
+- **Aparência:** coloque sua logo e uma foto de capa e escolha as cores, o topo, as letras e o jeito de mostrar os produtos. A prévia muda na hora, e o link só muda quando você salvar. A foto de capa pode ficar atrás do nome ou acima dele. Em **Escolher no Google Fonts**, há mais de 1.600 letras para os títulos e os textos; precisa da migração `019_letras_do_cardapio.sql`. Em **Usar as cores da minha marca**, escreva os códigos das suas cores (como #C2257A); eles ficam guardados.
 - **Dados da confeitaria:** nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário e Instagram. É ali também que você esconde todos os preços.
 - No link, a cliente toca no produto para ver a foto grande, a descrição inteira e perguntar por ele no WhatsApp.
 - Quem tem o link vê a logo, os dados da confeitaria e os produtos à mostra. Clientes, encomendas e dinheiro nunca aparecem.

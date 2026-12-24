@@ -1,16 +1,18 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { askLink, itemPhotos, menuGroups, oldPrice, photoUrl, priceLabel, sizePrice } from '../lib/menu.js';
-import { fontUrl, lookOf, menuStyle } from '../lib/menuLook.js';
+import { fontUrls, lookOf, menuStyle } from '../lib/menuLook.js';
 import { IconX } from './Icons.jsx';
 
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Carrega só as letras escolhidas, uma vez cada. */
-function useMenuFont(font) {
+function useMenuFonts(look) {
+  const urls = fontUrls(look).join(' ');
   useEffect(() => {
-    const id = `menu-font-${font}`;
-    if (!document.getElementById(id)) document.head.append(Object.assign(document.createElement('link'), { id, rel: 'stylesheet', href: fontUrl(font) }));
-  }, [font]);
+    urls.split(' ').forEach((href) => {
+      if (![...document.styleSheets].some((s) => s.href === href)) document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href }));
+    });
+  }, [urls]);
 }
 
 /** O cardápio como a cliente vê: na página do link e nas prévias dentro do app. `page`: é a página do link, e o Voltar do celular fecha o produto. */
@@ -20,7 +22,7 @@ export default function MenuShow({ menu, photoBase, page = false }) {
   const [broken, setBroken] = useState([]); // logo ou capa que não carregou
   const root = useRef(null);
   const id = useId();
-  useMenuFont(look.font);
+  useMenuFonts(look);
 
   const talk = askLink(menu);
   const groups = menuGroups(menu.items);
@@ -44,7 +46,7 @@ export default function MenuShow({ menu, photoBase, page = false }) {
           {menu.intro && <p>{menu.intro}</p>}
           {(talk || look.instagram) && (
             <div className="menu-links">
-              {talk && <a className="menu-cta menu-talk-top" href={talk} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
+              {talk && <a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Fazer encomenda</a>}
               {look.instagram && <a className="menu-link-text" href={`https://www.instagram.com/${look.instagram}`} target="_blank" rel="noreferrer">@{look.instagram}<span className="sr-only"> no Instagram</span></a>}
             </div>
           )}
@@ -70,7 +72,7 @@ export default function MenuShow({ menu, photoBase, page = false }) {
         ))}
       </div>
 
-      {talk && <div className="menu-talk"><a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Chamar no WhatsApp</a></div>}
+      {talk && <div className="menu-talk"><a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Fazer encomenda</a></div>}
       {open && <Detail item={open} menu={menu} photoBase={photoBase} page={page} onClose={() => setOpen(null)} />}
     </div>
   );
@@ -145,7 +147,7 @@ function Detail({ item, menu, photoBase, page, onClose }) {
             : <Price item={item} menu={menu} />}
           {!item.sizes?.length && item.size && <p className="menu-size">{item.size}</p>}
           {item.description && <p className="menu-detail-about">{item.description}</p>}
-          {ask && <a className="menu-cta" href={ask} target="_blank" rel="noreferrer">Perguntar no WhatsApp</a>}
+          {ask && <a className="menu-cta" href={ask} target="_blank" rel="noreferrer">Encomendar este</a>}
         </div>
       </div>
     </dialog>

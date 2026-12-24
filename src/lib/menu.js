@@ -124,7 +124,7 @@ export function sizesProblem(sizes) {
 }
 
 /** Conversa no WhatsApp da confeitaria, já com o produto escrito. '' sem número. */
-export const askLink = (menu, item) => whatsappLink(menu.whatsapp, item ? `Olá! Vi o cardápio e quero saber sobre: ${item.name}` : 'Olá! Vi o cardápio e quero saber mais.');
+export const askLink = (menu, item) => whatsappLink(menu.whatsapp, item ? `Olá! Vi o cardápio e quero encomendar: ${item.name}` : 'Olá! Vi o cardápio e quero fazer uma encomenda.');
 
 export function menuProblem(m) {
   if (!m.title.trim()) return 'Escreva o nome da confeitaria.';

@@ -93,7 +93,7 @@ Tela «Ingredientes»: «Adicionar ingrediente» pede nome, o que vem no pacote 
 
 # Como o preço é calculado
 Tela «Como calculo o preço», botão «Editar valores»: perda, margem, taxa do cartão e custo fixo por unidade.
-Custo fixo é a parte das contas da cozinha (luz, gás, aluguel) em cada unidade. A sugestão de R$ 0,60 é só um ponto de partida. «Quero detalhar meus gastos» ajuda na conta.
+Custo fixo é a parte das contas da cozinha (luz, gás, aluguel) em cada unidade. A sugestão de R$ 0,60 é só um ponto de partida. «Não sei calcular, me ajude» faz perguntas e separa a conta da casa.
 Preço = custo por unidade ÷ (1 − margem − taxa do cartão). A margem é parte do preço de venda.
 Não entram no preço: tempo de trabalho, impostos, entrega e taxa de aplicativo.
 

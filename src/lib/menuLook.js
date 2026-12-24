@@ -1,13 +1,15 @@
 // Aparência do cardápio: escolhas prontas e cores calculadas para o texto ser sempre legível (sem tela e sem banco).
 
 /** O que vale quando a confeitaria não escolheu nada, ou quando o banco ainda não tem a migração 012. */
-export const LOOK = { palette: 'jabuticaba', brand: '', header: 'plain', layout: 'list', font: 'moderna', logo: '', logo_shape: 'free', cover: '', cover_focus: 'center', show_title: true, instagram: '', lead_time: '', delivery: '', hours: '' };
+export const LOOK = { palette: 'jabuticaba', brand: '', header: 'plain', layout: 'list', font: 'moderna', font_title: '', font_text: '', logo: '', logo_shape: 'free', cover: '', cover_focus: 'center', show_title: true, instagram: '', lead_time: '', delivery: '', hours: '' };
 
 /** Só os campos de aparência e informação, com o padrão no lugar do que faltar. */
 export const lookOf = (menu) => Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, menu?.[k] ?? v]));
 
 /** O banco desta conta já tem as colunas da 012? */
 export const hasLook = (menu) => !!menu && 'brand' in menu;
+/** E as letras do Google Fonts, da 019? */
+export const hasFonts = (menu) => !!menu && 'font_title' in menu;
 
 export const PALETTES = {
   jabuticaba: { name: 'Jabuticaba', main: '#5b2a6e', page: '#f7f4f9', ink: '#271a2e', on: '#ffffff' },
@@ -32,6 +34,13 @@ export const FONTS = {
   classica: { name: 'Clássica', title: 'Young Serif', text: 'Figtree', url: 'family=Young+Serif&family=Figtree:wght@400;600;700' },
   redonda: { name: 'Arredondada', title: 'Baloo 2', text: 'Nunito Sans', url: 'family=Baloo+2:wght@700&family=Nunito+Sans:wght@400;600;700' },
 };
+
+/** Sugestões que combinam com confeitaria; aparecem antes de a pessoa procurar. */
+export const FONT_PICKS = ['Pacifico', 'Playfair Display', 'Dancing Script', 'Quicksand', 'Lobster', 'Poppins', 'Great Vibes', 'Montserrat', 'Sacramento', 'Nunito', 'Cormorant Garamond', 'Comfortaa', 'Parisienne', 'Lora', 'Satisfy', 'Fredoka', 'Abril Fatface', 'Josefin Sans', 'Amatic SC', 'Raleway'];
+export const FONT_KINDS = { script: 'Manuscritas', serif: 'Clássicas', sans: 'Modernas', display: 'Enfeitadas' };
+const FAMILY = /^[A-Za-z0-9][A-Za-z0-9 ]{0,59}$/;
+/** Nome de letra do Google Fonts, ou '' se não for um nome possível. O nome vai num endereço e num estilo: nada além de letras, números e espaço. */
+export const fontFamily = (name) => (FAMILY.test(String(name || '').trim()) ? String(name).trim() : '');
 
 const HEX = /^#[0-9a-f]{6}$/;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -92,16 +101,32 @@ export function menuColors(look) {
 
 /** As cores e letras como variáveis de estilo, para o elemento que envolve o cardápio. */
 export function menuStyle(look) {
-  const font = FONTS[look.font] || FONTS[LOOK.font];
+  const { title, text } = menuFonts(look);
   return {
     ...Object.fromEntries(Object.entries(menuColors(look)).map(([k, v]) => [`--menu-${k}`, v])),
-    '--menu-title': `'${font.title}', system-ui, sans-serif`,
-    '--menu-text': `'${font.text}', system-ui, sans-serif`,
+    '--menu-title': `'${title}', system-ui, sans-serif`,
+    '--menu-text': `'${text}', system-ui, sans-serif`,
   };
 }
 
-/** Endereço das letras escolhidas. Sai sempre da lista acima, nunca do banco. */
+/** Letra dos títulos e dos textos: a escolhida no Google Fonts ou, sem ela, a do conjunto pronto. */
+export function menuFonts(look) {
+  const set = FONTS[look.font] || FONTS[LOOK.font];
+  return { title: fontFamily(look.font_title) || set.title, text: fontFamily(look.font_text) || set.text };
+}
+
+/** Endereço de um conjunto pronto. */
 export const fontUrl = (key) => `https://fonts.googleapis.com/css2?${(FONTS[key] || FONTS[LOOK.font]).url}&display=swap`;
+/**
+ * Endereço de uma letra do Google Fonts. O endereço antigo (css) ignora a espessura que a letra não tem; o novo (css2) recusaria a letra inteira.
+ * @param {string} [sample] só as letras deste texto, para a lista de escolha carregar rápido
+ */
+export const familyUrl = (name, sample = '') => `https://fonts.googleapis.com/css?family=${encodeURIComponent(fontFamily(name)).replace(/%20/g, '+')}${sample ? `&text=${encodeURIComponent(sample)}` : ':400,600,700'}&display=swap`;
+/** Tudo o que o cardápio precisa carregar para aparecer com as letras certas. */
+export function fontUrls(look) {
+  const own = [...new Set([look.font_title, look.font_text].map(fontFamily).filter(Boolean))];
+  return [...(own.length && fontFamily(look.font_title) && fontFamily(look.font_text) ? [] : [fontUrl(look.font)]), ...own.map((f) => familyUrl(f))];
+}
 
 /** Aceita "@doces", "doces" ou o link do perfil. @returns {string|null} só o usuário; null se não der para entender */
 export function instagramUser(text) {

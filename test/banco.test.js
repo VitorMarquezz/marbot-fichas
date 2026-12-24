@@ -1,5 +1,5 @@
 // Roda os arquivos de supabase/migrations num Postgres de verdade (em memória) e confere que uma conta não alcança os dados da outra.
-import test from 'node:test';
+import test, { after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
@@ -10,7 +10,28 @@ const B = '00000000-0000-4000-8000-00000000000b';
 const DIR = new URL('../supabase/migrations/', import.meta.url);
 const FILES = fs.readdirSync(DIR).sort().map((f) => fs.readFileSync(new URL(f, DIR), 'utf8'));
 
+let ready; // banco com todas as migrações, montado uma vez só: cada teste usa uma cópia
 async function database(then) {
+  const db = then ? await emptyDb() : await (await (ready ??= migrated())).clone();
+  opened.push(db);
+  if (then) await then(db);
+  const as = async (uid, q, params) => {
+    await db.exec(`reset role; select set_config('request.uid', '${uid || ''}', false); set role ${uid ? 'authenticated' : 'anon'};`);
+    try { return (await db.query(q, params)).rows; } finally { await db.exec('reset role'); }
+  };
+  return Object.assign(as, { db });
+}
+
+async function migrated() {
+  const db = await emptyDb();
+  for (const sql of [...FILES, ...FILES]) await db.exec(sql); // rodar de novo não pode quebrar
+  return db;
+}
+
+const opened = [];
+after(() => Promise.all(opened.map((db) => db.close()))); // cópia aberta não deixa o teste terminar
+
+async function emptyDb() {
   const db = new PGlite();
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
@@ -27,12 +48,7 @@ async function database(then) {
     -- o Supabase costuma liberar as tabelas novas para todos; o script precisa fechar
     alter default privileges in schema public grant all on tables to anon, authenticated;
   `);
-  if (then) await then(db); else for (const sql of [...FILES, ...FILES]) await db.exec(sql); // rodar de novo não pode quebrar
-  const as = async (uid, q, params) => {
-    await db.exec(`reset role; select set_config('request.uid', '${uid || ''}', false); set role ${uid ? 'authenticated' : 'anon'};`);
-    try { return (await db.query(q, params)).rows; } finally { await db.exec('reset role'); }
-  };
-  return Object.assign(as, { db });
+  return db;
 }
 
 test('assistentes de IA: conta os pedidos do dia, e só o servidor alcança a contagem', async () => {
@@ -258,7 +274,7 @@ test('cardápio: o link só mostra o que está no ar, e cada conta só mexe no s
 
   await as(A, 'update menus set published = true');
   const shown = await open('doceria-a1');
-  assert.deepEqual(Object.keys(shown).sort(), ['brand', 'cover', 'cover_focus', 'delivery', 'font', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'palette', 'show_prices', 'show_title', 'title', 'whatsapp']); // nada de códigos da empresa
+  assert.deepEqual(Object.keys(shown).sort(), ['brand', 'cover', 'cover_focus', 'delivery', 'font', 'font_text', 'font_title', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'palette', 'show_prices', 'show_title', 'title', 'whatsapp']); // nada de códigos da empresa
   assert.deepEqual(shown.items.map((i) => [i.name, i.price_cents, i.price_per]), [['Brigadeiro', 250, 'unidade'], ['Bolo', null, '']]);
   await as(A, 'update menus set show_prices = false');
   assert.ok((await open('doceria-a1')).items.every((i) => i.price_cents === null && i.price_per === ''));
@@ -489,6 +505,16 @@ test('017: tamanhos e mais fotos chegam ao link, sem preço quando ela esconde',
   assert.deepEqual((await open()).sizes, [{ label: 'P', price_cents: null }, { label: 'G', price_cents: null }]);
   for (const bad of [{}, [{ label: '', price_cents: 1 }], [{ label: 'P' }], [{ label: 'P', price_cents: -1 }], [{ label: 'P', price_cents: '9' }], [{ label: 'P', price_cents: 1.5 }], ['P'], Array(9).fill({ label: 'P', price_cents: 1 })]) await assert.rejects(set(bad), /menu_items_sizes_check/, JSON.stringify(bad));
   for (const bad of [[`${B}/${i.id}.jpg`], ['https://exemplo.com/x.jpg'], Array(5).fill(extra)]) await assert.rejects(as(A, 'update menu_items set photos = $1', [bad]), /menu_items_photos_check/);
+});
+
+test('019: as letras escolhidas chegam ao link, e o banco recusa o que não é nome de letra', async () => {
+  const as = await database();
+  await as(A, "insert into menus (slug, title, published) values ('doceria-a1', 'Doceria', true)");
+  const open = async () => (await as(null, "select public_menu('doceria-a1') as m"))[0].m;
+  assert.deepEqual([(await open()).font_title, (await open()).font_text], ['', '']); // cardápio antigo continua igual
+  await as(A, "update menus set font_title = 'Playfair Display', font_text = 'M PLUS 1p'");
+  assert.deepEqual([(await open()).font_title, (await open()).font_text], ['Playfair Display', 'M PLUS 1p']);
+  for (const bad of ["x'; }", 'https://exemplo.com', ' ', 'a'.repeat(61), 'Lobster\n']) await assert.rejects(as(A, 'update menus set font_title = $1', [bad]), /menus_fonts_check/, bad);
 });
 
 test('018: o estoque é a soma das movimentações, sem lançar duas vezes e sem outra conta alcançar', async () => {

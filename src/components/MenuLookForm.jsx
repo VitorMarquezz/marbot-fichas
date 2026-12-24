@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { publicView } from '../lib/menu.js';
-import { BRAND, BRAND_PARTS, brandColors, COVER_FOCUS, FONTS, fontUrl, hexColor, HEADERS, LAYOUTS, LOGO_SHAPES, LOOK, lookOf, menuColors, PALETTES } from '../lib/menuLook.js';
+import { BRAND, BRAND_PARTS, brandColors, COVER_FOCUS, FONTS, fontUrl, hasFonts, hexColor, HEADERS, LAYOUTS, LOGO_SHAPES, LOOK, lookOf, menuColors, menuFonts, PALETTES } from '../lib/menuLook.js';
 import { shrinkCover, shrinkLogo } from '../lib/photo.js';
+import FontPicker from './FontPicker.jsx';
 import FormDrawer from './FormDrawer.jsx';
 import MenuShow from './MenuShow.jsx';
 
@@ -9,7 +10,7 @@ const SAMPLE = [
   { id: 'a', name: 'Seu produto', description: 'A descrição aparece aqui.', price_cents: 1200, price_per: 'unidade', photo: '', visible: true, position: 0 },
   { id: 'b', name: 'Outro produto', description: '', price_cents: 4500, promo_cents: 3900, price_per: '', photo: '', visible: true, position: 1 },
 ];
-const STYLE = ['palette', 'header', 'layout', 'font']; // o que "Voltar ao padrão" desfaz; as imagens e as cores da marca ficam
+const STYLE = ['palette', 'header', 'layout', 'font', 'font_title', 'font_text']; // o que "Voltar ao padrão" desfaz; as imagens e as cores da marca ficam
 const only = (look, keys) => Object.fromEntries(keys.map((k) => [k, look[k]]));
 
 /** Ponto de partida das cores da marca: as da paleta que está na tela. */
@@ -20,7 +21,8 @@ function startBrand(look) {
 
 /** Logo, capa, cores, letras e formato do cardápio, com a prévia mudando na hora. Nada vai para o link antes de salvar. */
 export default function MenuLookForm({ row, menu_items, store, onSave, onClose }) {
-  const [first] = useState(() => only(lookOf(row), [...STYLE, 'brand', 'logo', 'logo_shape', 'cover', 'cover_focus', 'show_title']));
+  const style = hasFonts(row) ? STYLE : STYLE.slice(0, 4); // banco sem a 019 não guarda letras do Google Fonts
+  const [first] = useState(() => only(lookOf(row), [...style, 'brand', 'logo', 'logo_shape', 'cover', 'cover_focus', 'show_title']));
   const [f, setF] = useState(first);
   const logoNew = useImage(shrinkLogo);
   const coverNew = useImage(shrinkCover);
@@ -121,8 +123,14 @@ export default function MenuLookForm({ row, menu_items, store, onSave, onClose }
 
       <Choice label="Topo da página" name="header" options={cover ? HEADERS : only(HEADERS, ['plain', 'color'])} value={!cover && f.header === 'cover' ? 'plain' : f.header} onPick={patchTop} />
       <Choice label="Como mostrar os produtos" name="layout" options={LAYOUTS} value={f.layout} onPick={patchProducts} hint="Lista funciona bem com poucas fotos. Grade e Fotos grandes pedem foto em quase todos." />
-      <Choice label="Letras" name="font" options={Object.fromEntries(Object.entries(FONTS).map(([k, x]) => [k, <span key={k} style={{ fontFamily: `'${x.title}', sans-serif` }}>{x.name}</span>]))} value={f.font} onPick={patch} />
-      {STYLE.some((k) => f[k] !== LOOK[k]) && <button type="button" className="btn text" onClick={() => patch(only(LOOK, STYLE))}>Voltar às cores e letras do começo</button>}
+      <Choice label="Letras" name="font" options={Object.fromEntries(Object.entries(FONTS).map(([k, x]) => [k, <span key={k} style={{ fontFamily: `'${x.title}', sans-serif` }}>{x.name}</span>]))} value={f.font_title && f.font_text ? '' : f.font} onPick={(x) => patchTop({ ...x, ...(hasFonts(row) && { font_title: '', font_text: '' }) })} />
+      {hasFonts(row) && (
+        <>
+          <FontPicker label="Letra do nome e dos títulos" value={f.font_title} now={menuFonts(f).title} onPick={(font_title) => patchTop({ font_title })} />
+          <FontPicker label="Letra dos textos e preços" value={f.font_text} now={menuFonts(f).text} onPick={(font_text) => patchProducts({ font_text })} />
+        </>
+      )}
+      {style.some((k) => f[k] !== LOOK[k]) && <button type="button" className="btn text" onClick={() => patch(only(LOOK, style))}>Voltar às cores e letras do começo</button>}
     </FormDrawer>
   );
 }

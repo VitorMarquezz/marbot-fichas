@@ -1,7 +1,8 @@
 // Custo fixo (sugestão e divisão dos gastos), preço de venda e gravação dos parâmetros.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { allocate, fixedPerUnit, round2, EXAMPLE, SHARES, SUGGESTION } from '../src/lib/fixedCost.js';
+import { allocate, fixedPerUnit, round2, EXAMPLE, EXPENSES, SHARES, SUGGESTION } from '../src/lib/fixedCost.js';
+import { answerProblem, billsFor, divideBills, QUESTIONS, questionsFor, toExpenses } from '../src/lib/fixedQuiz.js';
 import { computeCosts, salePrice, validateParams } from '../src/lib/costs.js';
 import { newSpreadsheet } from '../src/lib/newSheet.js';
 
@@ -85,4 +86,46 @@ test('planilha nova traz a sugestão como estimativa e nenhuma aba com valor pr�
   assert.equal(params[7].values[2].userEnteredValue.numberValue, 0.6);
   assert.match(params[7].values[1].userEnteredValue.stringValue, /estimativa/);
   assert.equal(params.length, 11); // termina no cabeçalho da tabela por aba
+});
+
+test('perguntas do custo fixo: só aparecem as que servem para a cozinha da pessoa', () => {
+  const ids = (a) => questionsFor(a).map((q) => q.id);
+  assert.deepEqual(ids({ place: 'own' }), ['place', 'bills', 'reserve', 'units']);
+  assert.ok(!ids({ place: 'home', oven: 'none', stove: 'gas' }).includes('ovenHours'));
+  assert.ok(ids({ place: 'home', oven: 'none', stove: 'gas' }).includes('stoveHours'));
+  assert.ok(ids({ place: 'room' }).includes('rooms') && !ids({ place: 'home' }).includes('rooms'));
+  assert.ok(!billsFor({ place: 'home' }).some((b) => b.id === 'rent'));
+  const ask = (id) => QUESTIONS.find((q) => q.id === id);
+  assert.match(answerProblem(ask('people'), { people: '0' }), /1 a 50/);
+  assert.match(answerProblem(ask('units'), { units: { small: '' } }), /quantidade/);
+  assert.equal(answerProblem(ask('bills'), {}), ''); // conta que ela não sabe não trava
+});
+
+test('divisão da conta de casa: por pessoa, por uso e nunca além da conta', () => {
+  const a = { place: 'home', people: '3', days: '7', oven: 'gas', ovenHours: '2', stove: 'none', fridge: 'none', mixer: 'no', bills: { gas: '40', water: '100', rent: '1500' }, reserve: '20', units: { small: '100', medium: '10', large: '2' } };
+  const r = divideBills(a);
+  const value = (id) => r.lines.find((x) => x.id === id)?.value;
+  assert.equal(value('water'), 25); // todo dia: 1 parte de 4
+  assert.equal(value('gas'), 40); // o uso estimado passaria da conta
+  assert.equal(value('rent'), undefined);
+  assert.equal(value('reserve'), 20);
+  assert.equal(r.total, 85);
+  assert.equal(r.units, 160);
+  assert.deepEqual(r.unknown, ['Energia', 'Limpeza e higiene', 'Internet e telefone']);
+  // sem a conta de luz, estima pelos aparelhos; o cômodo separado leva a parte dele no aluguel
+  const room = divideBills({ ...a, place: 'room', rooms: '5', fridge: 'fridge', bills: { rent: '1.500,00' } });
+  assert.equal(room.lines.find((x) => x.id === 'rent').value, 300);
+  assert.equal(room.lines.find((x) => x.id === 'energy').value, 55);
+  assert.equal(room.lines.find((x) => x.id === 'energy').bill, 0);
+  // espaço próprio: conta inteira, mesmo com respostas antigas de quem trabalhava em casa
+  assert.equal(divideBills({ ...a, place: 'own' }).total, 1660);
+  assert.equal(divideBills({}).total, 0);
+});
+
+test('o resultado das perguntas entra no detalhamento com o mesmo total', () => {
+  const r = divideBills({ place: 'home', people: '4', days: '5', oven: 'electric', ovenHours: '1', stove: 'gas', stoveHours: '0.5', fridge: 'shared', mixer: 'yes', bills: { energy: '312,47', water: '91,30' }, reserve: '50', units: { small: '300' } });
+  const data = toExpenses(r, EXPENSES);
+  assert.ok(Math.abs(allocate(data.rows).total - r.total) < 0.1);
+  assert.equal(data.units, '300');
+  assert.deepEqual(allocate(data.rows).missing, []);
 });
