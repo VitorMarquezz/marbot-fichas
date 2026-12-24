@@ -2,6 +2,7 @@
 import { DEFAULT_CRM_SETTINGS, isoDate } from './crm.js';
 import { missingCategories } from './finance/base.js';
 import { balanceAt, markDuplicates } from './finance/statement.js';
+import { LOOK } from './menuLook.js';
 import { assertOnline, cacheGet, cacheSet, isNetworkError, setOffline } from './net.js';
 
 const PAGE = 1000; // máximo de linhas que o Supabase devolve por pedido
@@ -85,11 +86,11 @@ export class CrmStore {
   // ---------- fotos do cardápio (pasta pública "cardapio", migração 007) ----------
   get photoBase() { return new URL(this.db.storage.from('cardapio').getPublicUrl('x').data.publicUrl).origin; }
 
-  /** Envia a foto já diminuída. @returns {Promise<string>} caminho para guardar no produto */
+  /** Envia a foto (JPEG) ou a logo (PNG), já diminuída. @returns {Promise<string>} caminho para guardar */
   async savePhoto(blob) {
     assertOnline();
-    const path = `${await this.run(this.db.rpc('default_org'))}/${crypto.randomUUID()}.jpg`;
-    const { error } = await this.db.storage.from('cardapio').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' });
+    const path = `${await this.run(this.db.rpc('default_org'))}/${crypto.randomUUID()}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
+    const { error } = await this.db.storage.from('cardapio').upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
     if (error) throw new Error(isNetworkError(error) ? 'A foto não foi enviada por falta de conexão. Tente salvar de novo.' : `Não consegui guardar a foto: ${error.message}`);
     return path;
   }
@@ -153,9 +154,9 @@ export class DemoCrmStore {
       accounts: [['a1', 'banco', 'Conta PJ', 184050], ['a2', 'caixa', 'Dinheiro em caixa', 12000]].map(([id, type, name, initial_cents]) => ({ id, type, name, initial_cents, initial_date: isoDate(day(-60)) })),
       categories: missingCategories('confeitaria', []).map((c, i) => ({ id: `k${i}`, ...c })),
       csv_templates: [],
-      menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Encomendas com 3 dias de antecedência.', whatsapp: '(31) 90000-0000', show_prices: true, published: false }],
+      menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Doces feitos em casa, por encomenda.', whatsapp: '(31) 90000-0000', show_prices: true, published: false, ...LOOK, lead_time: '3 dias antes' }],
       menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade', 'Docinhos'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, '', 'Bolos'], ['Brownie clássico', '', 800, 'unidade', 'Bolos', 650]]
-        .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, photo: '', visible: true, position })),
+        .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, size: '', photo: '', visible: true, position })),
       statement_imports: [{ id: 'i1', account_id: 'a1', file_name: 'extrato-exemplo.ofx', date_from: isoDate(day(-38)), date_to: isoDate(day(-1)), new_count: bank.length, duplicate_count: 0, balance_cents: null }],
       bank_lines: markDuplicates(bank.map(([n, description, v]) => ({ date: isoDate(day(n)), description, cents: Math.round(v * 100), fitid: null })), [], 'ofx')
         .map(({ cents, duplicate, ...l }, i) => ({ id: `b${i}`, account_id: 'a1', import_id: 'i1', source: 'ofx', amount_cents: cents, category_id: null, status: bank[i][3] === 'igual' ? 'conciliado' : bank[i][3] ? 'classificado' : 'pendente', demo: bank[i][3], ...l })),

@@ -1,6 +1,7 @@
 // Regras do cardápio só para mostrar (sem tela e sem banco).
 import { whatsappLink } from './crm.js';
 import { norm } from './match.js';
+import { lookOf } from './menuLook.js';
 import { toNum } from './number.js';
 
 export const MENU_PARAM = 'cardapio'; // o link público é o endereço do site com ?cardapio=...
@@ -72,9 +73,9 @@ export const nextPosition = (items) => items.reduce((a, i) => Math.max(a, i.posi
 export function publicView(menu, items) {
   const { title, intro, whatsapp, show_prices } = menu;
   return {
-    title, intro, whatsapp, show_prices,
+    title, intro, whatsapp, show_prices, ...lookOf(menu),
     items: items.filter((i) => i.visible).sort(byPosition).map((i) => ({
-      id: i.id, name: i.name, description: i.description, photo: i.photo, category: i.category || '',
+      id: i.id, name: i.name, description: i.description, photo: i.photo, category: i.category || '', size: i.size || '',
       price_cents: show_prices ? i.price_cents : null,
       promo_cents: show_prices ? i.promo_cents ?? null : null,
       price_per: show_prices ? i.price_per : '',

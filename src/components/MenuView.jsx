@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { siteUrl } from '../lib/account.js';
 import { knownProducts } from '../lib/crm.js';
 import { byPosition, itemProblem, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, sameCategory } from '../lib/menu.js';
+import { hasLook, instagramUser } from '../lib/menuLook.js';
 import { shrinkPhoto } from '../lib/photo.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
@@ -39,6 +40,8 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
   const shown = items.filter((i) => i.visible).length;
   const link = store.demo ? '' : menuUrl(siteUrl(), menu.slug);
   const publish = (published) => { setNote(''); attempt(() => onPatch('menus', menu.id, { published })); };
+  const share = () => navigator.share({ title: menu.title, url: link }).catch(() => {}); // fechou sem escolher para quem mandar
+  const look = () => (hasLook(menu) ? openDrawer('menu_look', menu) : setNote('Falta um passo no banco de dados: no SQL Editor do Supabase, rode o arquivo 012_cardapio_aparencia.sql, da pasta supabase/migrations. Nada é apagado. Depois, atualize esta página.'));
   const copy = () => navigator.clipboard.writeText(link).then(() => setNote('Link copiado!'), () => setNote('Não consegui copiar. Selecione o link e copie.'));
 
   return (
@@ -65,11 +68,13 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
           {menu.published && link && (
             <>
               <button className="btn small primary" onClick={copy}>Copiar link</button>
+              {navigator.share && <button className="btn small" onClick={share}>Compartilhar</button>}
               <a className="btn small" href={link} target="_blank" rel="noreferrer"><IconExternal width={15} height={15} /> Abrir</a>
             </>
           )}
           {!menu.published && <button className="btn small primary" onClick={() => publish(true)} disabled={readOnly || !shown}>Colocar no ar</button>}
-          <button className="btn small" onClick={() => openDrawer('menu', menu)} disabled={readOnly}><IconPencil width={15} height={15} /> Nome, WhatsApp e preços</button>
+          <button className="btn small" onClick={look} disabled={readOnly}>Aparência</button>
+          <button className="btn small" onClick={() => openDrawer('menu', menu)} disabled={readOnly}><IconPencil width={15} height={15} /> Dados da confeitaria</button>
           {menu.published && <button className="btn small ghost" onClick={() => publish(false)} disabled={readOnly}>Tirar do ar</button>}
         </div>
         <p className="small" role="status">{note}</p>
@@ -125,13 +130,14 @@ function Preview({ menu, photoBase, onClose }) {
   return (
     <div className="menu-preview" role="dialog" aria-modal="true" aria-label="Como a cliente vê">
       <div className="menu-preview-bar"><span>É assim que a cliente vê</span><button className="btn small" onClick={onClose} autoFocus><IconX width={15} height={15} /> Fechar</button></div>
-      <div className="menu-page"><MenuShow menu={menu} photoBase={photoBase} /></div>
+      <div className="menu-preview-page"><MenuShow menu={menu} photoBase={photoBase} /></div>
     </div>
   );
 }
 
 export function MenuForm({ row, organizations, onSave, onClose }) {
   const isNew = !row.id;
+  const more = hasLook(row); // só para mudar depois: montar o cardápio continua curto
   const org = organizations?.[0]?.name;
   const [f, setF] = useState(() => ({
     id: row.id || crypto.randomUUID(),
@@ -139,6 +145,7 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
     intro: row.intro || '',
     whatsapp: row.whatsapp || '',
     show_prices: row.show_prices ?? true,
+    ...(more && { lead_time: row.lead_time, delivery: row.delivery, hours: row.hours, instagram: row.instagram }),
   }));
   const [code] = useState(() => crypto.randomUUID().slice(0, 4));
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -146,15 +153,27 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
   async function save() {
     const problem = menuProblem(f);
     if (problem) throw new Error(problem);
+    const instagram = more ? instagramUser(f.instagram) : '';
+    if (instagram === null) throw new Error('Confira o Instagram. Escreva só o seu usuário, como @docesdaana.');
+    const extra = more ? { lead_time: f.lead_time.trim(), delivery: f.delivery.trim(), hours: f.hours.trim(), instagram } : {};
     // o link não muda depois de criado: a cliente pode ter guardado
-    await onSave('menus', { ...f, title: f.title.trim(), intro: f.intro.trim(), whatsapp: f.whatsapp.trim(), slug: row.slug || menuSlug(f.title, code), published: !!row.published });
+    await onSave('menus', { ...f, title: f.title.trim(), intro: f.intro.trim(), whatsapp: f.whatsapp.trim(), ...extra, slug: row.slug || menuSlug(f.title, code), published: !!row.published });
   }
 
   return (
-    <FormDrawer title={isNew ? 'Montar cardápio' : 'Nome, WhatsApp e preços'} onSave={save} onClose={onClose}>
+    <FormDrawer title={isNew ? 'Montar cardápio' : 'Dados da confeitaria'} onSave={save} onClose={onClose}>
       <label className="field"><span>Nome da confeitaria</span><input value={f.title} onChange={set('title')} maxLength={80} autoFocus autoComplete="off" /></label>
       <label className="field"><span>WhatsApp da confeitaria</span><input type="tel" value={f.whatsapp} onChange={set('whatsapp')} maxLength={30} placeholder="(31) 90000-0000" autoComplete="off" /><small>Quem abrir o link vai poder chamar você neste número.</small></label>
-      <label className="field"><span>Recado para as clientes</span><textarea rows={2} value={f.intro} onChange={set('intro')} maxLength={300} placeholder="Opcional. Ex.: encomendas com 3 dias de antecedência" /></label>
+      <label className="field"><span>Recado para as clientes</span><textarea rows={2} value={f.intro} onChange={set('intro')} maxLength={300} placeholder="Opcional. Ex.: doces feitos em casa, por encomenda" /></label>
+      {more && (
+        <>
+          <label className="field"><span>Prazo de encomenda</span><input value={f.lead_time} onChange={set('lead_time')} maxLength={120} placeholder="Opcional. Ex.: 3 dias antes" autoComplete="off" /></label>
+          <label className="field"><span>Retirada e entrega</span><input value={f.delivery} onChange={set('delivery')} maxLength={120} placeholder="Opcional. Ex.: entrego no centro, taxa de R$ 10" autoComplete="off" /></label>
+          <label className="field"><span>Horário</span><input value={f.hours} onChange={set('hours')} maxLength={120} placeholder="Opcional. Ex.: segunda a sábado, das 9h às 18h" autoComplete="off" /></label>
+          <label className="field"><span>Instagram</span><input value={f.instagram} onChange={set('instagram')} maxLength={100} placeholder="Opcional. Ex.: @docesdaana" autoComplete="off" autoCapitalize="none" /></label>
+          <p className="muted small">Tudo o que você escrever aqui aparece para quem abrir o link.</p>
+        </>
+      )}
       <label className="toggle"><input type="checkbox" checked={f.show_prices} onChange={(e) => setF({ ...f, show_prices: e.target.checked })} /><span>Mostrar os preços para as clientes</span></label>
     </FormDrawer>
   );
@@ -165,6 +184,7 @@ const typed = (cents) => (cents ? (cents / 100).toFixed(2).replace('.', ',') : '
 export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, onRemove, onClose }) {
   const isNew = !row.id;
   const products = knownProducts(orders);
+  const sized = hasLook(menus[0]);
   const hidden = menus[0] && !menus[0].show_prices;
   const [f, setF] = useState(() => ({
     id: row.id || crypto.randomUUID(),
@@ -176,6 +196,7 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
     promo_price: typed(row.promo_cents),
     price_per: row.price_per || '',
     photo: row.photo || '',
+    size: row.size || '',
   }));
   const [blob, setBlob] = useState(null); // foto nova, enviada só ao salvar
   const [seen, setSeen] = useState('');
@@ -201,7 +222,7 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
   }
 
   async function save() {
-    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), category: sameCategory(menu_items.filter((i) => i.id !== f.id), f.category), price_cents: priceCents(f.price), promo_cents: f.promo ? priceCents(f.promo_price) : null, price_per: f.price_per.trim(), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
+    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), category: sameCategory(menu_items.filter((i) => i.id !== f.id), f.category), price_cents: priceCents(f.price), promo_cents: f.promo ? priceCents(f.promo_price) : null, price_per: f.price_per.trim(), ...(sized && { size: f.size.trim() }), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
     const problem = itemProblem({ ...item, promo: f.promo });
     if (problem) throw new Error(problem);
     const photo = blob ? await store.savePhoto(blob) : f.photo;
@@ -242,13 +263,14 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
         <small>Escreva o nome que quiser. No cardápio, os produtos ficam separados por categoria.</small>
       </div>
       <label className="field"><span>Descrição</span><textarea rows={2} value={f.description} onChange={set('description')} maxLength={300} placeholder="Opcional. Ex.: massa de chocolate com recheio de ninho" /></label>
+      {sized && <label className="field"><span>Tamanho ou rendimento</span><input value={f.size} onChange={set('size')} maxLength={60} placeholder="Opcional. Ex.: serve 10 pessoas" autoComplete="off" /></label>}
       <div className="grid-2">
         <label className="field"><span>Preço</span><input inputMode="decimal" placeholder="0,00" value={f.price} onChange={set('price')} /><small>Em branco, aparece “Preço a combinar”.</small></label>
         <label className="field"><span>Esse preço é por</span><input value={f.price_per} onChange={set('price_per')} maxLength={30} placeholder="Ex.: unidade, cento, kg" autoComplete="off" /></label>
       </div>
       <label className="toggle"><input type="checkbox" checked={f.promo} onChange={(e) => patch({ promo: e.target.checked })} /><span>Está na promoção</span></label>
       {f.promo && (
-        <label className="field"><span>Preço da promoção</span><input inputMode="decimal" placeholder="0,00" value={f.promo_price} onChange={set('promo_price')} /><small>{hidden ? 'Os preços do seu cardápio estão escondidos, então a promoção não aparece. Para mostrar, use “Nome, WhatsApp e preços”.' : 'No cardápio, o preço normal aparece riscado, ao lado deste.'}</small></label>
+        <label className="field"><span>Preço da promoção</span><input inputMode="decimal" placeholder="0,00" value={f.promo_price} onChange={set('promo_price')} /><small>{hidden ? 'Os preços do seu cardápio estão escondidos, então a promoção não aparece. Para mostrar, use “Dados da confeitaria”.' : 'No cardápio, o preço normal aparece riscado, ao lado deste.'}</small></label>
       )}
     </FormDrawer>
   );

@@ -5,6 +5,7 @@ import CashView, { EntryForm } from './CashView.jsx';
 import { AccountForm, CategoryForm, SetupForm } from './finance/SetupView.jsx';
 import ClientsView, { ClientForm } from './ClientsView.jsx';
 import HomeView from './HomeView.jsx';
+import MenuLookForm from './MenuLookForm.jsx';
 import MenuView, { MenuForm, MenuItemForm } from './MenuView.jsx';
 import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
@@ -16,7 +17,7 @@ import { CANCELED, changeNote, savedNote, undoChanges } from '../lib/crm.js';
 export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_item', row }
+  const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
   const [done, setDone] = useState(null); // aviso do que acabou de mudar: { text, id, back }; só com `back` aparece "Desfazer"
   const [startStage, setStartStage] = useState(''); // etapa pedida por um link ("Ver orçamentos"): vale só para a próxima abertura de Encomendas
   const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
@@ -126,6 +127,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {drawer?.kind === 'client' && <ClientForm {...form} />}
           {drawer?.kind === 'entry' && <EntryForm {...form} />}
           {drawer?.kind === 'menu' && <MenuForm {...form} />}
+          {drawer?.kind === 'menu_look' && <MenuLookForm {...form} />}
           {drawer?.kind === 'menu_item' && <MenuItemForm {...form} />}
           {drawer?.kind === 'setup' && <SetupForm {...form} />}
           {drawer?.kind === 'account' && <AccountForm {...form} />}

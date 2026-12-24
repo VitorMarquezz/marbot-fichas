@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { requestedMenu } from './lib/menu.js';
 import './styles.css';
 import './crm.css';
+import './menu.css';
 import './layout.css';
 
 // o link do cardápio é aberto por clientes sem conta: carrega só a página dele, sem o app nem o login

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { requestedMenu } from '../lib/menu.js';
+import { lookOf, menuColors } from '../lib/menuLook.js';
 import MenuShow from './MenuShow.jsx';
 
 const url = String(import.meta.env?.VITE_SUPABASE_URL || '').trim();
@@ -28,7 +29,15 @@ export default function MenuPage() {
     return () => { closed = true; };
   }, [turn]);
 
-  if (menu) return <main className="menu-page"><MenuShow menu={menu} photoBase={url} /></main>;
+  // a cor da página vai até as bordas do navegador
+  useEffect(() => {
+    if (!menu) return;
+    const { page, main } = menuColors(lookOf(menu).palette);
+    document.body.style.background = page;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', lookOf(menu).header === 'color' ? main : page);
+  }, [menu]);
+
+  if (menu) return <main><MenuShow menu={menu} photoBase={url} page /></main>;
   return (
     <main className="login-page">
       {failed && <div className="menu-page-note"><p>Não consegui abrir o cardápio. Confira a internet.</p><button className="btn" onClick={() => setTurn(turn + 1)}>Tentar de novo</button></div>}

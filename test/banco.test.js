@@ -233,7 +233,7 @@ test('cardápio: o link só mostra o que está no ar, e cada conta só mexe no s
 
   await as(A, 'update menus set published = true');
   const shown = await open('doceria-a1');
-  assert.deepEqual(Object.keys(shown).sort(), ['intro', 'items', 'show_prices', 'title', 'whatsapp']); // nada de códigos da empresa
+  assert.deepEqual(Object.keys(shown).sort(), ['delivery', 'font', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'palette', 'show_prices', 'show_title', 'title', 'whatsapp']); // nada de códigos da empresa
   assert.deepEqual(shown.items.map((i) => [i.name, i.price_cents, i.price_per]), [['Brigadeiro', 250, 'unidade'], ['Bolo', null, '']]);
   await as(A, 'update menus set show_prices = false');
   assert.ok((await open('doceria-a1')).items.every((i) => i.price_cents === null && i.price_per === ''));
@@ -275,6 +275,20 @@ test('011: categoria e promoção chegam ao link, e a promoção fica sempre aba
   await as(A, 'update menus set show_prices = false');
   assert.deepEqual([(await open()).price_cents, (await open()).promo_cents], [null, null]);
   for (const bad of ['promo_cents = 1000', 'promo_cents = 0', 'price_cents = null', 'price_cents = 700']) await assert.rejects(as(A, `update menu_items set ${bad}`), /menu_items_promo_check/, bad);
+});
+
+test('012: aparência chega ao link, só com valores conhecidos e logo da própria empresa', async () => {
+  const as = await database();
+  const [menu] = await as(A, "insert into menus (slug, title, published) values ('doceria-a1', 'Doceria', true) returning *");
+  assert.deepEqual([menu.palette, menu.layout, menu.font, menu.logo, menu.show_title], ['jabuticaba', 'list', 'moderna', '', true]); // o padrão do app (LOOK)
+  await as(A, "insert into menu_items (name, size) values ('Bolo', 'serve 10')");
+  const logo = `${menu.org_id}/${menu.id}.png`;
+  await as(A, "update menus set palette = '#ffeb3b', header = 'color', layout = 'grid', font = 'redonda', logo_shape = 'round', show_title = false, instagram = 'doces.da_ana', lead_time = '3 dias', logo = $1", [logo]);
+  const [{ m }] = await as(null, "select public_menu('doceria-a1') as m");
+  assert.deepEqual([m.palette, m.header, m.layout, m.font, m.logo_shape, m.show_title, m.instagram, m.lead_time, m.logo, m.items[0].size], ['#ffeb3b', 'color', 'grid', 'redonda', 'round', false, 'doces.da_ana', '3 dias', logo, 'serve 10']);
+  assert.equal(m.org_id, undefined);
+  for (const bad of ["palette = 'red;}'", "palette = '#FFF'", "layout = 'x'", "font = 'http://x'", "instagram = 'a/b'", "logo = 'https://x/y.png'", `logo = '${menu.id}/${menu.id}.png'`]) await assert.rejects(as(A, `update menus set ${bad}`), /menus_(look|logo|info)_check/, bad);
+  assert.deepEqual((await as.db.query("select allowed_mime_types from storage.buckets where id = 'cardapio'")).rows[0].allowed_mime_types, ['image/jpeg', 'image/png']);
 });
 
 test('o acesso ao Google guardado não é lido nem gravado por ninguém além da função do servidor', async () => {

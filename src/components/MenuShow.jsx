@@ -1,47 +1,136 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { askLink, menuGroups, oldPrice, photoUrl, priceLabel } from '../lib/menu.js';
-import { IconCake } from './Icons.jsx';
+import { fontUrl, lookOf, menuStyle } from '../lib/menuLook.js';
+import { IconX } from './Icons.jsx';
 
-/** O cardápio como a cliente vê: na página do link e na prévia dentro do app. */
-export default function MenuShow({ menu, photoBase }) {
+const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/** Carrega só as letras escolhidas, uma vez cada. */
+function useMenuFont(font) {
+  useEffect(() => {
+    const id = `menu-font-${font}`;
+    if (!document.getElementById(id)) document.head.append(Object.assign(document.createElement('link'), { id, rel: 'stylesheet', href: fontUrl(font) }));
+  }, [font]);
+}
+
+/** O cardápio como a cliente vê: na página do link e nas prévias dentro do app. `page`: é a página do link, e o Voltar do celular fecha o produto. */
+export default function MenuShow({ menu, photoBase, page = false }) {
+  const look = lookOf(menu);
+  const [open, setOpen] = useState(null); // produto aberto
+  const [broken, setBroken] = useState(''); // logo que não carregou
+  const root = useRef(null);
+  const id = useId();
+  useMenuFont(look.font);
+
   const talk = askLink(menu);
   const groups = menuGroups(menu.items);
   const split = groups.some((g) => g.name); // sem nenhuma categoria, os produtos aparecem direto
+  const logo = look.logo && look.logo !== broken ? look.logo : '';
+  const info = [['Prazo de encomenda', look.lead_time], ['Retirada e entrega', look.delivery], ['Horário', look.hours]].filter(([, text]) => text);
+  const goTo = (n) => root.current.querySelectorAll('.menu-group')[n].scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
+
   return (
-    <div className="menu-show">
-      <header className="menu-show-head">
-        <h1 className="display">{menu.title}</h1>
+    <div className={`menu-show layout-${look.layout}`} style={menuStyle(look)} ref={root}>
+      <header className={`menu-head ${look.header}`}>
+        {logo && <img className={`menu-logo ${look.logo_shape}`} src={photoUrl(photoBase, logo)} alt={look.show_title ? '' : menu.title} onError={() => setBroken(logo)} />}
+        <h1 className={logo && !look.show_title ? 'sr-only' : ''}>{menu.title}</h1>
         {menu.intro && <p>{menu.intro}</p>}
-        {talk && <a className="btn primary" href={talk} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
+        {(talk || look.instagram) && (
+          <div className="menu-links">
+            {talk && <a className="menu-cta menu-talk-top" href={talk} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
+            {look.instagram && <a className="menu-link-text" href={`https://www.instagram.com/${look.instagram}`} target="_blank" rel="noreferrer">@{look.instagram}<span className="sr-only"> no Instagram</span></a>}
+          </div>
+        )}
       </header>
-      {menu.items.length === 0 && <p className="muted menu-show-empty">Nenhum produto por aqui ainda.</p>}
-      {groups.map((g) => (
-        <section key={g.name} className="menu-group">
-          {split && <h2 className="display">{g.name || 'Outros'}</h2>}
-          <ul className="menu-cards">
-            {g.items.map((i) => <Card key={i.id} item={i} menu={menu} photoBase={photoBase} Title={split ? 'h3' : 'h2'} />)}
-          </ul>
-        </section>
-      ))}
+
+      {groups.length > 2 && (
+        <nav className="menu-nav" aria-label="Categorias">
+          <div>{groups.map((g, n) => <button type="button" key={g.name} onClick={() => goTo(n)}>{g.name || 'Outros'}</button>)}</div>
+        </nav>
+      )}
+
+      <div className="menu-body">
+        {info.length > 0 && <dl className="menu-info">{info.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>}
+        {menu.items.length === 0 && <p className="menu-show-empty">Nenhum produto por aqui ainda.</p>}
+        {groups.map((g, n) => (
+          <section key={g.name} className="menu-group" aria-labelledby={split ? `${id}${n}` : undefined}>
+            {split && <h2 id={`${id}${n}`}>{g.name || 'Outros'}</h2>}
+            <ul className="menu-cards">
+              {g.items.map((i) => <Card key={i.id} item={i} menu={menu} photoBase={photoBase} Title={split ? 'h3' : 'h2'} onOpen={() => setOpen(i)} />)}
+            </ul>
+          </section>
+        ))}
+      </div>
+
+      {talk && <div className="menu-talk"><a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Chamar no WhatsApp</a></div>}
+      {open && <Detail item={open} menu={menu} photoBase={photoBase} page={page} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function Card({ item, menu, photoBase, Title }) {
-  const ask = askLink(menu, item);
+function Price({ item, menu }) {
   const price = priceLabel(item, menu.show_prices);
   const old = oldPrice(item, menu.show_prices);
+  if (!price) return null;
+  return <p className="menu-price">{old && <><span className="sr-only">De </span><s>{old}</s><span className="sr-only"> por </span> </>}{price}</p>;
+}
+
+const Promo = ({ item, menu }) => (oldPrice(item, menu.show_prices) ? <span className="menu-promo">Promoção</span> : null);
+
+function Card({ item, menu, photoBase, Title, onOpen }) {
   return (
-    <li className="menu-card">
-      <div className="menu-photo">
-        {item.photo ? <img src={photoUrl(photoBase, item.photo)} alt="" loading="lazy" /> : <IconCake width={34} height={34} />}
-        {old && <span className="menu-promo">Promoção</span>}
-      </div>
+    <li className={`menu-card ${item.photo ? '' : 'plain'}`}>
+      {item.photo && <div className="menu-card-photo"><img src={photoUrl(photoBase, item.photo)} alt="" loading="lazy" /></div>}
       <div className="menu-card-text">
-        <Title>{item.name}</Title>
-        {item.description && <p className="muted small">{item.description}</p>}
-        {price && <p className="menu-price">{old && <><span className="sr-only">De </span><s>{old}</s><span className="sr-only"> por </span> </>}{price}</p>}
-        {ask && <a className="btn small" href={ask} target="_blank" rel="noreferrer" aria-label={`Tenho interesse em ${item.name}`}>Tenho interesse</a>}
+        <Promo item={item} menu={menu} />
+        <Title><button type="button" aria-haspopup="dialog" onClick={onOpen}>{item.name}</button></Title>
+        {item.description && <p className="menu-card-about">{item.description}</p>}
+        {item.size && <p className="menu-size">{item.size}</p>}
+        <Price item={item} menu={menu} />
       </div>
     </li>
+  );
+}
+
+/** Produto aberto: foto inteira, descrição completa e a conversa no WhatsApp já com o nome dele. */
+function Detail({ item, menu, photoBase, page, onClose }) {
+  const box = useRef(null);
+  const done = useRef(onClose);
+  done.current = onClose;
+  // antes de sair da tela, close() devolve o foco ao produto tocado
+  useLayoutEffect(() => {
+    const el = box.current;
+    el.showModal();
+    const back = () => done.current();
+    if (page) {
+      if (!window.history.state?.product) window.history.pushState({ product: true }, '');
+      window.addEventListener('popstate', back);
+    }
+    return () => { window.removeEventListener('popstate', back); el.close(); };
+  }, [page]);
+  const close = () => (page ? window.history.back() : onClose());
+  const ask = askLink(menu, item);
+  return (
+    <dialog
+      ref={box}
+      className="menu-detail"
+      aria-label={item.name}
+      onCancel={(e) => { e.preventDefault(); close(); }}
+      onKeyDown={(e) => { if (e.key === 'Escape') e.stopPropagation(); }} // na prévia, Esc fecha só o produto
+      onClick={(e) => { if (e.target === box.current) close(); }}
+    >
+      <div className="menu-detail-box">
+        <button type="button" className="menu-detail-close" onClick={close} aria-label="Fechar"><IconX /></button>
+        {item.photo && <img src={photoUrl(photoBase, item.photo)} alt={`Foto de ${item.name}`} />}
+        <div className="menu-detail-text">
+          <Promo item={item} menu={menu} />
+          <h2>{item.name}</h2>
+          <Price item={item} menu={menu} />
+          {item.size && <p className="menu-size">{item.size}</p>}
+          {item.description && <p className="menu-detail-about">{item.description}</p>}
+          {ask && <a className="menu-cta" href={ask} target="_blank" rel="noreferrer">Perguntar no WhatsApp</a>}
+        </div>
+      </div>
+    </dialog>
   );
 }

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { askLink, fitSize, itemProblem, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, requestedMenu, sameCategory } from '../src/lib/menu.js';
+import { contrast, fontUrl, FONTS, hasLook, instagramUser, LOOK, menuColors, PALETTES } from '../src/lib/menuLook.js';
 import { DemoCrmStore } from '../src/lib/crmStore.js';
 
 const item = (id, position, x = {}) => ({ id, name: id, description: '', price_cents: 250, price_per: 'unidade', photo: '', visible: true, position, ...x });
@@ -89,4 +90,28 @@ test('promoção: preço normal riscado e o novo valendo', () => {
   assert.match(bad({ promo_cents: null }), /preço da promoção/);
   assert.match(bad({ price_cents: null }), /preço normal/);
   assert.equal(itemProblem({ ...p, promo: false, promo_cents: null }), '');
+});
+
+test('aparência: o texto é legível em todas as paletas e em qualquer cor escolhida', () => {
+  const steps = ['00', '33', '66', '80', '99', 'cc', 'ff'];
+  const free = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)));
+  for (const palette of [...Object.keys(PALETTES), ...free]) {
+    const c = menuColors(palette);
+    const pairs = { 'texto na página': [c.ink, c.page], 'texto no bloco': [c.ink, c.soft], 'texto menor na página': [c.ink2, c.page], 'texto menor no bloco': [c.ink2, c.soft], 'botão e topo': [c.on, c.main] };
+    for (const [name, [a, b]] of Object.entries(pairs)) assert.ok(contrast(a, b) >= 4.5, `${palette}: ${name} ${contrast(a, b).toFixed(2)}`);
+    assert.ok(contrast(c.edge, c.page) >= 3, `${palette}: borda`);
+  }
+  assert.equal(menuColors('#ffeb3b').main, '#ffeb3b'); // a cor da pessoa só muda quando não dá para ler
+  for (const bad of ['', 'red;x', 'constructor', '#FFF', undefined]) assert.deepEqual(menuColors(bad), menuColors(LOOK.palette));
+});
+
+test('aparência: padrão sem a migração 012, letras da lista e Instagram', () => {
+  const old = { id: 'm', title: 'T', intro: '', whatsapp: '', show_prices: true };
+  assert.equal(hasLook(old), false);
+  const v = publicView(old, []);
+  assert.deepEqual([v.palette, v.layout, v.logo, v.show_title], ['jabuticaba', 'list', '', true]);
+  assert.equal(publicView({ ...old, palette: 'pistache', show_title: false }, []).show_title, false);
+  assert.equal(fontUrl('x'), fontUrl(LOOK.font));
+  assert.ok(fontUrl('classica').includes(FONTS.classica.url));
+  assert.deepEqual(['@doces.da_ana', 'https://www.instagram.com/doces.da_ana/?hl=pt', ' ', 'doces da ana', 'a".onclick'].map(instagramUser), ['doces.da_ana', 'doces.da_ana', '', null, null]);
 });
