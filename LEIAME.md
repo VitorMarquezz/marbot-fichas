@@ -117,6 +117,8 @@ Para testar no seu computador, acrescente `http://localhost:5173/google.html` no
 
 Os ingredientes são cadastrados e editados à mão, na lista da aba Ingredientes.
 
+**Preço antigo:** o app guarda, numa anotação da célula do preço na planilha, o dia em que você conferiu aquele preço. Depois de 60 dias, a tela Ingredientes e as receitas que usam aquele ingrediente avisam. Se o preço continua o mesmo, clique em **Ainda vale**.
+
 ---
 
 ## 4. Assistentes com IA
@@ -251,13 +253,15 @@ Serve só para mostrar: a cliente abre o link, vê fotos e preços e chama você
 
 - O cardápio fica separado por categoria. As setas ao lado do nome mudam a ordem das categorias; as do produto, a ordem dentro dela. Produto sem categoria aparece no fim, em "Outros".
 - **Está na promoção:** marque e escreva o preço novo. O preço normal aparece riscado. Para acabar com a promoção, desmarque.
+- **Fotos:** cada produto pode ter até 5. A principal aparece na lista; as outras, quando a cliente abre o produto.
+- **Tem mais de um tamanho:** marque e escreva cada tamanho com o seu preço. Na lista aparece "A partir de" com o menor. Na encomenda, cada tamanho já vem com o preço certo.
 - **Esconder** tira um produto do link sem apagar. **Tirar do ar** fecha o cardápio inteiro.
 - **Aparência:** coloque sua logo e uma foto de capa e escolha as cores, o topo, as letras e o jeito de mostrar os produtos. A prévia muda na hora, e o link só muda quando você salvar. A foto de capa pode ficar atrás do nome ou acima dele. Em **Usar as cores da minha marca**, escreva os códigos das suas cores (como #C2257A); eles ficam guardados.
 - **Dados da confeitaria:** nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário e Instagram. É ali também que você esconde todos os preços.
 - No link, a cliente toca no produto para ver a foto grande, a descrição inteira e perguntar por ele no WhatsApp.
 - Quem tem o link vê a logo, os dados da confeitaria e os produtos à mostra. Clientes, encomendas e dinheiro nunca aparecem.
 - As fotos são diminuídas no aparelho antes de enviar. Não use foto com o rosto ou os dados de outra pessoa sem ela deixar.
-- Precisa dos arquivos `007_cardapio.sql`, `011_cardapio_categoria_promocao.sql` e `012_cardapio_aparencia.sql` no banco, nessa ordem. Se o Supabase pausar por falta de uso, o link para de abrir até você reativar.
+- Precisa dos arquivos `007_cardapio.sql`, `011_cardapio_categoria_promocao.sql`, `012_cardapio_aparencia.sql` e, para mais fotos e tamanhos, `017_fotos_e_tamanhos.sql` no banco, nessa ordem. Se o Supabase pausar por falta de uso, o link para de abrir até você reativar.
 
 ## Dinheiro
 

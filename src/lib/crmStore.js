@@ -102,16 +102,24 @@ export class CrmStore {
   get photoBase() { return new URL(this.db.storage.from('cardapio').getPublicUrl('x').data.publicUrl).origin; }
 
   /** Envia a foto (JPEG) ou a logo (PNG), já diminuída. @returns {Promise<string>} caminho para guardar */
-  async savePhoto(blob) {
+  async savePhoto(blob, folder = 'cardapio') {
     assertOnline();
     const path = `${await this.run(this.db.rpc('default_org'))}/${crypto.randomUUID()}.${blob.type === 'image/png' ? 'png' : 'jpg'}`;
-    const { error } = await this.db.storage.from('cardapio').upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
+    const { error } = await this.db.storage.from(folder).upload(path, blob, { contentType: blob.type, cacheControl: '31536000' });
     if (error) throw new Error(isNetworkError(error) ? 'A foto não foi enviada por falta de conexão. Tente salvar de novo.' : `Não consegui guardar a foto: ${error.message}`);
     return path;
   }
 
   /** Apagar a foto velha é só limpeza: se falhar, não atrapalha quem está usando. */
-  async removePhoto(path) { try { await this.db.storage.from('cardapio').remove([path]); } catch { /* fica sobrando, sem aparecer */ } }
+  async removePhoto(path, folder = 'cardapio') { try { await this.db.storage.from(folder).remove([path]); } catch { /* fica sobrando, sem aparecer */ } }
+
+  /** Endereço da foto de uma encomenda. A pasta é privada: o endereço só vale por uma hora. */
+  async orderPhoto(path) {
+    assertOnline();
+    const { data, error } = await this.db.storage.from('encomendas').createSignedUrl(path, 3600);
+    if (error) throw new Error(isNetworkError(error) ? 'Sem conexão para abrir a foto.' : 'Não consegui abrir a foto.');
+    return data.signedUrl;
+  }
 
   // ---------- extrato: lido só quando a tela abre, porque cresce todo mês ----------
   lines({ from, to, account }) {
@@ -148,7 +156,7 @@ export class DemoCrmStore {
     const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d; };
     const order = (id, client, n, status, items, x = {}) => ({
       id, client_id: client, status, due_date: isoDate(day(n)), due_time: null, items: items.map(([name, qty, price]) => ({ name, qty, price })),
-      deleted_at: null, delivery: false, address: '', delivery_fee: 0, deposit: 0, balance_paid: false, notes: '', deposit_on: isoDate(day(Math.min(n, 0) - 3)), balance_on: x.balance_paid ? isoDate(day(n)) : null, ...x,
+      deleted_at: null, photo: '', delivery: false, address: '', delivery_fee: 0, deposit: 0, balance_paid: false, notes: '', deposit_on: isoDate(day(Math.min(n, 0) - 3)), balance_on: x.balance_paid ? isoDate(day(n)) : null, ...x,
     });
     const client = (id, name, whatsapp, x = {}) => ({ id, name, whatsapp, deleted_at: null, address: '', birth_day: null, birth_month: null, allergies: '', preferences: '', ...x });
     const bday = day(2);
@@ -179,7 +187,7 @@ export class DemoCrmStore {
       csv_templates: [],
       menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Doces feitos em casa, por encomenda.', whatsapp: '(31) 90000-0000', show_prices: true, published: false, ...LOOK, lead_time: '3 dias antes' }],
       menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade', 'Docinhos'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, '', 'Bolos'], ['Brownie clássico', '', 800, 'unidade', 'Bolos', 650]]
-        .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, size: '', photo: '', visible: true, position })),
+        .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, size: '', photo: '', photos: [], sizes: name === 'Bolo de aniversário' ? [{ label: 'P, 10 pessoas', price_cents: 12000 }, { label: 'M, 20 pessoas', price_cents: 21000 }] : [], visible: true, position })),
       statement_imports: [{ id: 'i1', account_id: 'a1', file_name: 'extrato-exemplo.ofx', date_from: isoDate(day(-38)), date_to: isoDate(day(-1)), new_count: bank.length, duplicate_count: 0, balance_cents: null }],
       bank_lines: markDuplicates(bank.map(([n, description, v]) => ({ date: isoDate(day(n)), description, cents: Math.round(v * 100), fitid: null })), [], 'ofx')
         .map(({ cents, duplicate, ...l }, i) => ({ id: `b${i}`, account_id: 'a1', import_id: 'i1', source: 'ofx', amount_cents: cents, category_id: null, status: bank[i][3] === 'igual' ? 'conciliado' : bank[i][3] ? 'classificado' : 'pendente', demo: bank[i][3], ...l })),
@@ -224,6 +232,7 @@ export class DemoCrmStore {
   async saveMany(table, rows) { this.data[table] = [...this.data[table].filter((x) => !rows.some((r) => r.id === x.id)), ...rows]; return rows; }
   async savePhoto(blob) { return URL.createObjectURL(blob); }
   async removePhoto(url) { URL.revokeObjectURL(url); }
+  async orderPhoto(url) { return url; }
   async patch(table, id, changes) { const row = { ...this.data[table].find((x) => x.id === id), ...changes }; return this.save(table, row); }
   async remove(table, id) {
     if (table === 'clients' && this.data.orders.some((o) => o.client_id === id)) throw new Error('Este cliente tem encomendas. Exclua as encomendas dele antes.');

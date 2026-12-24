@@ -39,7 +39,13 @@ export default function DataView({ store, readOnly, reload, ...data }) {
     try { await fn(); setNote(text); } catch (e) { setError(e.message); } finally { setBusy(''); setAsking(''); }
   }
   const restore = (table, row) => run(row.id, table === 'orders' ? 'Encomenda recuperada. Está de volta em Encomendas.' : 'Cliente recuperado. Está de volta em Clientes.', async () => { await store.restore(table, row.id); await reload(); await load(); });
-  const purge = (table, row) => run(row.id, 'Apagado de vez.', async () => { await store.purge(table, row.id); await load(); });
+  const purge = (table, row) => run(row.id, 'Apagado de vez.', async () => {
+    // as fotos ficam fora do banco: saem junto, depois que o registro saiu
+    const photos = (table === 'orders' ? [row] : [...data.orders, ...more.deleted.orders].filter((o) => o.client_id === row.id)).map((o) => o.photo).filter(Boolean);
+    await store.purge(table, row.id);
+    photos.forEach((x) => store.removePhoto(x, 'encomendas'));
+    await load();
+  });
 
   const file = (name, kind) => `fornada-${name}-${isoDate()}.${kind}`;
   const table = (name, rows) => download(file(name, 'csv'), toCsv(rows), 'text/csv;charset=utf-8');
@@ -69,7 +75,7 @@ export default function DataView({ store, readOnly, reload, ...data }) {
           {copies.map(([label, fn]) => <button key={label} className="btn small" disabled={!!busy} onClick={() => run(label, `Cópia baixada: ${label}.`, async () => fn())}>{label}</button>)}
           <button className="btn small primary" disabled={!!busy} onClick={() => run('whole', 'Cópia completa baixada.', whole)}>Tudo num arquivo só</button>
         </div>
-        <p className="muted small">O arquivo tem nome e contato dos seus clientes. Guarde num lugar só seu. As fotos do cardápio não vão junto.</p>
+        <p className="muted small">O arquivo tem nome e contato dos seus clientes. Guarde num lugar só seu. As fotos não vão junto.</p>
       </section>
 
       <section className="panel" aria-labelledby="trash-title">

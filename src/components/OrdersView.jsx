@@ -2,12 +2,13 @@ import { useEffect, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
 import { CANCELED, QUOTE, STATUS, byDue, dateBr, deliverChanges, isLive, isoDate, nextStatus, orderBalance, orderMessage, orderReceived, repeatOrder, statusOf, totalLabel, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
+import { PhotoButton } from './OrderPhoto.jsx';
 import { IconPencil, IconPlus } from './Icons.jsx';
 
 const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, readOnly, openOrder, openCancel, openClient, patchOrder, startStage }) {
+export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -38,7 +39,7 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, openC
       </div>
     );
   };
-  const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />;
+  const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />;
 
   return (
     <div className="browser">
@@ -84,7 +85,7 @@ export default function OrdersView({ clients, orders, readOnly, openOrder, openC
 /** No celular, os botões da pergunta podiam ficar atrás da barra de baixo. */
 const showAsk = (el) => el?.scrollIntoView({ block: 'center' });
 
-export function OrderCard({ o, client, readOnly, openOrder, openCancel, openClient, patchOrder }) {
+export function OrderCard({ o, client, store, readOnly, openOrder, openCancel, openClient, patchOrder }) {
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false); // entregou: o cliente pagou o que faltava?
   const status = statusOf(o);
@@ -111,6 +112,7 @@ export function OrderCard({ o, client, readOnly, openOrder, openCancel, openClie
       <ul>{o.items.map((i, k) => <li key={k}>{String(i.qty).replace('.', ',')} × {i.name}</li>)}</ul>
       {client?.allergies && <p className="allergy small"><strong>Alergias:</strong> {client.allergies}</p>}
       {o.notes && <p className="muted small">{o.notes}</p>}
+      {o.photo && <PhotoButton store={store} path={o.photo} who={client?.name || 'cliente'} />}
       <dl className="order-money">
         <div><dt>Total</dt><dd>{totalLabel(o)}</dd></div>
         {isLive(o) && <div><dt>Sinal pago</dt><dd>{money(o.deposit)}</dd></div>}

@@ -103,7 +103,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const openClient = (row = {}) => setDrawer({ kind: 'client', row });
   const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
   const openDrawer = (kind, row) => setDrawer({ kind, row });
-  const shared = { ...data, readOnly, openOrder, openCancel, openClient, patchOrder };
+  const shared = { ...data, store, readOnly, openOrder, openCancel, openClient, patchOrder };
   const form = { ...data, store, row: drawer?.row, onSave: save, onSaveMany: saveMany, onPatch: patch, onArchive: archive, onRemove: remove, onClose: () => setDrawer(null) };
 
   return (

@@ -372,3 +372,8 @@
   .money .fin-month { flex-wrap: nowrap; gap: 6px; }
   .money .fin-month .browser-title { flex: 1; min-width: 0; font-size: 22px; }
 }
+
+/* preço sem conferir há muito tempo */
+.price-check { flex-wrap: wrap; align-items: center; }
+.price-check p { flex: 1 1 320px; }
+.price-age { display: block; font-size: 12px; color: var(--ink-3); }

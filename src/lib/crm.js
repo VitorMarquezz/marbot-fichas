@@ -220,6 +220,7 @@ export function cleanOrder(form) {
     deposit_on: toNum(f.deposit) > 0 ? f.deposit_on || isoDate() : null,
     balance_on: f.balance_paid ? f.balance_on || isoDate() : null,
     notes: f.notes.trim(),
+    ...(f.photo !== undefined && { photo: f.photo }), // banco sem a 017 não tem o campo
   };
 }
 
@@ -291,7 +292,10 @@ export function productOptions(orders, menuItems = [], recipes = []) {
     else if (old.price == null && price > 0) map.set(key, { ...old, price, from });
   };
   const perUnit = (i) => /^(|1|uma?|un\.?|und\.?|unid\.?|(1 |uma )?unidade|cada)$/.test(norm(i.price_per));
-  (menuItems || []).forEach((i) => add(i.name, perUnit(i) ? toNum(i.price_cents) / 100 : 0, 'Preço do cardápio'));
+  (menuItems || []).forEach((i) => {
+    if (i.sizes?.length) i.sizes.forEach((s) => add(`${i.name} (${s.label})`, toNum(s.price_cents) / 100, 'Preço do cardápio')); // cada tamanho tem o seu preço
+    else add(i.name, perUnit(i) ? toNum(i.price_cents) / 100 : 0, 'Preço do cardápio');
+  });
   knownProducts(orders).forEach((price, name) => add(name, toNum(price), 'Último preço cobrado'));
   recipes.forEach((r) => add(r.name, cents(toNum(r.price)), 'Preço calculado na receita'));
   return [...map.values()];

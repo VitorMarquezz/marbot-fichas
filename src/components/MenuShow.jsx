@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { askLink, menuGroups, oldPrice, photoUrl, priceLabel } from '../lib/menu.js';
+import { askLink, itemPhotos, menuGroups, oldPrice, photoUrl, priceLabel, sizePrice } from '../lib/menu.js';
 import { fontUrl, lookOf, menuStyle } from '../lib/menuLook.js';
 import { IconX } from './Icons.jsx';
 
@@ -93,7 +93,7 @@ function Card({ item, menu, photoBase, Title, onOpen }) {
         <Promo item={item} menu={menu} />
         <Title><button type="button" aria-haspopup="dialog" onClick={onOpen}>{item.name}</button></Title>
         {item.description && <p className="menu-card-about">{item.description}</p>}
-        {item.size && <p className="menu-size">{item.size}</p>}
+        {item.sizes?.length > 0 ? <p className="menu-size">{item.sizes.length === 1 ? item.sizes[0].label : `${item.sizes.length} tamanhos`}</p> : item.size && <p className="menu-size">{item.size}</p>}
         <Price item={item} menu={menu} />
       </div>
     </li>
@@ -118,6 +118,8 @@ function Detail({ item, menu, photoBase, page, onClose }) {
   }, [page]);
   const close = () => (page ? window.history.back() : onClose());
   const ask = askLink(menu, item);
+  const photos = itemPhotos(item);
+  const [at, setAt] = useState(0); // foto aberta
   return (
     <dialog
       ref={box}
@@ -129,12 +131,19 @@ function Detail({ item, menu, photoBase, page, onClose }) {
     >
       <div className="menu-detail-box">
         <button type="button" className="menu-detail-close" onClick={close} aria-label="Fechar"><IconX /></button>
-        {item.photo && <img src={photoUrl(photoBase, item.photo)} alt={`Foto de ${item.name}`} />}
+        {photos.length > 0 && <img src={photoUrl(photoBase, photos[at])} alt={`Foto${photos.length > 1 ? ` ${at + 1}` : ''} de ${item.name}`} />}
+        {photos.length > 1 && (
+          <div className="menu-more-photos">
+            {photos.map((p, n) => <button type="button" key={p} aria-label={`Ver a foto ${n + 1}`} aria-pressed={n === at} onClick={() => setAt(n)}><img src={photoUrl(photoBase, p)} alt="" /></button>)}
+          </div>
+        )}
         <div className="menu-detail-text">
           <Promo item={item} menu={menu} />
           <h2>{item.name}</h2>
-          <Price item={item} menu={menu} />
-          {item.size && <p className="menu-size">{item.size}</p>}
+          {item.sizes?.length > 0
+            ? <dl className="menu-sizes">{item.sizes.map((s) => <div key={s.label}><dt>{s.label}</dt><dd>{sizePrice(s, menu.show_prices)}</dd></div>)}</dl>
+            : <Price item={item} menu={menu} />}
+          {!item.sizes?.length && item.size && <p className="menu-size">{item.size}</p>}
           {item.description && <p className="menu-detail-about">{item.description}</p>}
           {ask && <a className="menu-cta" href={ask} target="_blank" rel="noreferrer">Perguntar no WhatsApp</a>}
         </div>

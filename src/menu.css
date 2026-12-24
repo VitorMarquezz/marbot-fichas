@@ -108,3 +108,12 @@
 @media (max-width: 599px) {
   .menu-detail { margin: auto 0 0; width: 100%; border-radius: 16px 16px 0 0; } /* sobe de baixo, perto do polegar */
 }
+
+.menu-more-photos { display: flex; gap: 8px; padding: 10px 20px 0; overflow-x: auto; }
+.menu-more-photos button { flex: none; width: 60px; height: 60px; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; background: var(--menu-soft); cursor: pointer; }
+.menu-more-photos button[aria-pressed='true'] { border-color: var(--menu-ink); }
+.menu-more-photos img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.menu-sizes { width: 100%; }
+.menu-sizes div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--menu-line); }
+.menu-sizes div:last-child { border-bottom: 0; }
+.menu-sizes dd { font-weight: 700; white-space: nowrap; }

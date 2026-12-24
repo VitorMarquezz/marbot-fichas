@@ -2,6 +2,7 @@ import { sheetsRequest } from './google.js';
 import { missingTabs, newSpreadsheet, prepareRequests, recipeTabRequests } from './newSheet.js';
 import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, methodFromNote, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula } from './formulas.js';
 import { parseFichas, readBox, unitProfitPlan } from './browse.js';
+import { checkFromNote, noteWithCheck } from './priceAge.js';
 import { OfflineError, assertOnline, cacheGet, cacheSet, isNetworkError, isOffline, setOffline } from './net.js';
 
 // Linhas fixas da aba PARÂMETROS
@@ -92,13 +93,17 @@ export class SheetsClient {
     const missing = missingTabs(sheets.map((x) => x.title), { ingredientsTab: s.ingredientsTab, paramsTab: this.paramsTab });
     if (!ingTab || missing.length) throw this.issue('setup', `Falta preparar esta planilha: ${missing.length > 1 ? 'não achei as abas' : 'não achei a aba'} ${missing.join(' e ')}.`);
     const hasParams = sheets.some((x) => x.title === this.paramsTab);
-    const [ing, pack] = await this.getValues([`${quoteTab(s.ingredientsTab)}!B5:E`, `${quoteTab(s.ingredientsTab)}!G5:I`]);
+    const [[ing, pack], notes] = await Promise.all([
+      this.getValues([`${quoteTab(s.ingredientsTab)}!B5:E`, `${quoteTab(s.ingredientsTab)}!G5:I`]),
+      this.loadPriceNotes().catch(() => null), // sem as datas, o resto funciona igual
+    ]);
+    const checked = (kind, row, price) => (notes ? checkFromNote(notes[kind][row], price) : undefined);
     const header = (n) => /^(ingrediente|produto)s?$/.test(norm(n));
     const ingredients = ing
-      .map((r, i) => ({ name: str(r[0]), pack: num(r[1]), unit: str(r[2]), price: num(r[3]), row: 5 + i }))
+      .map((r, i) => ({ name: str(r[0]), pack: num(r[1]), unit: str(r[2]), price: num(r[3]), row: 5 + i, checked: checked('ing', 5 + i, num(r[3])) }))
       .filter((x) => x.name && !header(x.name));
     const packaging = pack
-      .map((r, i) => ({ name: str(r[0]), qty: num(r[1]), price: num(r[2]), row: 5 + i }))
+      .map((r, i) => ({ name: str(r[0]), qty: num(r[1]), price: num(r[2]), row: 5 + i, checked: checked('pack', 5 + i, num(r[2])) }))
       .filter((x) => x.name && !header(x.name));
     const tabs = sheets
       .filter((x) => x.title !== s.ingredientsTab && x.title !== this.paramsTab && !x.hidden)
@@ -170,6 +175,39 @@ export class SheetsClient {
     await this.setValues(
       list.map((x, i) => ({ range: `${tab}!B${row + i}:E${row + i}`, values: [[plainText(x.name), Number(x.pack), x.unit, Number(x.price)]] }))
     );
+    await this.stampPrices(list.map((x, i) => ({ kind: 'ing', row: row + i, price: x.price }))).catch(() => {});
+  }
+
+  // ---------- data em que cada preço foi conferido (anotação da célula do preço; ver priceAge.js) ----------
+
+  /** Anotações das células de preço, pelo número da linha: { ing: {5: '…'}, pack: {…} }. */
+  async loadPriceNotes() {
+    const t = quoteTab(this.s.ingredientsTab);
+    const q = [`${t}!E5:E`, `${t}!I5:I`].map((r) => `ranges=${encodeURIComponent(r)}`).join('&');
+    const data = await this.api(`?${q}&fields=sheets.data(startRow,rowData.values.note)`);
+    const rows = (d) => Object.fromEntries((d?.rowData || []).map((r, i) => [(d.startRow || 0) + 1 + i, r.values?.[0]?.note || '']));
+    const [ing, pack] = data.sheets?.[0]?.data || [];
+    return { ing: rows(ing), pack: rows(pack) };
+  }
+
+  /** @param {{kind:'ing'|'pack', row:number, price:number}[]} list */
+  async stampPrices(list) {
+    const [notes, sheetId] = await Promise.all([this.loadPriceNotes(), this.ingredientsSheetId()]);
+    await this.batch(list.map(({ kind, row, price }) => {
+      const col = kind === 'ing' ? 4 : 8;
+      return { updateCells: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col, endColumnIndex: col + 1 }, rows: [{ values: [{ note: noteWithCheck(notes[kind][row], price) }] }], fields: 'note' } };
+    }));
+  }
+
+  /** "Conferi, o preço é este mesmo." Relê a lista antes: se uma linha mudou, não marca nada. */
+  async confirmPrices(list) {
+    assertOnline();
+    const t = quoteTab(this.s.ingredientsTab);
+    const [ing, pack] = await this.getValues([`${t}!B5:E`, `${t}!G5:I`]);
+    const same = ({ kind, row, name, price }) => { const r = (kind === 'ing' ? ing : pack)[row - 5] || []; return str(r[0]) === name && num(r[kind === 'ing' ? 3 : 2]) === price; };
+    if (isOffline()) throw new OfflineError();
+    if (!list.every(same)) throw new Error('A lista mudou na planilha. Clique em Atualizar e tente de novo.');
+    await this.stampPrices(list);
   }
 
   async createTabFromTemplate(newName, catalog) {
@@ -388,6 +426,7 @@ export class SheetsClient {
     assertOnline();
     await this.checkIngredientRow(row, oldName);
     await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!B${row}:E${row}`, values: [[plainText(x.name), Number(x.pack), x.unit, Number(x.price)]] }]);
+    await this.stampPrices([{ kind: 'ing', row, price: x.price }]).catch(() => {}); // o preço já foi salvo; a data é só um lembrete
   }
 
   /** Remove só as células B:E da linha (as embalagens, em G:I, ficam onde estão). */
@@ -411,6 +450,7 @@ export class SheetsClient {
 
   async writePackaging(x, row) {
     await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!G${row}:I${row}`, values: [[plainText(x.name), Number(x.qty), Number(x.price)]] }]);
+    await this.stampPrices([{ kind: 'pack', row, price: x.price }]).catch(() => {});
   }
 
   async checkPackagingRow(row, name) {

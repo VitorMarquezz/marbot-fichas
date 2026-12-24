@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { askLink, fitSize, itemProblem, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, requestedMenu, sameCategory } from '../src/lib/menu.js';
+import { productOptions } from '../src/lib/crm.js';
+import { askLink, cleanSizes, fitSize, itemPhotos, itemProblem, lowestPrice, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, requestedMenu, sameCategory, sizePrice, sizesProblem } from '../src/lib/menu.js';
 import { BRAND, contrast, fontUrl, FONTS, hasLook, hexColor, instagramUser, LOOK, menuColors, PALETTES } from '../src/lib/menuLook.js';
 import { DemoCrmStore } from '../src/lib/crmStore.js';
 
@@ -43,6 +44,27 @@ test('preço, WhatsApp e avisos do formulário', () => {
   assert.equal(menuProblem({ title: 'T', whatsapp: '31900000000' }), '');
   assert.equal(itemProblem(item('a', 0, { price_cents: null })), '');
   assert.match(itemProblem(item('a', 0, { price_cents: priceCents('abc') })), /preço/);
+});
+
+test('tamanhos: preço "a partir de", avisos e o que vai para o banco', () => {
+  const sizes = cleanSizes([{ label: ' P ', price: '90' }, { label: 'M', price: '150,50' }, { label: '', price: ' ' }]);
+  assert.deepEqual(sizes, [{ label: 'P', price_cents: 9000 }, { label: 'M', price_cents: 15050 }]);
+  assert.equal(lowestPrice(sizes), 9000);
+  assert.equal(lowestPrice([{ label: 'P', price_cents: null }]), null);
+  assert.equal(sizesProblem(sizes), '');
+  assert.match(sizesProblem([]), /pelo menos um/);
+  assert.match(sizesProblem([...sizes, { label: 'p', price_cents: 1 }]), /mesmo nome/);
+  assert.match(sizesProblem(cleanSizes([{ label: '', price: '10' }])), /nome de cada/);
+  assert.match(sizesProblem(cleanSizes([{ label: 'G', price: 'abc' }])), /preço/);
+  const p = item('a', 0, { sizes });
+  assert.match(priceLabel(p, true), /^A partir de R\$\s90,00$/);
+  assert.match(priceLabel({ ...p, sizes: sizes.slice(0, 1) }, true), /^R\$\s90,00$/);
+  assert.equal(priceLabel(p, false), '');
+  assert.equal(sizePrice({ label: 'G', price_cents: null }, true), 'a combinar');
+  const hidden = publicView({ title: 'T', show_prices: false }, [{ ...p, photo: 'x', photos: ['y'] }]).items[0];
+  assert.deepEqual(hidden.sizes, [{ label: 'P', price_cents: null }, { label: 'M', price_cents: null }]);
+  assert.deepEqual(itemPhotos(hidden), ['x', 'y']);
+  assert.deepEqual(productOptions([], [{ ...p, name: 'Bolo' }]).map((o) => [o.name, o.price]), [['Bolo (P)', 90], ['Bolo (M)', 150.5]]);
 });
 
 test('foto: endereço e tamanho', () => {

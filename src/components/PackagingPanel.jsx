@@ -2,6 +2,7 @@ import { Fragment, useState } from 'react';
 import { money, qtyFmt } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
+import { ago, isOld } from '../lib/priceAge.js';
 import { IconAlert, IconPencil, IconPlus, IconTrash } from './Icons.jsx';
 
 const EMPTY = { name: '', qty: '', price: '' };
@@ -99,7 +100,7 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
                 <tr className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
                   <td className="num" data-label="Vem no pacote">{qtyFmt(i.qty)}</td>
-                  <td className="num" data-label="Preço do pacote">{money(i.price)}</td>
+                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}</td>
                   <td className="num muted row-tools">
                     {removing === i.row ? (
                       <span className="confirm-del">

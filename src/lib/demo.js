@@ -1,5 +1,6 @@
 // Modo demonstração: dados de exemplo, nenhuma chamada externa e nada é gravado.
 import { parseFichas } from './browse.js';
+import { addDays, isoDate } from './crm.js';
 import { computeCosts } from './costs.js';
 import { buildFichaValues, fichaLayout } from './formulas.js';
 
@@ -34,10 +35,10 @@ const CATALOG = {
     ['Castanha de caju', 500, 'g', 39.9],
     ['Amêndoas laminadas', 200, 'g', 22.5],
     ['Pistache', 250, 'g', 59.9],
-  ].map(([name, pack, unit, price], i) => ({ name, pack, unit, price, row: 5 + i })),
+  ].map(([name, pack, unit, price], i) => ({ name, pack, unit, price, row: 5 + i, checked: addDays(isoDate(), [-12, -95, -70][i] ?? -20) })),
   packaging: [
-    { name: 'Forminha nº 4', qty: 100, price: 6.9, row: 6 },
-    { name: 'Caixa brownie individual', qty: 50, price: 42, row: 7 },
+    { name: 'Forminha nº 4', qty: 100, price: 6.9, row: 6, checked: addDays(isoDate(), -20) },
+    { name: 'Caixa brownie individual', qty: 50, price: 42, row: 7, checked: addDays(isoDate(), -20) },
   ],
   nextIngredientRow: 19,
   nextPackagingRow: 8,
@@ -83,7 +84,7 @@ export class DemoClient {
   }
   async updateIngredient(row, _old, x) {
     await this.wait();
-    this.catalog.ingredients = this.catalog.ingredients.map((i) => (i.row === row ? { ...x, pack: Number(x.pack), price: Number(x.price), row } : i));
+    this.catalog.ingredients = this.catalog.ingredients.map((i) => (i.row === row ? { ...x, pack: Number(x.pack), price: Number(x.price), row, checked: isoDate() } : i));
   }
   async removeIngredient(row) {
     await this.wait();
@@ -92,15 +93,15 @@ export class DemoClient {
   }
   async addIngredients(list) {
     await this.wait();
-    list.forEach((x) => this.catalog.ingredients.push({ ...x, row: this.catalog.nextIngredientRow++ }));
+    list.forEach((x) => this.catalog.ingredients.push({ ...x, checked: isoDate(), row: this.catalog.nextIngredientRow++ }));
   }
   async addPackaging(x) {
     await this.wait();
-    this.catalog.packaging = [...this.catalog.packaging, { ...x, row: this.catalog.nextPackagingRow++ }];
+    this.catalog.packaging = [...this.catalog.packaging, { ...x, checked: isoDate(), row: this.catalog.nextPackagingRow++ }];
   }
   async updatePackaging(row, _old, x) {
     await this.wait();
-    this.catalog.packaging = this.catalog.packaging.map((i) => (i.row === row ? { ...x, row } : i));
+    this.catalog.packaging = this.catalog.packaging.map((i) => (i.row === row ? { ...x, row, checked: isoDate() } : i));
   }
   async removePackaging(row) {
     await this.wait();
@@ -113,6 +114,12 @@ export class DemoClient {
     return 999;
   }
   async makeRoom() {}
+  async confirmPrices(list) {
+    await this.wait();
+    const mark = (kind) => (x) => (list.some((y) => y.kind === kind && y.row === x.row) ? { ...x, checked: isoDate() } : x);
+    this.catalog.ingredients = this.catalog.ingredients.map(mark('ing'));
+    this.catalog.packaging = this.catalog.packaging.map(mark('pack'));
+  }
   async nextStartRow() { await this.wait(200); return 64; }
   async writeFicha({ tab, startRow, recipe }) {
     await this.wait();

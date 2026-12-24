@@ -1,12 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { siteUrl } from '../lib/account.js';
 import { knownProducts } from '../lib/crm.js';
-import { byPosition, itemProblem, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, sameCategory } from '../lib/menu.js';
+import { MAX_PHOTOS, MAX_SIZES, byPosition, cleanSizes, itemPhotos, itemProblem, lowestPrice, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, sameCategory, sizesProblem } from '../lib/menu.js';
 import { hasLook, instagramUser } from '../lib/menuLook.js';
 import { shrinkPhoto } from '../lib/photo.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
-import { IconCake, IconExternal, IconPencil, IconPlus, IconX } from './Icons.jsx';
+import { IconCake, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
 import MenuShow from './MenuShow.jsx';
 
 /** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Não recebe pedidos. */
@@ -181,6 +181,8 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
 
 const typed = (cents) => (cents ? (cents / 100).toFixed(2).replace('.', ',') : '');
 
+const NO_SIZE = { label: '', price: '' };
+
 export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, onRemove, onClose }) {
   const isNew = !row.id;
   const products = knownProducts(orders);
@@ -195,62 +197,84 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
     promo: !!row.promo_cents,
     promo_price: typed(row.promo_cents),
     price_per: row.price_per || '',
-    photo: row.photo || '',
     size: row.size || '',
   }));
-  const [blob, setBlob] = useState(null); // foto nova, enviada só ao salvar
-  const [seen, setSeen] = useState('');
+  const rich = !menu_items.length || 'photos' in menu_items[0]; // banco com a 017: mais fotos e tamanhos
+  const [pics, setPics] = useState(() => itemPhotos(row).map((path) => ({ key: path, path }))); // foto nova tem { blob } e só é enviada ao salvar
+  const [bySize, setBySize] = useState(!!row.sizes?.length);
+  const [sizes, setSizes] = useState(() => (row.sizes?.length ? row.sizes.map((s) => ({ label: s.label, price: typed(s.price_cents) })) : [NO_SIZE, NO_SIZE]));
+  const setSize = (n, x) => setSizes((old) => old.map((s, k) => (k === n ? { ...s, ...x } : s)));
   const [photoNote, setPhotoNote] = useState('');
   const [reading, setReading] = useState(false);
-  useEffect(() => {
-    if (!blob) { setSeen(''); return undefined; }
-    const url = URL.createObjectURL(blob);
-    setSeen(url);
-    return () => URL.revokeObjectURL(url);
-  }, [blob]);
+  const urls = useRef([]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
   const patch = (x) => setF((old) => ({ ...old, ...x }));
   const set = (k) => (e) => patch({ [k]: e.target.value });
   const suggest = (v) => (products.get(v) > 0 ? Number(products.get(v)).toFixed(2).replace('.', ',') : '');
 
   async function pick(e) {
-    const file = e.target.files[0];
+    const files = [...e.target.files].slice(0, (rich ? MAX_PHOTOS : 1) - pics.length);
     e.target.value = '';
-    if (!file) return;
+    if (!files.length) return;
     setPhotoNote('');
     setReading(true);
-    try { setBlob(await shrinkPhoto(file)); } catch (err) { setPhotoNote(err.message); } finally { setReading(false); }
+    try {
+      for (const file of files) {
+        const blob = await shrinkPhoto(file);
+        const key = URL.createObjectURL(blob);
+        urls.current.push(key);
+        setPics((old) => [...old, { key, blob }]);
+      }
+    } catch (err) { setPhotoNote(err.message); } finally { setReading(false); }
   }
 
   async function save() {
-    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), category: sameCategory(menu_items.filter((i) => i.id !== f.id), f.category), price_cents: priceCents(f.price), promo_cents: f.promo ? priceCents(f.promo_price) : null, price_per: f.price_per.trim(), ...(sized && { size: f.size.trim() }), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
-    const problem = itemProblem({ ...item, promo: f.promo });
+    const list = bySize ? cleanSizes(sizes) : [];
+    const price = bySize ? { price_cents: lowestPrice(list), promo_cents: null, price_per: '' } : { price_cents: priceCents(f.price), promo_cents: f.promo ? priceCents(f.promo_price) : null, price_per: f.price_per.trim() };
+    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), category: sameCategory(menu_items.filter((i) => i.id !== f.id), f.category), ...price, ...(sized && { size: bySize ? '' : f.size.trim() }), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
+    const problem = itemProblem({ ...item, promo: !bySize && f.promo }) || (bySize && sizesProblem(list));
     if (problem) throw new Error(problem);
-    const photo = blob ? await store.savePhoto(blob) : f.photo;
+    const sent = [];
     try {
-      await onSave('menu_items', { ...item, photo }, isNew ? undefined : { was: row });
+      const paths = [];
+      for (const p of pics) {
+        if (p.blob) sent.push(await store.savePhoto(p.blob));
+        paths.push(p.blob ? sent.at(-1) : p.path);
+      }
+      const [photo = '', ...photos] = paths;
+      await onSave('menu_items', { ...item, photo, ...((row.photos || photos.length > 0) && { photos }), ...((row.sizes || list.length > 0) && { sizes: list }) }, isNew ? undefined : { was: row });
+      itemPhotos(row).filter((p) => !paths.includes(p)).forEach((p) => store.removePhoto(p));
     } catch (e) {
-      if (blob) store.removePhoto(photo); // o produto não foi salvo: a foto não pode ficar sobrando
+      sent.forEach((p) => store.removePhoto(p)); // o produto não foi salvo: a foto não pode ficar sobrando
       throw e;
     }
-    if (row.photo && row.photo !== photo) store.removePhoto(row.photo);
   }
   async function remove() {
     await onRemove('menu_items', f.id);
-    if (row.photo) store.removePhoto(row.photo);
+    itemPhotos(row).forEach((p) => store.removePhoto(p));
   }
 
-  const photo = seen || photoUrl(store.photoBase, f.photo);
   return (
     <FormDrawer title={isNew ? 'Novo produto' : 'Editar produto'} onSave={save} onClose={onClose} onRemove={isNew ? null : remove} removeText={`Tirar ${row.name} do cardápio?`} saveDisabled={reading}>
       <div className="field">
-        <span>Foto</span>
+        <span>{rich ? 'Fotos' : 'Foto'}</span>
         <div className="menu-pick">
-          <div className="menu-photo">{photo ? <img src={photo} alt="Foto escolhida" /> : <IconCake width={34} height={34} />}</div>
-          <div className="menu-pick-actions">
-            <label className="btn small">{reading ? 'Abrindo…' : photo ? 'Trocar foto' : 'Escolher foto'}<input className="sr-only" type="file" accept="image/*" onChange={pick} disabled={reading} /></label>
-            {photo && <button type="button" className="btn text" onClick={() => { setBlob(null); patch({ photo: '' }); }}>Tirar foto</button>}
-          </div>
+          {pics.length === 0 && <div className="menu-photo"><IconCake width={34} height={34} /></div>}
+          {pics.map((p, n) => (
+            <div key={p.key} className="menu-pic">
+              <div className="menu-photo"><img src={p.blob ? p.key : photoUrl(store.photoBase, p.path)} alt={n ? `Foto ${n + 1}` : 'Foto principal'} /></div>
+              {n > 0 && <button type="button" className="btn text small" onClick={() => setPics([p, ...pics.filter((x) => x !== p)])}>Usar como principal</button>}
+              {n === 0 && pics.length > 1 && <small className="muted">Principal</small>}
+              <button type="button" className="btn text small" onClick={() => setPics(pics.filter((x) => x !== p))}>Tirar foto</button>
+            </div>
+          ))}
+          {pics.length < (rich ? MAX_PHOTOS : 1) && (
+            <div className="menu-pick-actions">
+              <label className="btn small">{reading ? 'Abrindo…' : pics.length ? 'Adicionar foto' : 'Escolher foto'}<input className="sr-only" type="file" accept="image/*" multiple={rich} onChange={pick} disabled={reading} /></label>
+            </div>
+          )}
         </div>
+        {rich && <small>Até {MAX_PHOTOS} fotos. A principal aparece na lista.</small>}
         {photoNote && <small className="warn-text" role="alert">{photoNote}</small>}
       </div>
       <div className="field">
@@ -263,15 +287,30 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
         <small>Escreva o nome que quiser. No cardápio, os produtos ficam separados por categoria.</small>
       </div>
       <label className="field"><span>Descrição</span><textarea rows={2} value={f.description} onChange={set('description')} maxLength={300} placeholder="Opcional. Ex.: massa de chocolate com recheio de ninho" /></label>
-      {sized && <label className="field"><span>Tamanho ou rendimento</span><input value={f.size} onChange={set('size')} maxLength={60} placeholder="Opcional. Ex.: serve 10 pessoas" autoComplete="off" /></label>}
-      <div className="grid-2">
+      {rich && <label className="toggle"><input type="checkbox" checked={bySize} onChange={(e) => setBySize(e.target.checked)} /><span>Tem mais de um tamanho</span></label>}
+      {bySize && (
+        <fieldset className="field menu-size-rows">
+          <legend>Tamanhos e preços</legend>
+          {sizes.map((s, n) => (
+            <div key={n}>
+              <input aria-label={`Tamanho ${n + 1}`} value={s.label} onChange={(e) => setSize(n, { label: e.target.value })} maxLength={40} placeholder={['Ex.: P, 10 pessoas', 'Ex.: M, 20 pessoas'][n] || ''} autoComplete="off" />
+              <input aria-label={`Preço do tamanho ${n + 1}`} inputMode="decimal" value={s.price} onChange={(e) => setSize(n, { price: e.target.value })} placeholder="0,00" />
+              <button type="button" className="icon-btn trash" aria-label={`Tirar o tamanho ${n + 1}`} disabled={sizes.length === 1} onClick={() => setSizes(sizes.filter((_, k) => k !== n))}><IconTrash width={15} height={15} /></button>
+            </div>
+          ))}
+          {sizes.length < MAX_SIZES && <button type="button" className="btn text" onClick={() => setSizes([...sizes, NO_SIZE])}><IconPlus width={15} height={15} /> Adicionar tamanho</button>}
+          <small>Preço em branco aparece como “a combinar”.</small>
+        </fieldset>
+      )}
+      {sized && !bySize && <label className="field"><span>Tamanho ou rendimento</span><input value={f.size} onChange={set('size')} maxLength={60} placeholder="Opcional. Ex.: serve 10 pessoas" autoComplete="off" /></label>}
+      {!bySize && <><div className="grid-2">
         <label className="field"><span>Preço</span><input inputMode="decimal" placeholder="0,00" value={f.price} onChange={set('price')} /><small>Em branco, aparece “Preço a combinar”.</small></label>
         <label className="field"><span>Esse preço é por</span><input value={f.price_per} onChange={set('price_per')} maxLength={30} placeholder="Ex.: unidade, cento, kg" autoComplete="off" /></label>
       </div>
       <label className="toggle"><input type="checkbox" checked={f.promo} onChange={(e) => patch({ promo: e.target.checked })} /><span>Está na promoção</span></label>
       {f.promo && (
         <label className="field"><span>Preço da promoção</span><input inputMode="decimal" placeholder="0,00" value={f.promo_price} onChange={set('promo_price')} /><small>{hidden ? 'Os preços do seu cardápio estão escondidos, então a promoção não aparece. Para mostrar, use “Dados da confeitaria”.' : 'No cardápio, o preço normal aparece riscado, ao lado deste.'}</small></label>
-      )}
+      )}</>}
     </FormDrawer>
   );
 }

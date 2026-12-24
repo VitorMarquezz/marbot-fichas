@@ -5,6 +5,7 @@ import { norm } from '../lib/match.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
 import ItemRecipe from './ItemRecipe.jsx';
+import { PhotoField } from './OrderPhoto.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
 const br = (n) => (n ? String(n).replace('.', ',') : '');
@@ -14,7 +15,7 @@ const cash = (n) => (n ? (Math.round(n * 100) / 100 === Number(n) ? Number(n).to
 const priceIn = (i, quote) => (isUnpriced(i) || (quote && !Number(i.price)) ? '' : Number(i.price) === 0 ? '0' : cash(i.price));
 const LINE = { name: '', qty: '', price: '' };
 
-export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, onSave, onRemove, onCancelOrder, onClose }) {
+export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, store, onSave, onRemove, onCancelOrder, onClose }) {
   const isNew = !row.id;
   const products = useMemo(() => new Map(productOptions(orders, menu_items, recipes).map((p) => [p.name, p])), [orders, menu_items, recipes]);
   // dois clientes com o mesmo nome se distinguem pelo WhatsApp
@@ -37,8 +38,10 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
     deposit_on: row.id && Number(row.deposit) > 0 ? receivedOn(row).deposit : isoDate(),
     balance_on: row.id && row.balance_paid ? receivedOn(row).balance : isoDate(),
     notes: row.notes || '',
+    ...(row.id && row.photo !== undefined && { photo: row.photo }),
   }));
   const [first] = useState(() => JSON.stringify(f));
+  const [blob, setBlob] = useState(null); // foto nova, enviada só ao salvar
   const patch = (x) => setF((old) => ({ ...old, ...x }));
   const set = (k) => (e) => patch({ [k]: e.target.value });
   const setItem = (i, x) => setF((old) => ({ ...old, items: old.items.map((it, j) => (j === i ? { ...it, ...x } : it)) }));
@@ -81,7 +84,14 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
     }
     // encomenda que já existe: só vai o que a pessoa mudou aqui; o resto pode ter mudado em outro aparelho
     const was = !isNew && { ...row, status: row.approved ? QUOTE.id : row.status };
-    await onSave('orders', { ...o, client_id: clientId }, was && { was, base: { ...cleanOrder(JSON.parse(first)), status: was.status, client_id: row.client_id } });
+    const photo = blob && await store.savePhoto(blob, 'encomendas');
+    try {
+      await onSave('orders', { ...o, client_id: clientId, ...(photo && { photo }) }, was && { was, base: { ...cleanOrder(JSON.parse(first)), status: was.status, client_id: row.client_id } });
+    } catch (e) {
+      if (photo) store.removePhoto(photo, 'encomendas'); // não foi salva: a foto não pode ficar sobrando
+      throw e;
+    }
+    if (row.id && row.photo && (photo || !o.photo)) store.removePhoto(row.photo, 'encomendas');
     return true;
   }
 
@@ -111,7 +121,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
   );
 
   return (
-    <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} closeText="Voltar" onSave={() => save()} dirty={changed || !!phone.trim()} question={pricing && askPrice} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={`${paid > 0 ? `Excluir tira do Dinheiro os ${money(paid)} que o cliente pagou. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}${'deleted_at' in row ? ' Dá para recuperar depois, em Meus dados.' : ''}`}>
+    <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} closeText="Voltar" onSave={() => save()} dirty={changed || !!phone.trim() || !!blob} question={pricing && askPrice} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={`${paid > 0 ? `Excluir tira do Dinheiro os ${money(paid)} que o cliente pagou. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}${'deleted_at' in row ? ' Dá para recuperar depois, em Meus dados.' : ''}`}>
       {row.approved && <p className="limit-note small">Confira a data e os produtos. Se o cliente já pagou o sinal, anote aqui embaixo.</p>}
       {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior para um orçamento novo. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
       <div className="field">
@@ -187,7 +197,8 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         ))}
       </div>}
       <label className="field"><span>Observações</span><textarea rows={2} value={f.notes} onChange={set('notes')} placeholder="Ex.: tema, escrita no bolo, cor" /></label>
-      {canCancel && <button type="button" className="btn small" disabled={changed} onClick={() => onCancelOrder(row)}>{row.status === QUOTE.id ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
+      <PhotoField store={store} path={f.photo || ''} blob={blob} onPick={setBlob} onRemove={() => { setBlob(null); if (f.photo) patch({ photo: '' }); }} />
+      {canCancel && <button type="button" className="btn small" disabled={changed || !!blob} onClick={() => onCancelOrder(row)}>{row.status === QUOTE.id ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
       {canCancel && changed && <small className="muted">{row.status === QUOTE.id ? 'Para encerrar o orçamento' : 'Para cancelar a encomenda'}, salve antes o que você mudou.</small>}
     </FormDrawer>
   );

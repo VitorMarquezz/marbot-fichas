@@ -2,6 +2,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { costParts, money, qtyFmt, unitSummary } from '../lib/costs.js';
 import { lacksUnitProfit } from '../lib/browse.js';
 import { toNum } from '../lib/number.js';
+import { OLD_AFTER, ago, isOld, oldInRecipe, priceCheck } from '../lib/priceAge.js';
 import { norm } from '../lib/match.js';
 import FichaEditor from './FichaEditor.jsx';
 import PackagingPanel, { RowNote, rowKeys } from './PackagingPanel.jsx';
@@ -268,8 +269,10 @@ function FichaBody({ f, startEditing = false, tab, sheetUrl, sheetId, catalog, o
     );
   }
 
+  const old = oldInRecipe(f, catalog);
   return (
     <div className="ficha-body">
+      {old.length > 0 && <p className="limit-note small">{old.length === 1 ? 'Um preço desta receita pode ter mudado' : 'Alguns preços desta receita podem ter mudado'}: {old.join(', ')}. Confira em Ingredientes.</p>}
       <div className="ficha-times">
         <span className="small" id={`times-${f.row}`}>Quanto vai fazer?</span>
         <div className="segmented mini" role="radiogroup" aria-labelledby={`times-${f.row}`}>
@@ -387,8 +390,14 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
   const [order, setOrder] = useState(() => safeRead('marbot.ingOrder') || 'added');
   const [shut, setShut] = useState(() => new Set(JSON.parse(safeRead('marbot.ingShut') || '[]')));
   const sorter = order === 'az' ? (a, b) => a.name.localeCompare(b.name, 'pt-BR', { sensitivity: 'base' }) : (a, b) => a.row - b.row;
-  const ings = catalog.ingredients.filter((i) => !q || norm(i.name).includes(q)).sort(sorter);
-  const packs = catalog.packaging.filter((i) => !q || norm(i.name).includes(q)).sort(sorter);
+  const [onlyOld, setOnlyOld] = useState(false); // só os preços para conferir
+  const all = [...catalog.ingredients.map((x) => ({ ...x, kind: 'ing' })), ...catalog.packaging.map((x) => ({ ...x, kind: 'pack' }))];
+  const { old, unknown } = priceCheck(all);
+  const toCheck = [...old, ...unknown];
+  const wanted = (kind) => (i) => (!q || norm(i.name).includes(q)) && (!onlyOld || toCheck.some((x) => x.kind === kind && x.row === i.row));
+  const ings = catalog.ingredients.filter(wanted('ing')).sort(sorter);
+  const packs = catalog.packaging.filter(wanted('pack')).sort(sorter);
+  useEffect(() => { if (!toCheck.length) setOnlyOld(false); }, [toCheck.length]);
   const pickOrder = (o) => { setOrder(o); safeWrite('marbot.ingOrder', o); };
   const toggleShut = (k) => setShut((st) => { const n = new Set(st); n.has(k) ? n.delete(k) : n.add(k); safeWrite('marbot.ingShut', JSON.stringify([...n])); return n; });
   const [editing, setEditing] = useState(null); // linha em edição, ou 'new'
@@ -420,6 +429,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
     setEditing(null);
   });
 
+  const confirmPrices = (list) => run(() => client.confirmPrices(list.map(({ kind, row, name, price }) => ({ kind, row, name, price }))));
   const remove = (i) => run(async () => { await client.removeIngredient(i.row, i.name); setRemoving(null); });
 
   const renamed = editing && editing !== 'new' && form.name.trim() && catalog.ingredients.find((i) => i.row === editing)?.name !== form.name.trim();
@@ -449,6 +459,18 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
 
   return (
     <div className="ing-view">
+      {toCheck.length > 0 && (
+        <div className="callout info price-check">
+          <p>
+            {old.length > 0 && <><strong>{old.length === 1 ? '1 preço está' : `${old.length} preços estão`} há mais de {OLD_AFTER} dias sem conferir.</strong> Se mudou no mercado, o custo das receitas está errado. </>}
+            {unknown.length > 0 && <>O app não sabe de quando {unknown.length === 1 ? 'é 1 preço' : `são ${unknown.length} preços`}.</>}
+          </p>
+          <span className="inline">
+            <button className="btn small" onClick={() => setOnlyOld(!onlyOld)}>{onlyOld ? 'Ver a lista toda' : 'Ver quais'}</button>
+            {onlyOld && !readOnly && <button className="btn small primary" disabled={busy} onClick={() => confirmPrices(toCheck)}>{busy ? 'Marcando…' : 'Todos ainda valem'}</button>}
+          </span>
+        </div>
+      )}
       <div className="ing-toolbar">
         <span className="muted small">Ordem:</span>
         <div className="segmented mini" role="radiogroup" aria-label="Ordem da lista">
@@ -477,7 +499,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
                 <tr className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
                   <td className="num" data-label="Pacote">{qtyFmt(i.pack)} {i.unit || 'g'}</td>
-                  <td className="num" data-label="Preço do pacote">{money(i.price)}</td>
+                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}</td>
                   <td className="num muted row-tools">
                     {removing === i.row ? (
                       <span className="confirm-del">
@@ -487,6 +509,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
                       </span>
                     ) : (<>
                       <span className="each" data-label={`Preço por ${/^un/i.test(i.unit) ? 'un.' : i.unit || 'g'}: `}>{i.pack ? perUnit(i.price / i.pack) : '—'}</span>
+                      {onlyOld && !readOnly && <button className="btn text small" disabled={busy} onClick={() => confirmPrices([{ ...i, kind: 'ing' }])}>Ainda vale</button>}
                       {!readOnly && <button className="icon-btn" aria-label={`Editar ${i.name}`} onClick={() => startEdit(i)} disabled={busy}><IconPencil width={15} height={15} /></button>}
                       {!readOnly && <button className="icon-btn trash" aria-label={`Remover ${i.name}`} onClick={() => { setRemoving(i.row); setEditing(null); }} disabled={busy}><IconTrash width={15} height={15} /></button>}
                     </>)}

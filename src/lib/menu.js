@@ -75,10 +75,11 @@ export function publicView(menu, items) {
   return {
     title, intro, whatsapp, show_prices, ...lookOf(menu),
     items: items.filter((i) => i.visible).sort(byPosition).map((i) => ({
-      id: i.id, name: i.name, description: i.description, photo: i.photo, category: i.category || '', size: i.size || '',
+      id: i.id, name: i.name, description: i.description, photo: i.photo, photos: i.photos || [], category: i.category || '', size: i.size || '',
       price_cents: show_prices ? i.price_cents : null,
       promo_cents: show_prices ? i.promo_cents ?? null : null,
       price_per: show_prices ? i.price_per : '',
+      sizes: (i.sizes || []).map((s) => ({ label: s.label, price_cents: show_prices ? s.price_cents : null })),
     })),
   };
 }
@@ -91,8 +92,35 @@ export const oldPrice = (item, showPrices) => (showPrices && item.promo_cents ? 
 /** Preço que vale para a cliente (o da promoção, se houver); '' quando a confeitaria preferiu não mostrar preços. */
 export function priceLabel(item, showPrices) {
   if (!showPrices) return '';
+  if (item.sizes?.length) {
+    const prices = item.sizes.map((s) => s.price_cents).filter(Boolean);
+    if (!prices.length) return 'Preço a combinar';
+    return `${new Set(prices).size > 1 || prices.length < item.sizes.length ? 'A partir de ' : ''}${brl.format(Math.min(...prices) / 100)}`;
+  }
   if (!item.price_cents) return 'Preço a combinar';
   return `${brl.format((item.promo_cents || item.price_cents) / 100)}${item.price_per ? ` / ${item.price_per}` : ''}`;
+}
+
+/** Preço de um tamanho, na página do produto. */
+export const sizePrice = (size, showPrices) => (!showPrices ? '' : size.price_cents ? brl.format(size.price_cents / 100) : 'a combinar');
+
+export const MAX_PHOTOS = 5; // a principal e mais quatro
+export const MAX_SIZES = 8;
+/** Fotos do produto, a principal primeiro. */
+export const itemPhotos = (i) => [i.photo, ...(i.photos || [])].filter(Boolean);
+
+/** Tamanhos digitados, no formato do banco; linha toda em branco não conta. @param {{label:string, price:string}[]} rows */
+export const cleanSizes = (rows) => rows.filter((r) => r.label.trim() || r.price.trim()).map((r) => ({ label: r.label.trim(), price_cents: priceCents(r.price) }));
+/** O menor preço vai também no campo de preço do produto: quem ainda abre uma versão antiga do app ou do link vê um valor de verdade. */
+export const lowestPrice = (sizes) => { const prices = sizes.map((s) => s.price_cents).filter(Boolean); return prices.length ? Math.min(...prices) : null; };
+
+export function sizesProblem(sizes) {
+  if (!sizes.length) return 'Escreva pelo menos um tamanho, ou desligue “Tem mais de um tamanho”.';
+  if (sizes.some((s) => !s.label)) return 'Escreva o nome de cada tamanho. Ex.: P, 10 pessoas.';
+  if (sizes.some((s) => s.label.length > 40)) return 'O nome de um tamanho está comprido demais.';
+  if (new Set(sizes.map((s) => norm(s.label))).size < sizes.length) return 'Há dois tamanhos com o mesmo nome.';
+  if (sizes.some((s) => s.price_cents !== null && !(s.price_cents > 0))) return 'Confira o preço dos tamanhos. Se preferir combinar, deixe em branco.';
+  return '';
 }
 
 /** Conversa no WhatsApp da confeitaria, já com o produto escrito. '' sem número. */

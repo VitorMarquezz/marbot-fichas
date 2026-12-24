@@ -446,3 +446,47 @@ test('016: a contagem de uso só soma nomes conhecidos e ninguém lê pelo app',
   await assert.rejects(as(A, 'select * from app_usage'), /permission denied/);
   await assert.rejects(as(null, "select count_use(array['home'])"), /permission denied/);
 });
+
+test('017: a foto da encomenda só abre para a equipe da própria confeitaria', async () => {
+  const as = await database();
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
+  const [o] = await as(A, "insert into orders (client_id, due_date, items) values ($1, '2026-12-24', '[{\"name\":\"Bolo\",\"qty\":1,\"price\":90}]') returning id, photo", [c.id]);
+  assert.equal(o.photo, '');
+  assert.equal((await as.db.query("select public from storage.buckets where id = 'encomendas'")).rows[0].public, false);
+  const path = `${c.org_id}/${o.id}.jpg`;
+  const put = "insert into storage.objects (bucket_id, name) values ('encomendas', $1)";
+  await as(A, put, [path]);
+  await as(A, 'update orders set photo = $1', [path]);
+  const seen = async (u) => (await as(u, "select name from storage.objects where bucket_id = 'encomendas'")).length;
+  assert.deepEqual([await seen(A), await seen(B), await seen(null)], [1, 0, 0]);
+  await assert.rejects(as(B, put, [path]), /row-level security/);
+  await assert.rejects(as(A, `update orders set photo = '${B}/${o.id}.jpg'`), /orders_photo_check/); // pasta de outra empresa
+  await assert.rejects(as(A, "update orders set photo = 'https://exemplo.com/x.jpg'"), /orders_photo_check/);
+  // o operador vê a foto na encomenda, mas não apaga
+  await as.db.query('delete from members where user_id = $1', [B]);
+  await as.db.query("insert into members (org_id, user_id, role) values ($1, $2, 'operador')", [c.org_id, B]);
+  assert.equal((await as(B, 'select work_orders() as w'))[0].w.photo, path);
+  assert.equal(await seen(B), 1);
+  await as(B, 'delete from storage.objects');
+  assert.equal(await seen(A), 1);
+  await as(A, 'delete from storage.objects');
+  assert.equal(await seen(A), 0);
+});
+
+test('017: tamanhos e mais fotos chegam ao link, sem preço quando ela esconde', async () => {
+  const as = await database();
+  const [m] = await as(A, "insert into menus (slug, title, published) values ('doceria-a1', 'Doceria', true) returning org_id");
+  const [i] = await as(A, "insert into menu_items (name, price_cents) values ('Bolo', 9000) returning *");
+  assert.deepEqual([i.photos, i.sizes], [[], []]); // quem já estava no cardápio continua igual
+  const extra = `${m.org_id}/${i.id}.jpg`;
+  const set = (sizes) => as(A, 'update menu_items set sizes = $1::jsonb', [JSON.stringify(sizes)]);
+  await set([{ label: 'P', price_cents: 9000 }, { label: 'G', price_cents: null }]);
+  await as(A, 'update menu_items set photos = $1', [[extra]]);
+  const open = async () => (await as(null, "select public_menu('doceria-a1') as m"))[0].m.items[0];
+  const seen = await open();
+  assert.deepEqual([seen.photos, seen.sizes], [[extra], [{ label: 'P', price_cents: 9000 }, { label: 'G', price_cents: null }]]);
+  await as(A, 'update menus set show_prices = false');
+  assert.deepEqual((await open()).sizes, [{ label: 'P', price_cents: null }, { label: 'G', price_cents: null }]);
+  for (const bad of [{}, [{ label: '', price_cents: 1 }], [{ label: 'P' }], [{ label: 'P', price_cents: -1 }], [{ label: 'P', price_cents: '9' }], [{ label: 'P', price_cents: 1.5 }], ['P'], Array(9).fill({ label: 'P', price_cents: 1 })]) await assert.rejects(set(bad), /menu_items_sizes_check/, JSON.stringify(bad));
+  for (const bad of [[`${B}/${i.id}.jpg`], ['https://exemplo.com/x.jpg'], Array(5).fill(extra)]) await assert.rejects(as(A, 'update menu_items set photos = $1', [bad]), /menu_items_photos_check/);
+});
