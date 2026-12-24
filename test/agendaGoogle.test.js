@@ -182,3 +182,43 @@ test('a escolha de ver os compromissos continua guardada depois de atualizar', a
   await g.sync.sync();
   assert.deepEqual([g.state.saved.on, g.state.saved.read], [true, true]);
 });
+
+test('orçamento também vai, com o nome no título; aprovado muda o título e recusado sai', async () => {
+  const g = fake({ orders: [order(1, { status: 'orcamento' })] });
+  await g.sync.sync();
+  assert.equal(g.live()[0].summary, 'Orçamento · Retirada: Ana');
+  g.state.orders = [order(1)];
+  assert.equal((await g.sync.sync()).updated, 1);
+  assert.equal(g.live()[0].summary, 'Retirada: Ana');
+  g.state.orders = [order(1, { status: 'cancelada' })];
+  assert.equal((await g.sync.sync()).removed, 1);
+  assert.equal(g.live().length, 0);
+});
+
+test('lembrete: em minutos antes; sem horário chega às 9h do dia anterior; entregue não lembra', () => {
+  const of = (x) => orderEvent(order(1, x)).remind;
+  assert.equal(of({}), undefined);
+  assert.equal(of({ remind: 60 }), 60);
+  assert.equal(of({ remind: 1440, due_time: null }), 900); // 15 horas antes da meia-noite
+  assert.equal(of({ remind: 60, due_time: null }), 900);
+  assert.equal(of({ remind: 60, status: 'entregue' }), undefined);
+});
+
+test('lembrete: põe, muda e tira no Google, sem mexer no que a pessoa ajustou lá', async () => {
+  const g = fake({ orders: [order(1)] });
+  const popup = (minutes) => ({ useDefault: false, overrides: [{ method: 'popup', minutes }] });
+  await g.sync.sync();
+  assert.equal('reminders' in g.live()[0], false);
+  g.live()[0].reminders = popup(5); // ajustado no Google
+  g.state.orders = [order(1, { status: 'pronta' })];
+  await g.sync.sync();
+  assert.deepEqual(g.live()[0].reminders, popup(5));
+  g.state.orders = [order(1, { remind: 60 })];
+  await g.sync.sync();
+  assert.deepEqual(g.live()[0].reminders, popup(60));
+  assert.equal('remind' in g.live()[0], false); // o Google recusa campo que não conhece
+  assert.deepEqual(await g.sync.sync(), { inserted: 0, updated: 0, removed: 0 });
+  g.state.orders = [order(1)];
+  await g.sync.sync();
+  assert.deepEqual(g.live()[0].reminders, { useDefault: true });
+});

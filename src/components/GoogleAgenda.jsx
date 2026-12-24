@@ -122,7 +122,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, read,
         </div>
       ) : leaving ? (
         <>
-          <p>Parar de levar as encomendas para o Google Agenda? O que já está lá continua.</p>
+          <p>Parar de levar as encomendas e os orçamentos para o Google Agenda? O que já está lá continua.</p>
           <div className="inline">
             <button className="btn small danger" onClick={() => { setLeaving(false); onStop(); }}>Sim, parar</button>
             <button className="btn small ghost" onClick={() => setLeaving(false)}>Não</button>
@@ -130,7 +130,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, read,
         </>
       ) : !on ? (
         <>
-          <p className="muted small">Veja suas encomendas também no Google Agenda, com o nome do cliente, os produtos e o endereço da entrega. O app só vê seus outros compromissos se você pedir.</p>
+          <p className="muted small">Veja suas encomendas e seus orçamentos também no Google Agenda, com o nome do cliente, os produtos e o endereço da entrega. O app só vê seus outros compromissos se você pedir.</p>
           <div className="inline"><button className="btn small" onClick={onSend} disabled={readOnly}><IconGoogle /> Conectar ao Google Agenda</button></div>
         </>
       ) : (

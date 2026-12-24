@@ -74,7 +74,7 @@ Tela «Equipe», só para quem é dono: e-mail do Google da pessoa, o acesso (Ge
 # Agenda
 Toque num dia para ver as entregas e retiradas. «O que preparar» soma os produtos das encomendas confirmadas do dia ou da semana.
 «Avisar quando o dia passar de um limite» é opcional e só avisa; não impede de salvar.
-Google Agenda: «Conectar ao Google Agenda». O app cria um calendário próprio e manda as encomendas para lá enquanto está aberto. O que for mudado no Google não volta para o app.
+Google Agenda: «Conectar ao Google Agenda». O app cria um calendário próprio e manda as encomendas e os orçamentos para lá enquanto está aberto. O orçamento vai com «Orçamento» no título. Com ele ligado, cada orçamento e encomenda tem o campo «Lembrar pelo Google Agenda», e o aviso chega no celular. Sem horário marcado, o aviso chega às 9h, 1 ou 2 dias antes. O que for mudado no Google não volta para o app.
 
 # Conectar o Google e a planilha
 As receitas ficam numa planilha na conta Google da pessoa. Clientes, encomendas e dinheiro não precisam da planilha.

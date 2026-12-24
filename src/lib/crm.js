@@ -166,6 +166,16 @@ export function clientProblem(c) {
   return '';
 }
 
+// ---------- lembrete (chega pelo Google Agenda) ----------
+
+const DAY = 1440;
+/** Opções de lembrete, em minutos antes. Sem horário marcado só cabem as de dia inteiro, que chegam às 9h. */
+export const reminderOptions = (time) => (time
+  ? [[30, '30 minutos antes'], [60, '1 hora antes'], [120, '2 horas antes'], [DAY, '1 dia antes'], [2 * DAY, '2 dias antes']]
+  : [[DAY, '1 dia antes, às 9h'], [2 * DAY, '2 dias antes, às 9h']]);
+/** Lembrete que vale para a encomenda, ou null. Se o horário foi tirado, "1 hora antes" vira "1 dia antes". */
+export const reminderOf = (o) => (o.remind == null ? null : o.due_time ? o.remind : Math.max(DAY, o.remind));
+
 // ---------- encomendas ----------
 
 // ---------- receita de cada item ----------
@@ -224,6 +234,7 @@ export function cleanOrder(form) {
     deposit_on: toNum(f.deposit) > 0 ? f.deposit_on || isoDate() : null,
     balance_on: f.balance_paid ? f.balance_on || isoDate() : null,
     notes: f.notes.trim(),
+    ...(f.remind !== undefined && { remind: reminderOf(f) }),
     ...(f.channel !== undefined && { channel: f.channel, channel_fee: hasFee(f.channel) ? toNum(f.channel_fee) : 0 }), // banco sem a 022 não tem
     ...(f.photo !== undefined && { photo: f.photo }), // banco sem a 017 não tem o campo
   };

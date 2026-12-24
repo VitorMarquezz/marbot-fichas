@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, hasFee, isUnpriced, isoDate, linkProblem, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, suggestRecipe, totalLabel } from '../lib/crm.js';
+import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, hasFee, isUnpriced, isoDate, linkProblem, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, reminderOf, reminderOptions, suggestRecipe, totalLabel } from '../lib/crm.js';
 import { CHANNELS } from '../lib/channels.js';
 import { norm } from '../lib/match.js';
 import Combo from './Combo.jsx';
@@ -16,7 +16,7 @@ const cash = (n) => (n ? (Math.round(n * 100) / 100 === Number(n) ? Number(n).to
 const priceIn = (i, quote) => (isUnpriced(i) || (quote && !Number(i.price)) ? '' : Number(i.price) === 0 ? '0' : cash(i.price));
 const LINE = { name: '', qty: '', price: '' };
 
-export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, store, onSave, onDraft, onRemove, onCancelOrder, onClose }) {
+export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, store, agenda, onSave, onDraft, onRemove, onCancelOrder, onClose }) {
   const isNew = !row.id;
   const away = isNew && !!onDraft; // sem internet: só orçamento novo, guardado neste aparelho
   const products = useMemo(() => new Map(productOptions(orders, menu_items, recipes).map((p) => [p.name, p])), [orders, menu_items, recipes]);
@@ -43,6 +43,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
     balance_on: row.id && row.balance_paid ? receivedOn(row).balance : isoDate(),
     notes: row.notes || '',
     ...(row.id && row.photo !== undefined && { photo: row.photo }),
+    remind: row.remind ?? null,
   }));
   const f = away ? { ...filled, status: QUOTE.id } : filled;
   const [first] = useState(() => JSON.stringify(filled));
@@ -151,6 +152,17 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         <label className="field"><span>Horário</span><input type="time" value={f.due_time} onChange={set('due_time')} /></label>
       </div>
       {f.due_date && load.over && !quote && <p className="limit-note small">Com esta encomenda, {dateBr(f.due_date)} passa do seu limite: {br(load.used)} de {load.limit} {settings.limit_kind}. Você pode salvar mesmo assim.</p>}
+
+      {agenda?.on && (
+        <label className="field">
+          <span>Lembrar pelo Google Agenda</span>
+          <select value={reminderOf(f) ?? ''} onChange={(e) => patch({ remind: e.target.value ? Number(e.target.value) : null })}>
+            <option value="">Sem lembrete</option>
+            {reminderOptions(f.due_time).map(([minutes, l]) => <option key={minutes} value={minutes}>{l}</option>)}
+          </select>
+          <small>O aviso chega no celular que tem o Google Agenda com a sua conta.</small>
+        </label>
+      )}
 
       <fieldset className="crm-items">
         <legend>Produtos</legend>
