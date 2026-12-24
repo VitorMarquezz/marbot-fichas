@@ -2,6 +2,7 @@
 // O que o app não consegue descobrir vira uma pergunta simples (sem tela e sem banco).
 import { norm } from '../match.js';
 import { ORDERS, active } from './base.js';
+import { matchBills } from './bills.js';
 
 const DAY = 86_400_000;
 const NEAR = 3; // dias de diferença aceitos entre a anotação e o banco
@@ -55,6 +56,18 @@ export function fitsOrders(line, items, lines) {
   return paid - used >= line.amount_cents;
 }
 
+/**
+ * Depósito da maquininha com a taxa já descontada: a encomenda recebida que explica o valor.
+ * @returns {{ item: object, fee: number }|null} fee em centavos
+ */
+export function cardFee(line, items) {
+  if (line.amount_cents <= 0) return null;
+  const found = items.filter((i) => i.order && i.kind === 'entrada' && !i.bank && gap(i.date, line.date) <= CARD_DAYS)
+    .map((item) => ({ item, fee: Math.round(item.amount * 100) - line.amount_cents }))
+    .filter(({ item, fee }) => fee > 0 && fee <= item.amount * 100 * 0.07);
+  return found.sort((a, b) => a.fee - b.fee || gap(a.item.date, line.date) - gap(b.item.date, line.date))[0] || null;
+}
+
 /** Anotação igual à linha que a pessoa disse ser outro dinheiro, para ela poder voltar atrás depois. */
 export const twinOf = (line, items) => (line.status !== 'classificado' ? undefined : items.find((i) => !i.line && !i.bank && !i.cash
   && (i.kind === 'entrada') === (line.amount_cents > 0) && Math.round(i.amount * 100) === Math.abs(line.amount_cents) && gap(i.date, line.date) <= NEAR));
@@ -65,11 +78,12 @@ export const isCardBill = (line) => line.amount_cents < 0 && /\b(fatura|(pagamen
 /**
  * @param {object[]} flow anotações e encomendas, de cashFlow()
  * @param {object[]} lines linhas do banco
+ * @param {object[]} bills contas a pagar e a receber, para perguntar se a linha é o pagamento de uma delas
  * @returns {{ items: object[], questions: object[], moved: object[], inOrder: object[] }} moved = só mudou de conta, não é gasto nem venda; inOrder = já conta na encomenda
  *   items: cada movimento uma vez só; { bank } = linha do banco que confirma, { line } = veio só do banco
- *   questions: { type:'same', line, item } ou { type:'what', line }
+ *   questions: { type:'same', line, item }, { type:'bill', line, bills } ou { type:'what', line }
  */
-export function joinBank(flow, lines, categories) {
+export function joinBank(flow, lines, categories, bills = []) {
   const cats = new Map((categories || []).map((c) => [c.id, c.name]));
   const live = new Set(active(categories).map((c) => c.id));
 
@@ -83,10 +97,12 @@ export function joinBank(flow, lines, categories) {
 
   // a mesma entrada (ou gasto), com o mesmo valor e em dias próximos, é provavelmente o mesmo dinheiro
   const pairs = [];
+  const linked = new Set(flow.map((i) => i.lineId).filter(Boolean)); // pagamento já ligado à linha do banco
   for (const line of lines) {
+    if (linked.has(line.id)) continue;
     if (line.category_id || !['pendente', 'conciliado'].includes(line.status)) continue;
     for (const item of flow) {
-      if (item.cash) continue; // dinheiro vivo não aparece no extrato: um Pix de mesmo valor é outra venda
+      if (item.cash || item.lineId) continue; // dinheiro vivo não aparece no extrato: um Pix de mesmo valor é outra venda
       if ((item.kind === 'entrada') !== (line.amount_cents > 0) || Math.round(item.amount * 100) !== Math.abs(line.amount_cents) || gap(item.date, line.date) > NEAR) continue;
       const said = line.status === 'conciliado';
       const names = words(line.description);
@@ -100,16 +116,20 @@ export function joinBank(flow, lines, categories) {
     byItem.set(p.item.id, p); byLine.set(p.line.id, p);
   });
 
-  const items = flow.map((i) => (byItem.has(i.id) ? { ...i, bank: byItem.get(i.id).line } : i));
+  const byId = new Map(lines.map((l) => [l.id, l]));
+  const items = flow.map((i) => { const bank = byItem.get(i.id)?.line || byId.get(i.lineId); return bank ? { ...i, bank } : i; });
   const questions = []; const moved = []; const inOrder = [];
   for (const line of lines) {
     const pair = byLine.get(line.id);
     if (pair) { if (!pair.sure) questions.push({ type: 'same', line, item: pair.item }); continue; }
     if (line.status === 'transferencia') { moved.push(line); continue; }
     if (isInOrder(line)) { inOrder.push(line); continue; }
+    if (linked.has(line.id)) continue;
     const catId = line.category_id || learned.get(`${Math.sign(line.amount_cents)}${placeKey(line.description)}`) || guess(line, categories);
-    if (!catId) questions.push({ type: 'what', line });
-    items.push({ id: line.id, date: line.date, kind: line.amount_cents > 0 ? 'entrada' : 'saida', description: readable(line.description), category: cats.get(catId) || '', amount: Math.abs(line.amount_cents) / 100, line });
+    const match = line.status === 'pendente' ? matchBills(line, bills, words, cats.get(guess(line, categories))) : [];
+    if (match.length) questions.push({ type: 'bill', line, bills: match });
+    else if (!catId) questions.push({ type: 'what', line });
+    items.push({ id: line.id, date: line.date, kind: line.amount_cents > 0 ? 'entrada' : 'saida', description: readable(line.description), category: cats.get(catId) || match[0]?.category || '', amount: Math.abs(line.amount_cents) / 100, line });
   }
   const newest = (a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description);
   return { items: items.sort(newest), questions: questions.sort((a, b) => newest(a.line, b.line)), moved, inOrder };

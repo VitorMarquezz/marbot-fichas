@@ -19,6 +19,7 @@ export class CrmStore {
     if (!error) { setOffline(false); return data; }
     if (isNetworkError(error)) throw Object.assign(new Error('Sem conexão com o servidor. Nada foi perdido: tente salvar de novo.'), { offline: true });
     if (error.code === 'PGRST116') throw new Error('Esse registro foi apagado em outro aparelho. Atualize a página.');
+    if (error.code === '23505' && /bills_nfe/.test(error.message)) throw new Error('Esta nota já está nas suas contas.');
     if (error.code === '23503') throw new Error('Este cliente tem encomendas. Exclua as encomendas dele antes.');
     const oldStatus = error.code === '23514' && /orders_status_check/.test(error.message); // banco sem a 006: não conhece orçamento nem cancelada
     if (oldStatus || ['PGRST202', 'PGRST204', 'PGRST205', '42P01', '42703'].includes(error.code)) throw Object.assign(new Error('O banco de dados precisa ser atualizado: no SQL Editor do Supabase, rode em ordem os arquivos da pasta supabase/migrations. Nenhum dado é apagado.'), { outdated: true });
@@ -39,13 +40,13 @@ export class CrmStore {
     // banco de uma versão anterior, ainda sem a tabela: só o Financeiro avisa, o resto continua funcionando
     const newer = (table) => this.all(table).catch((e) => { if (e.outdated) return null; throw e; });
     try {
-      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items] = await Promise.all([
+      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills] = await Promise.all([
         this.all('clients'),
         this.all('orders'),
         this.run(this.db.from('crm_settings').select('*').maybeSingle()),
-        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items'].map(newer),
+        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills'].map(newer),
       ]);
-      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
+      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
       cacheSet(this.cacheKey, data);
       return data;
     } catch (e) {
@@ -79,6 +80,12 @@ export class CrmStore {
   async saveMany(table, rows) {
     assertOnline();
     return this.run(this.db.from(table).upsert(rows).select());
+  }
+
+  /** Próximas vezes de contas que se repetem. Se outro aparelho já criou, fica a dele. */
+  async addBills(rows) {
+    assertOnline();
+    return this.run(this.db.from('bills').upsert(rows, { onConflict: 'series_id,series_no', ignoreDuplicates: true }).select());
   }
 
   async patch(table, id, changes) {
@@ -127,10 +134,10 @@ export class CrmStore {
   /** Apagar a foto velha é só limpeza: se falhar, não atrapalha quem está usando. */
   async removePhoto(path, folder = 'cardapio') { try { await this.db.storage.from(folder).remove([path]); } catch { /* fica sobrando, sem aparecer */ } }
 
-  /** Endereço da foto de uma encomenda. A pasta é privada: o endereço só vale por uma hora. */
-  async orderPhoto(path) {
+  /** Endereço da foto de uma encomenda ou de uma nota. A pasta é privada: o endereço só vale por uma hora. */
+  async orderPhoto(path, folder = 'encomendas') {
     assertOnline();
-    const { data, error } = await this.db.storage.from('encomendas').createSignedUrl(path, 3600);
+    const { data, error } = await this.db.storage.from(folder).createSignedUrl(path, 3600);
     if (error) throw new Error(isNetworkError(error) ? 'Sem conexão para abrir a foto.' : 'Não consegui abrir a foto.');
     return data.signedUrl;
   }
@@ -199,6 +206,8 @@ export class DemoCrmStore {
       accounts: [['a1', 'banco', 'Conta PJ', 184050], ['a2', 'caixa', 'Dinheiro em caixa', 12000]].map(([id, type, name, initial_cents]) => ({ id, type, name, initial_cents, initial_date: isoDate(day(-60)) })),
       categories: missingCategories('confeitaria', []).map((c, i) => ({ id: `k${i}`, ...c })),
       csv_templates: [],
+      bills: [['pagar', 'Conta de luz', 'Energia', -12, 18630, { estimated: true, repeat: 'mes', series_id: 'sb1' }], ['pagar', 'Aluguel', 'Aluguel', 2, 65000, { repeat: 'mes', series_id: 'sb2' }], ['pagar', 'Batedeira nova', 'Conserto de equipamentos', 6, 24990, { series_id: 'sb3', series_no: 2, series_of: 6 }], ['pagar', 'Fornecedor de caixas', 'Embalagens', -1, 8900], ['receber', 'Feira do bairro', 'Feiras e eventos', 10, 35000]]
+        .map(([kind, description, category, n, amount_cents, x], i) => ({ id: `bl${i}`, kind, description, supplier: '', category, amount_cents, due_date: isoDate(day(n)), estimated: false, paid_on: null, paid_cents: null, cash: false, line_id: null, series_id: null, series_no: 1, series_of: null, repeat: '', note: '', photo: '', nfe_key: '', items: [], deleted_at: null, ...x })),
       menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Doces feitos em casa, por encomenda.', whatsapp: '(31) 90000-0000', show_prices: true, published: false, ...LOOK, lead_time: '3 dias antes' }],
       menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade', 'Docinhos'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, '', 'Bolos'], ['Brownie clássico', '', 800, 'unidade', 'Bolos', 650]]
         .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, size: '', photo: '', photos: [], sizes: name === 'Bolo de aniversário' ? [{ label: 'P, 10 pessoas', price_cents: 12000 }, { label: 'M, 20 pessoas', price_cents: 21000 }] : [], visible: true, position })),
@@ -243,6 +252,7 @@ export class DemoCrmStore {
     return row;
   }
   async change(table, was, changes) { checkChange(was, this.data[table].find((x) => x.id === was.id), changes); return this.patch(table, was.id, changes); }
+  async addBills(rows) { return this.saveMany('bills', rows); }
   async saveMany(table, rows) { this.data[table] = [...this.data[table].filter((x) => !rows.some((r) => r.id === x.id)), ...rows]; return rows; }
   async savePhoto(blob) { return URL.createObjectURL(blob); }
   async removePhoto(url) { URL.revokeObjectURL(url); }

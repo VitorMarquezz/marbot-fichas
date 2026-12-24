@@ -15,7 +15,7 @@ function usePhoto(store, path) {
 }
 
 /** Foto do modelo combinado com o cliente, no formulário da encomenda. */
-export function PhotoField({ store, path, blob, onPick, onRemove }) {
+export function PhotoField({ store, path, blob, onPick, onRemove, label = 'Foto de referência', alt = 'Modelo combinado com o cliente', hint = 'Opcional. O modelo que o cliente mandou. Fica só na sua conta e não vai para o cardápio.' }) {
   const saved = usePhoto(store, blob ? '' : path);
   const [fresh, setFresh] = useState('');
   const [note, setNote] = useState('');
@@ -38,15 +38,15 @@ export function PhotoField({ store, path, blob, onPick, onRemove }) {
   const has = !!blob || !!path;
   return (
     <div className="field">
-      <span>Foto de referência</span>
+      <span>{label}</span>
       <div className="menu-pick">
-        {url && <div className="menu-photo"><img src={url} alt="Modelo combinado com o cliente" /></div>}
+        {url && <div className="menu-photo"><img src={url} alt={alt} /></div>}
         <div className="menu-pick-actions">
           <label className="btn small">{reading ? 'Abrindo…' : has ? 'Trocar foto' : 'Escolher foto'}<input className="sr-only" type="file" accept="image/*" onChange={pick} disabled={reading} /></label>
           {has && <button type="button" className="btn text" onClick={onRemove}>Tirar foto</button>}
         </div>
       </div>
-      {note || saved.error ? <small className="warn-text" role="alert">{note || saved.error}</small> : <small>Opcional. O modelo que o cliente mandou. Fica só na sua conta e não vai para o cardápio.</small>}
+      {note || saved.error ? <small className="warn-text" role="alert">{note || saved.error}</small> : <small>{hint}</small>}
     </div>
   );
 }

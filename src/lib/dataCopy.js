@@ -33,9 +33,14 @@ export function ordersTable(orders, clients) {
 }
 
 /** Anotações e encomendas. O extrato vai em outra tabela: juntar aqui mostraria o mesmo dinheiro duas vezes. */
-export const moneyTable = ({ orders, cash_entries, clients }) => [
+export const moneyTable = ({ orders, cash_entries, clients, bills }) => [
   ['Data', 'Entrou ou saiu', 'O que foi', 'Tipo', 'Valor'],
-  ...cashFlow(orders, cash_entries || [], clients).reverse().map((x) => [dateBr(x.date), x.kind === 'entrada' ? 'Entrou' : 'Saiu', x.description, x.category, money(x.amount)]),
+  ...cashFlow(orders, cash_entries || [], clients, bills || []).reverse().map((x) => [dateBr(x.date), x.kind === 'entrada' ? 'Entrou' : 'Saiu', x.description, x.category, money(x.amount)]),
+];
+
+export const billsTable = (bills) => [
+  ['Vence em', 'Pagar ou receber', 'O que é', 'Fornecedor', 'Tipo', 'Parcela', 'Valor', 'Pago em', 'Valor pago', 'Observação'],
+  ...bills.filter((b) => !b.deleted_at).sort((a, b) => a.due_date.localeCompare(b.due_date)).map((b) => [dateBr(b.due_date), b.kind === 'pagar' ? 'Pagar' : 'Receber', b.description, b.supplier, b.category, b.series_of ? `${b.series_no} de ${b.series_of}` : '', money(b.amount_cents / 100), dateBr(b.paid_on), b.paid_cents ? money(b.paid_cents / 100) : '', b.note]),
 ];
 
 export function bankTable(lines, categories = []) {
@@ -46,7 +51,7 @@ export function bankTable(lines, categories = []) {
   ];
 }
 
-const WHOLE = ['organizations', 'clients', 'orders', 'cash_entries', 'accounts', 'categories', 'menus', 'menu_items', 'settings'];
+const WHOLE = ['organizations', 'clients', 'orders', 'cash_entries', 'accounts', 'categories', 'bills', 'menus', 'menu_items', 'settings'];
 /** Tudo num arquivo só, do jeito que está guardado. `deleted` são os clientes e encomendas excluídos; `stock`, os itens do estoque e as últimas movimentações. */
 export const wholeCopy = (data, lines, deleted, stock = null, now = new Date()) => JSON.stringify({
   app: 'Fornada', format: 1, made_at: now.toISOString(),

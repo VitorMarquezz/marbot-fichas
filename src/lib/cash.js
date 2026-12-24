@@ -1,5 +1,6 @@
 // Financeiro do Fornada: recebimentos das encomendas + lançamentos feitos à mão (sem tela e sem banco).
 import { CANCELED, orderTotal, receivedOn } from './crm.js';
+import { billsFlow } from './finance/bills.js';
 import { toNum } from './number.js';
 
 const cents = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -18,7 +19,7 @@ export const isCashExpense = (e) => e.kind === 'saida' && String(e.category || '
 export const plainCategory = (e) => (isCashExpense(e) ? e.category.slice(0, -CASH_MARK.length).trim() : e.category);
 
 /** Dinheiro que entrou e saiu, do mais novo para o mais antigo. Saldo a receber não aparece: ainda não entrou. */
-export function cashFlow(orders, entries, clients = []) {
+export function cashFlow(orders, entries, clients = [], bills = []) {
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const out = entries.map((e) => ({ id: e.id, date: e.date, kind: e.kind, description: e.description, category: plainCategory(e), amount: toNum(e.amount), entry: e, ...((e.kind === 'entrada' && e.category === CASH_SALE) || isCashExpense(e) ? { cash: true } : {}) }));
   orders.forEach((o) => {
@@ -32,6 +33,7 @@ export function cashFlow(orders, entries, clients = []) {
     if (o.balance_paid && rest > 0) add(deposit > 0 ? 'Saldo' : 'Pagamento', on.balance, rest);
     if (canceled && toNum(o.refund) > 0) out.push({ id: `${o.id}:Devolução`, date: o.refund_on || o.canceled_on, kind: 'saida', description: `Devolução para ${who}`, category: 'Devoluções', amount: toNum(o.refund), order: o });
   });
+  out.push(...billsFlow(bills)); // só as pagas
   return out.sort((a, b) => b.date.localeCompare(a.date) || a.description.localeCompare(b.description));
 }
 

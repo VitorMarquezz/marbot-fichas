@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
 import { QUOTE, birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, orderBalance, parseDate, salesBetween, shiftMonth, statusOf, topProducts, totalLabel } from '../lib/crm.js';
+import { billAlerts, dueText } from '../lib/finance/bills.js';
 import { SHOP_NAME_MAX, hello, shopName } from '../lib/shop.js';
 import { homePlan } from '../lib/welcome.js';
 import ProgressPanel from './ProgressPanel.jsx';
@@ -10,7 +11,7 @@ const SHORTCUT_ICONS = { quote: IconPlus, orders: IconBag, agenda: IconCalendar,
 
 const br = (n) => String(n).replace('.', ',');
 
-export default function HomeView({ clients, orders, answers, readOnly, openOrder, onGo, organizations, menus, onPatch, openDrawer, nameSkipped, onSkipName }) {
+export default function HomeView({ clients, orders, bills, answers, readOnly, openOrder, onGo, organizations, menus, onPatch, openDrawer, nameSkipped, onSkipName }) {
   const [period, setPeriod] = useState('months');
   const today = isoDate();
   const ym = today.slice(0, 7);
@@ -31,6 +32,8 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
   const org = organizations?.[0]; // banco antigo pode não ter: aí o nome não é pedido
   const name = shopName({ organizations, menus });
   const asking = !!org && !name && !nameSkipped && !readOnly;
+  const due = billAlerts(bills || [], today);
+  const dueNow = [...due.late, ...due.today, ...due.soon];
   const plan = homePlan(answers, orders.length > 0);
   const shortcuts = plan.shortcuts.length > 0 && (
     <section className="shortcuts" aria-labelledby="shortcuts-title">
@@ -74,6 +77,14 @@ export default function HomeView({ clients, orders, answers, readOnly, openOrder
         </section>
       )}
       {orders.length === 0 && !plan.beforeFirstQuote && shortcuts}
+
+      {dueNow.length > 0 && (
+        <section className="bday-note" aria-label="Contas a pagar">
+          <strong>{due.late.length ? 'Contas atrasadas ou para os próximos dias' : 'Contas para os próximos dias'}</strong>
+          <ul>{dueNow.slice(0, 4).map((b) => <li key={b.id}>{b.description}, {money(b.amount_cents / 100)}: {dueText(b, today)}</li>)}</ul>
+          <button className="btn text small" onClick={() => onGo('finance')}>Ver as contas</button>
+        </section>
+      )}
 
       {birthdays.length > 0 && (
         <section className="bday-note" aria-label="Aniversários da semana">

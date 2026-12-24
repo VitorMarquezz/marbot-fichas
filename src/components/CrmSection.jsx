@@ -3,6 +3,7 @@ import AgendaView from './AgendaView.jsx';
 import CancelForm, { CanceledForm } from './CancelForm.jsx';
 import CashView, { EntryForm } from './CashView.jsx';
 import { AccountForm, CategoryForm, SetupForm } from './finance/SetupView.jsx';
+import { BillForm, NoteForm, PayForm } from './finance/Bills.jsx';
 import DataView from './DataView.jsx';
 import ClientsView, { ClientForm } from './ClientsView.jsx';
 import HomeView from './HomeView.jsx';
@@ -13,8 +14,9 @@ import OrdersView from './OrdersView.jsx';
 import ShoppingView from './ShoppingView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
+import { nextBills } from '../lib/finance/bills.js';
 import { shopName } from '../lib/shop.js';
-import { CANCELED, changeNote, changedFields, savedNote, undoChanges } from '../lib/crm.js';
+import { CANCELED, changeNote, changedFields, isoDate, savedNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
 export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName }) {
@@ -80,6 +82,15 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     setData((d) => ({ ...d, [table]: d[table].filter((x) => x.id !== id) }));
     if (table === 'orders' || table === 'clients') setDone({ text: table === 'orders' ? 'Encomenda excluída.' : 'Cliente excluído.', undo: kept && (async () => { await store.restore(table, id); await load(); }) });
   };
+  // contas que se repetem: a próxima vez aparece sozinha. Falhou? Fica para a próxima abertura.
+  const ahead = useRef(false);
+  useEffect(() => {
+    if (!data?.bills || readOnly || ahead.current) return;
+    const rows = nextBills(data.bills, isoDate());
+    if (!rows.length) return;
+    ahead.current = true;
+    store.addBills(rows).then((added) => (added.length ? added.forEach((r) => put('bills', r)) : load())).catch(() => {}).finally(() => { ahead.current = false; });
+  }, [data?.bills, readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); if (!e.offline) onUse('erro-dados'); } };
   const patchOrder = (id, changes) => attempt(async () => {
     const before = data.orders.find((o) => o.id === id);
@@ -140,6 +151,9 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {drawer?.kind === 'canceled' && <CanceledForm {...form} />}
           {drawer?.kind === 'client' && <ClientForm {...form} />}
           {drawer?.kind === 'entry' && <EntryForm {...form} />}
+          {drawer?.kind === 'bill' && <BillForm {...form} />}
+          {drawer?.kind === 'bill_pay' && <PayForm {...form} />}
+          {drawer?.kind === 'bill_note' && <NoteForm {...form} />}
           {drawer?.kind === 'menu' && <MenuForm {...form} />}
           {drawer?.kind === 'menu_look' && <MenuLookForm {...form} />}
           {drawer?.kind === 'menu_item' && <MenuItemForm {...form} />}

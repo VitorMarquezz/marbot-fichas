@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { money } from '../lib/costs.js';
 import { dateBr, isoDate, orderReceived } from '../lib/crm.js';
-import { bankTable, clientsTable, moneyTable, ordersTable, toCsv, wholeCopy } from '../lib/dataCopy.js';
+import { bankTable, billsTable, clientsTable, moneyTable, ordersTable, toCsv, wholeCopy } from '../lib/dataCopy.js';
 import { historyLines } from '../lib/history.js';
 
 const FEW = 8;
@@ -54,6 +54,7 @@ export default function DataView({ store, readOnly, reload, ...data }) {
     ['Encomendas', () => table('encomendas', ordersTable(data.orders, data.clients))],
     ...(data.cash_entries ? [
       ['Dinheiro', () => table('dinheiro', moneyTable(data))],
+      ...(data.bills ? [['Contas', () => table('contas', billsTable(data.bills))]] : []),
       ['Extrato do banco', async () => table('extrato', bankTable(await store.lines(EVER), data.categories))],
     ] : []),
   ];

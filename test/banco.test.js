@@ -574,3 +574,30 @@ test('018: o estoque é a soma das movimentações, sem lançar duas vezes e sem
   await as(A, "insert into stock_items (name, unit) values ('Chocolate', 'g')");
   assert.equal((await stock()).items.length, 2);
 });
+
+test('020: contas a pagar: só quem vê dinheiro alcança, sem repetir a próxima vez nem a mesma nota', async () => {
+  const as = await database();
+  const add = (u, x = {}) => { const r = { kind: 'pagar', description: 'Aluguel', amount_cents: 65000, due_date: '2026-12-26', ...x }; const k = Object.keys(r); return as(u, `insert into bills (${k}) values (${k.map((_, i) => `$${i + 1}`)}) returning *`, Object.values(r)); };
+  const [bill] = await add(A, { series_id: A, repeat: 'mes' });
+  assert.deepEqual([bill.series_no, bill.items, bill.paid_on], [1, [], null]);
+  assert.equal((await as(B, 'select * from bills')).length, 0);
+  assert.equal((await as(B, 'update bills set amount_cents = 1 returning id')).length, 0);
+  await assert.rejects(as(null, 'select * from bills'), /permission denied/);
+  await assert.rejects(as(A, 'delete from bills'), /permission denied/);
+  // dois aparelhos criando a próxima vez: fica uma
+  const next = "insert into bills (kind, description, amount_cents, due_date, series_id, series_no) values ('pagar', 'Aluguel', 65000, '2027-01-26', $1, 2) on conflict (series_id, series_no) do nothing returning id";
+  assert.equal((await as(A, next, [A])).length, 1);
+  assert.equal((await as(A, next, [A])).length, 0);
+  const key = '1'.repeat(44);
+  const [note] = await add(A, { nfe_key: key });
+  await assert.rejects(add(A, { nfe_key: key }), /bills_nfe/);
+  await add(B, { nfe_key: key }); // outra confeitaria pode ter a mesma
+  await as(A, 'update bills set deleted_at = now() where id = $1', [note.id]);
+  await add(A, { nfe_key: key }); // excluiu e trouxe de novo
+  for (const bad of [{ amount_cents: 0 }, { kind: 'x' }, { description: ' ' }, { paid_on: '2026-12-26' }, { repeat: 'dia' }, { nfe_key: '123' }, { photo: `${B}/${A}.jpg` }]) await assert.rejects(add(A, bad), /check|constraint/, JSON.stringify(bad));
+  // a linha do banco tem de ser da mesma empresa
+  await assert.rejects(add(A, { paid_on: '2026-12-26', paid_cents: 1, line_id: B }), /foreign key/);
+  await as.db.exec(`update members set role = 'operador' where user_id = '${A}'`);
+  assert.equal((await as(A, 'select * from bills')).length, 0);
+  await assert.rejects(add(A), /row-level security/);
+});
