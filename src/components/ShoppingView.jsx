@@ -9,8 +9,8 @@ const PERIODS = [[7, '7 dias'], [14, '14 dias'], [30, '30 dias']];
 const NO_STOCK = { items: [], moves: [], done: [] };
 
 /** Compras e estoque: o que as encomendas pedem, o que ela tem e o que falta comprar. */
-export default function ShoppingView({ orders, clients, store, readOnly, openOrder, shop, setShop, loadKitchen, sheetReady, onGo }) {
-  const [tab, setTab] = useState('list');
+export default function ShoppingView({ orders, clients, store, readOnly, openOrder, shop, setShop, loadKitchen, sheetReady, onGo, operator }) {
+  const [tab, setTab] = useState(operator ? 'stock' : 'list'); // a lista de compras usa os preços da planilha, que é de quem calcula
   const [kitchen, setKitchen] = useState(undefined); // undefined = lendo; null = sem planilha
   const [stock, setStock] = useState(null);
   const [sheetError, setSheetError] = useState('');
@@ -43,14 +43,14 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
         </div>
         <button className="btn small" disabled={kitchen === undefined} onClick={() => { loadSheet(true); loadStock(); }}>Atualizar</button>
       </div>
-      <div className="segmented shop-tabs" role="group" aria-label="O que ver">
+      {!operator && <div className="segmented shop-tabs" role="group" aria-label="O que ver">
         <button className={tab === 'list' ? 'on' : ''} aria-pressed={tab === 'list'} onClick={() => setTab('list')}>Lista de compras</button>
         <button className={tab === 'stock' ? 'on' : ''} aria-pressed={tab === 'stock'} onClick={() => setTab('stock')}>Estoque</button>
-      </div>
+      </div>}
 
       {kitchen === undefined && <section className="panel"><p className="muted small"><span className="spinner" aria-hidden="true" /> Lendo as receitas da planilha…</p></section>}
       {sheetError && <div className="callout bad" role="alert"><p>{sheetError}</p></div>}
-      {kitchen === null && !sheetError && (
+      {kitchen === null && !sheetError && !operator && (
         <section className="panel">
           <p><strong>Falta conectar a planilha.</strong> A lista é feita com as receitas e os ingredientes que estão nela.</p>
           <button className="btn small primary" onClick={() => onGo('sheet')}>Ir para Minhas receitas</button>

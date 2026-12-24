@@ -25,7 +25,7 @@ const PATIENCE = 60_000;
 
 const SCREENS = {
   home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', shopping: 'Compras e estoque', finance: 'Dinheiro',
-  sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados',
+  sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados', team: 'Equipe', install: 'Instalar o app',
 };
 const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', review: 'Revisão', publish: 'guardando a receita', done: 'Pronto' };
 

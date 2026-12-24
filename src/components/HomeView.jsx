@@ -4,6 +4,7 @@ import { QUOTE, birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, ord
 import { billAlerts, dueText } from '../lib/finance/bills.js';
 import { SHOP_NAME_MAX, hello, shopName } from '../lib/shop.js';
 import { homePlan } from '../lib/welcome.js';
+import { InviteCard } from './TeamView.jsx';
 import ProgressPanel from './ProgressPanel.jsx';
 import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconPlus, IconSheet, IconUsers, IconWallet } from './Icons.jsx';
 
@@ -11,7 +12,7 @@ const SHORTCUT_ICONS = { quote: IconPlus, orders: IconBag, agenda: IconCalendar,
 
 const br = (n) => String(n).replace('.', ',');
 
-export default function HomeView({ clients, orders, bills, answers, readOnly, openOrder, onGo, organizations, menus, onPatch, openDrawer, nameSkipped, onSkipName }) {
+export default function HomeView({ clients, orders, bills, answers, readOnly, openOrder, onGo, organizations, menus, onPatch, openDrawer, nameSkipped, onSkipName, invites, store, reload, onJoined }) {
   const [period, setPeriod] = useState('months');
   const today = isoDate();
   const ym = today.slice(0, 7);
@@ -62,8 +63,10 @@ export default function HomeView({ clients, orders, bills, answers, readOnly, op
           <p className="muted small">{new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' }).replace(/^./, (c) => c.toUpperCase())}</p>
           {org && !asking && <button className="btn text shop-edit" onClick={() => openDrawer('setup', {})} disabled={readOnly}>{name ? 'Mudar nome' : 'Dizer o nome da confeitaria'}</button>}
         </div>
-        {orders.length > 0 && <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Novo orçamento</button>}
+        {orders.length > 0 && <button className="btn small primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Novo orçamento</button>}
       </div>
+
+      <InviteCard invites={invites} store={store} reload={reload} onJoined={onJoined} />
 
       {asking && <AskName onSave={(v) => onPatch('organizations', org.id, { name: v })} onSkip={onSkipName} />}
 
@@ -73,7 +76,7 @@ export default function HomeView({ clients, orders, bills, answers, readOnly, op
         <section className="panel first-step" aria-label="Por onde começar">
           <h2 className="section-title">Comece pelo seu primeiro orçamento</h2>
           <p>Anote o cliente, os produtos e a data. Quando o cliente aprovar, o orçamento vira encomenda, e esta tela passa a mostrar suas vendas e o que falta receber.</p>
-          <button className="btn primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Fazer o primeiro orçamento</button>
+          <button className="btn primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Fazer o primeiro orçamento</button>
         </section>
       )}
       {orders.length === 0 && !plan.beforeFirstQuote && shortcuts}

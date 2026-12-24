@@ -400,3 +400,27 @@
 .report .group > *, .report tfoot tr > * { font-weight: 700; border-top: 1px solid var(--line); }
 .report tbody td:first-child { padding-left: 14px; color: var(--ink-2); }
 .report .pos { color: var(--ok); } .report .neg { color: var(--bad); }
+
+/* ---------- avisos, equipe, produção e instalação ---------- */
+.bell { position: relative; flex: none; }
+.bell .icon-btn { position: relative; }
+.bell-count { position: absolute; top: -2px; right: -2px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--bad); color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
+.bell-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 42; width: min(360px, calc(100vw - 32px)); max-height: min(70vh, 520px); overflow-y: auto; padding: 14px 16px; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: 0 20px 50px -20px rgba(35, 37, 59, 0.5); }
+.bell-panel header { display: flex; justify-content: space-between; align-items: center; }
+.bell-panel h2 { margin: 0; font-size: 17px; }
+.bell-panel ul { margin: 8px 0; padding: 0; list-style: none; }
+.bell-panel li + li { border-top: 1px solid var(--line); }
+.bell-panel li button { width: 100%; min-height: 44px; padding: 10px 4px; border: none; background: none; color: var(--ink); font: inherit; font-size: 14px; text-align: left; overflow-wrap: anywhere; cursor: pointer; }
+.bell-panel li button:hover { color: var(--brand); }
+.bell-panel .toggle { min-height: 44px; }
+.team-form { display: grid; gap: 14px; justify-items: start; max-width: 560px; }
+.team-form .field, .team-form fieldset { width: 100%; }
+.team-role { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; cursor: pointer; }
+.team-role small { display: block; color: var(--ink-2); }
+.team-role input { margin-top: 4px; }
+.team-mail { min-width: 0; overflow-wrap: anywhere; }
+.team-mail small { display: block; }
+.work-day { margin-bottom: 22px; }
+.work-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; align-items: start; }
+.order-card.waiting { border-style: dashed; background: var(--bg); box-shadow: none; }
+.install-steps { margin: 0; padding-left: 22px; line-height: 1.7; }

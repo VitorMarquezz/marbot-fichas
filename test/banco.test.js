@@ -36,8 +36,8 @@ async function emptyDb() {
   await db.exec(`
     create role anon; create role authenticated; create role service_role bypassrls;
     create schema auth; grant usage on schema auth to anon, authenticated;
-    create table auth.users (id uuid primary key);
-    insert into auth.users values ('${A}'), ('${B}');
+    create table auth.users (id uuid primary key, email text, email_confirmed_at timestamptz default now());
+    insert into auth.users values ('${A}', 'a@x.com'), ('${B}', 'B@x.com');
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.uid', true), '')::uuid $$;
     -- o pedaço do Storage do Supabase que as migrações usam
     create schema storage; grant usage on schema storage to anon, authenticated;
@@ -600,4 +600,51 @@ test('020: contas a pagar: só quem vê dinheiro alcança, sem repetir a próxim
   await as.db.exec(`update members set role = 'operador' where user_id = '${A}'`);
   assert.equal((await as(A, 'select * from bills')).length, 0);
   await assert.rejects(add(A), /row-level security/);
+});
+
+test('021: equipe: convite só para o dono do e-mail, papel de produção sem dinheiro, e sair devolve uma confeitaria vazia', async () => {
+  const as = await database();
+  const team = async (u) => (await as(u, 'select team() as t'))[0].t;
+  const mine = async (u) => (await as(u, 'select my_invites() as t'))[0].t;
+  const invite = (u, email, role = 'operador') => as(u, 'select invite_member($1, $2)', [email, role]);
+  const answer = (u, id, yes = true) => as(u, 'select answer_invite($1, $2)', [id, yes]);
+  assert.equal((await team(A)).role, 'dono');
+  await assert.rejects(invite(A, 'a@x.com'), /já está/);
+  await assert.rejects(invite(A, 'errado'), /check/);
+  await assert.rejects(invite(A, 'b@x.com', 'dono'), /Papel/);
+  await invite(A, ' B@X.com ');
+  await invite(A, 'b@x.com'); // de novo: continua um só
+  assert.equal((await team(A)).invites.length, 1);
+  assert.equal((await mine(A)).length, 0);
+  const [inv] = await mine(B);
+  await assert.rejects(answer(A, inv.id), /não vale/);
+  await as.db.exec(`update auth.users set email_confirmed_at = null where id = '${B}'`);
+  await assert.rejects(answer(B, inv.id), /não vale/);
+  await as.db.exec(`update auth.users set email_confirmed_at = now() where id = '${B}'`);
+  // quem já tem dados não perde nada
+  const [own] = await as(B, "insert into clients (name) values ('Cliente de B') returning id");
+  await assert.rejects(answer(B, inv.id), /outro e-mail/);
+  assert.equal((await as(B, 'select * from clients')).length, 1);
+  await as.db.exec(`delete from clients where id = '${own.id}'`);
+  const orgs = async () => (await as.db.query('select count(*)::int n from organizations')).rows[0].n;
+  await answer(B, inv.id);
+  assert.equal(await orgs(), 1);
+  assert.deepEqual([(await team(B)).role, (await team(B)).members, (await team(A)).members.length], ['operador', [], 2]);
+  // o que a produção anota fica no nome do dono, e os valores não aparecem
+  const [c] = await as(B, "insert into clients (name) values ('Ana') returning *");
+  assert.equal(c.owner, A);
+  await as(A, "insert into orders (client_id, due_date, status, items) values ($1, '2026-12-26', 'confirmada', '[{\"name\":\"Bolo\",\"qty\":1,\"price\":90}]')", [c.id]);
+  assert.equal((await as(B, 'select * from orders')).length, 0);
+  const [{ work_orders: w }] = await as(B, 'select work_orders()');
+  assert.deepEqual(w.items, [{ name: 'Bolo', qty: 1 }]);
+  await as(B, "select work_order_status($1, 'pronta')", [w.id]);
+  // só o dono mexe na equipe
+  for (const q of [`invite_member('c@x.com', 'gerente')`, `set_member_role('${B}', 'gerente')`, `remove_member('${A}')`]) await assert.rejects(as(B, `select ${q}`), /Só quem é dono/);
+  await assert.rejects(as(A, `select remove_member('${A}')`), /dono não pode/);
+  await as(A, `select set_member_role('${B}', 'financeiro')`);
+  assert.equal((await as(B, 'select * from orders')).length, 1);
+  await as(B, `select remove_member('${B}')`);
+  assert.deepEqual([(await team(B)).role, (await as(B, 'select * from clients')).length, (await as(A, 'select * from clients')).length], ['dono', 0, 1]);
+  for (const q of ['select * from team_invites', "insert into team_invites (email, role) values ('z@x.com', 'gerente')", 'select my_email()', 'select owner_org()']) await assert.rejects(as(A, q), /permission denied/);
+  await assert.rejects(as(null, 'select team()'), /permission denied/);
 });

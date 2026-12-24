@@ -21,11 +21,15 @@ import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
 import { nameSkipped, sendUse, sheetLink, supabase } from './lib/account.js';
 import { context, whyOff } from './lib/assistant.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
+import { readDrafts } from './lib/drafts.js';
+import { OPERATOR_VIEWS, isOperator } from './lib/team.js';
+import InstallView from './components/InstallView.jsx';
+import NoticeBell from './components/NoticeBell.jsx';
 import { createUsage } from './lib/usage.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 import Welcome, { useWelcome } from './components/Welcome.jsx';
 
-const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'shopping', 'data'];
+const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'shopping', 'data', 'team'];
 
 const SHEET_VIEWS = ['sheet', 'ingredients', 'params']; // telas que leem a planilha
 
@@ -73,6 +77,11 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [helpOpen, setHelpOpen] = useState(false); // chat de ajuda; fechar descarta a conversa
   const [shop, setShop] = useState(''); // nome da confeitaria, para a saudação
   const [skippedName, setSkippedName] = useState(() => nameSkipped.read(account));
+  const [notices, setNotices] = useState([]);
+  const [team, setTeam] = useState(null);
+  const [joined, setJoined] = useState(0); // entrou ou saiu de uma equipe: tudo é lido de novo
+  const [openAt, setOpenAt] = useState(null); // aviso aberto pelo sino: { stage, n }
+  const [leaving, setLeaving] = useState(0); // orçamentos que se perderiam ao sair
   const attempt = useRef({}); // onde a última tentativa de gravação parou (evita ficha duplicada ao tentar de novo)
 
   const searching = useRef(false);
@@ -104,6 +113,10 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   }, [use]);
   const welcome = useWelcome({ account, demo, offline });
   useEffect(() => { if (!crm && isCrm) setView('sheet'); }, [crm, isCrm]);
+
+  const operator = !!crm && isOperator(team);
+  useEffect(() => { if (operator && !OPERATOR_VIEWS.includes(view)) setView('home'); }, [operator, view]);
+  useEffect(() => { setNotices([]); setTeam(null); }, [crm]);
 
   useEffect(() => onOfflineChange(setOfflineState), []);
   useEffect(() => { setCatalog(null); recipeCache.current = { at: 0, list: [] }; }, [client]); // outra planilha, ou saiu da demonstração
@@ -353,7 +366,18 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     save({ ...settings, demo: false });
   }
 
-  const go = (k) => { recipeCache.current.at = 0; setOpenRecipe(null); setView(k); setMenuOpen(false); window.scrollTo(0, 0); };
+  /** Sair apaga o que está só neste aparelho: antes, avisa se há orçamento esperando a internet. */
+  function askSignOut() {
+    const n = readDrafts(account.id).length;
+    if (!n) { onSignOut(); return; }
+    setMenuOpen(false);
+    setLeaving(n);
+    window.scrollTo(0, 0);
+  }
+
+  const go = (k) => {
+    setOpenAt(null);
+    recipeCache.current.at = 0; setOpenRecipe(null); setView(k); setMenuOpen(false); window.scrollTo(0, 0); };
 
   /** Abre Minhas receitas na receita que acabou de ser guardada. */
   function seeRecipe(edit) {
@@ -404,7 +428,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
 
   return (
     <div className="app">
-      <Sidebar view={view} crm={!!crm} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={onSignOut} onSignIn={onSignIn} />
+      <Sidebar view={view} crm={!!crm} operator={operator} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={askSignOut} onSignIn={onSignIn} />
       <div className="content">
       <header className="topbar">
         <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><IconMenu /></button>
@@ -417,12 +441,20 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
             </>
           ) : (
             <>
-              {offline && <span className="status off" title="Sem internet: mostrando a cópia salva neste computador">Offline · só leitura</span>}
-              <span className={`status ${sheetsOk ? 'ok' : 'off'}`}>{sheetsOk ? (catalog?.title || 'Planilha conectada') : 'Planilha desconectada'}</span>
+              {offline && <span className="status off" title="Sem internet: mostrando a cópia salva neste aparelho">Sem internet</span>}
+              {!operator && !offline && <span className={`status ${sheetsOk ? 'ok' : 'off'}`}>{sheetsOk ? (catalog?.title || 'Planilha conectada') : 'Planilha desconectada'}</span>}
             </>
           )}
         </div>
+        {crm && !operator && <NoticeBell list={notices} onOpen={(n) => { go(n.view); if (n.stage) setOpenAt({ stage: n.stage, n: Date.now() }); }} />}
       </header>
+
+      {leaving > 0 && (
+        <div className="callout bad created-note" role="alert">
+          <div><p><strong>{leaving === 1 ? 'Há 1 orçamento' : `Há ${leaving} orçamentos`} só neste aparelho.</strong> Se você sair agora, {leaving === 1 ? 'ele se perde' : 'eles se perdem'}. Com internet, {leaving === 1 ? 'ele vai' : 'eles vão'} para a sua conta em Encomendas.</p>
+            <div className="inline"><button className="btn small primary" onClick={() => setLeaving(0)}>Ficar</button><button className="btn small ghost" onClick={onSignOut}>Sair e perder</button></div></div>
+        </div>
+      )}
 
       {created && !demo && (
         <div className="callout good created-note" role="status">
@@ -432,10 +464,12 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       )}
       {readOnly && (
         <div className="offline-bar" role="status">
-          Sem internet: você está vendo a cópia salva neste computador. Dá para consultar tudo, mas as mudanças ficam bloqueadas até a conexão voltar.
+          Sem internet: você está vendo a cópia salva neste computador. {crm && !operator ? 'Dá para consultar tudo e anotar orçamentos novos. As outras mudanças voltam com a conexão.' : 'Dá para consultar tudo. As mudanças voltam com a conexão.'}
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : account.id} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} onTeam={setTeam} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
+
+      {view === 'install' && <InstallView />}
 
       {SHEET_VIEWS.includes(view) && (
         <main className="main">
@@ -544,7 +578,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       </main>
       </>)}
       </div>
-      <BottomNav view={view} crm={!!crm} onGo={go} onMenu={() => setMenuOpen(true)} />
+      <BottomNav view={view} crm={!!crm} operator={operator} onGo={go} onMenu={() => setMenuOpen(true)} />
       <button className="help-open" aria-label="Abrir a ajuda" title="Tirar dúvidas" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={28} height={28} /><span aria-hidden="true">?</span></button>
       {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
     </div>

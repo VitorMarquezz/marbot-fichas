@@ -8,7 +8,7 @@ import { IconPencil, IconPlus } from './Icons.jsx';
 const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage }) {
+export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -39,7 +39,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
       </div>
     );
   };
-  const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />;
+  const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} dropDraft={dropDraft} />;
 
   return (
     <div className="browser">
@@ -50,7 +50,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
         </div>
         <div className="browser-tools">
           <label className="search"><span className="sr-only">Buscar encomenda</span><input type="search" placeholder="Cliente ou produto" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-          <button className="btn small primary" onClick={() => openOrder()} disabled={readOnly}><IconPlus width={16} height={16} /> Novo orçamento</button>
+          <button className="btn small primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Novo orçamento</button>
         </div>
       </div>
       <div className="segmented stage-tabs" role="radiogroup" aria-label="Etapa">
@@ -85,7 +85,8 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
 /** No celular, os botões da pergunta podiam ficar atrás da barra de baixo. */
 const showAsk = (el) => el?.scrollIntoView({ block: 'center' });
 
-export function OrderCard({ o, client, store, readOnly, openOrder, openCancel, openClient, patchOrder }) {
+export function OrderCard({ o, client, store, readOnly, openOrder, openCancel, openClient, patchOrder, dropDraft }) {
+  const [dropping, setDropping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false); // entregou: o cliente pagou o que faltava?
   const status = statusOf(o);
@@ -97,6 +98,17 @@ export function OrderCard({ o, client, store, readOnly, openOrder, openCancel, o
   const message = orderMessage(o, client?.name);
   const wa = whatsappLink(client?.whatsapp, message.text);
   const change = async (x) => { setBusy(true); await patchOrder(o.id, x); setBusy(false); setAsking(false); };
+  if (o.waiting) { // anotado sem internet: só dá para ver ou tirar
+    return (
+      <article className="order-card waiting">
+        <header><strong>{client?.name || 'Cliente'}</strong><span className="pill">Esperando internet</span></header>
+        <p className="small">{dateBr(o.due_date)}{o.due_time && ` às ${o.due_time}`} · {o.delivery ? 'Entrega' : 'Retirada'}</p>
+        <ul>{o.items.map((i, k) => <li key={k}>{String(i.qty).replace('.', ',')} × {i.name}</li>)}</ul>
+        {o.problem ? <p className="warn-text small">Não foi enviado: {o.problem}</p> : <p className="muted small">Está só neste aparelho. Vai para a sua conta quando a internet voltar.</p>}
+        {dropDraft && (dropping ? <div className="inline"><button className="btn small ghost" onClick={() => setDropping(false)}>Não</button><button className="btn small danger" onClick={() => dropDraft(o.id)}>Tirar deste aparelho</button></div> : <button className="btn text small" onClick={() => setDropping(true)}>Tirar</button>)}
+      </article>
+    );
+  }
   return (
     <article className={`order-card s-${o.status}`}>
       <header>

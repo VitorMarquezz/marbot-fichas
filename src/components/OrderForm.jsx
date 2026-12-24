@@ -15,8 +15,9 @@ const cash = (n) => (n ? (Math.round(n * 100) / 100 === Number(n) ? Number(n).to
 const priceIn = (i, quote) => (isUnpriced(i) || (quote && !Number(i.price)) ? '' : Number(i.price) === 0 ? '0' : cash(i.price));
 const LINE = { name: '', qty: '', price: '' };
 
-export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, store, onSave, onRemove, onCancelOrder, onClose }) {
+export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, store, onSave, onDraft, onRemove, onCancelOrder, onClose }) {
   const isNew = !row.id;
+  const away = isNew && !!onDraft; // sem internet: só orçamento novo, guardado neste aparelho
   const products = useMemo(() => new Map(productOptions(orders, menu_items, recipes).map((p) => [p.name, p])), [orders, menu_items, recipes]);
   // dois clientes com o mesmo nome se distinguem pelo WhatsApp
   const label = (c) => (clients.some((x) => x.id !== c.id && norm(x.name) === norm(c.name)) ? `${c.name} · ${c.whatsapp || c.id.slice(0, 4)}` : c.name);
@@ -24,7 +25,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
   const [who, setWho] = useState(start ? label(start) : '');
   const [phone, setPhone] = useState('');
   const [newId] = useState(() => crypto.randomUUID()); // cliente criado junto: salvar de novo não duplica
-  const [f, setF] = useState(() => ({
+  const [filled, setF] = useState(() => ({
     id: row.id || crypto.randomUUID(),
     status: row.status || QUOTE.id, // tudo começa como orçamento; a aprovação do cliente é que vira encomenda
     due_date: row.due_date ?? '', // em branco de propósito: com o dia de hoje já escrito, passava sem conferir
@@ -40,7 +41,8 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
     notes: row.notes || '',
     ...(row.id && row.photo !== undefined && { photo: row.photo }),
   }));
-  const [first] = useState(() => JSON.stringify(f));
+  const f = away ? { ...filled, status: QUOTE.id } : filled;
+  const [first] = useState(() => JSON.stringify(filled));
   const [blob, setBlob] = useState(null); // foto nova, enviada só ao salvar
   const patch = (x) => setF((old) => ({ ...old, ...x }));
   const set = (k) => (e) => patch({ [k]: e.target.value });
@@ -76,12 +78,14 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
     const problem = orderProblem(o);
     if (problem) throw new Error(problem);
     let clientId = client?.id;
+    let added = null;
     if (!clientId) {
       const fresh = { id: newId, name: who.trim(), whatsapp: phone.trim(), address: o.address, birth_day: null, birth_month: null, allergies: '', preferences: '' };
       const wrong = clientProblem(fresh);
       if (wrong) throw new Error(wrong);
-      clientId = (await onSave('clients', fresh)).id;
+      if (away) { added = fresh; clientId = fresh.id; } else clientId = (await onSave('clients', fresh)).id;
     }
+    if (away) { onDraft({ client: added, order: { ...o, status: QUOTE.id, deposit: 0, balance_paid: false, client_id: clientId } }); return true; }
     // encomenda que já existe: só vai o que a pessoa mudou aqui; o resto pode ter mudado em outro aparelho
     const was = !isNew && { ...row, status: row.approved ? QUOTE.id : row.status };
     const photo = blob && await store.savePhoto(blob, 'encomendas');
@@ -122,6 +126,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
 
   return (
     <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} closeText="Voltar" onSave={() => save()} dirty={changed || !!phone.trim() || !!blob} question={pricing && askPrice} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={`${paid > 0 ? `Excluir tira do Dinheiro os ${money(paid)} que o cliente pagou. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}${'deleted_at' in row ? ' Dá para recuperar depois, em Meus dados.' : ''}`}>
+      {away && <p className="limit-note small">Sem internet, o orçamento fica guardado neste aparelho e vai para a sua conta quando a conexão voltar. A foto e a aprovação ficam para depois.</p>}
       {row.approved && <p className="limit-note small">Confira a data e os produtos. Se o cliente já pagou o sinal, anote aqui embaixo.</p>}
       {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior para um orçamento novo. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
       <div className="field">
@@ -171,7 +176,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         </div>
       )}
 
-      {canQuote && (
+      {canQuote && !away && (
         <div className="field approved-ask">
           <span>O cliente já aprovou?</span>
           <div className="segmented" role="radiogroup" aria-label="O cliente já aprovou?">
@@ -197,7 +202,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         ))}
       </div>}
       <label className="field"><span>Observações</span><textarea rows={2} value={f.notes} onChange={set('notes')} placeholder="Ex.: tema, escrita no bolo, cor" /></label>
-      <PhotoField store={store} path={f.photo || ''} blob={blob} onPick={setBlob} onRemove={() => { setBlob(null); if (f.photo) patch({ photo: '' }); }} />
+      {!away && <PhotoField store={store} path={f.photo || ''} blob={blob} onPick={setBlob} onRemove={() => { setBlob(null); if (f.photo) patch({ photo: '' }); }} />}
       {canCancel && <button type="button" className="btn small" disabled={changed || !!blob} onClick={() => onCancelOrder(row)}>{row.status === QUOTE.id ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
       {canCancel && changed && <small className="muted">{row.status === QUOTE.id ? 'Para encerrar o orçamento' : 'Para cancelar a encomenda'}, salve antes o que você mudou.</small>}
     </FormDrawer>

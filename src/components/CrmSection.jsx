@@ -11,15 +11,20 @@ import MenuLookForm from './MenuLookForm.jsx';
 import MenuView, { MenuForm, MenuItemForm } from './MenuView.jsx';
 import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
+import TeamView from './TeamView.jsx';
+import WorkView from './WorkView.jsx';
 import ShoppingView from './ShoppingView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
+import { addDraft, dropDraft, readDrafts, sendDrafts, withDrafts } from '../lib/drafts.js';
+import { notices } from '../lib/notices.js';
+import { isOperator } from '../lib/team.js';
 import { nextBills } from '../lib/finance/bills.js';
 import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, isoDate, savedNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onJoined, openAt }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
@@ -58,7 +63,31 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     };
   }, [load]);
 
-  const agenda = useGoogleAgenda({ store, data, readOnly });
+  const operator = isOperator(data?.team);
+  const agenda = useGoogleAgenda({ store, data, readOnly: readOnly || operator }); // a lista da produção é outra: não pode mexer na agenda de ninguém
+
+  // orçamentos anotados sem internet: aparecem na hora e são enviados quando a conexão volta
+  const [drafts, setDrafts] = useState(() => (store.demo ? [] : readDrafts(store.userId)));
+  const [refused, setRefused] = useState({});
+  const sending = useRef(false);
+  const saveDraft = (draft) => {
+    // cliente que também nasceu sem internet, em outro orçamento: vai junto, para um não depender do outro
+    if (!draft.client) draft = { ...draft, client: drafts.find((d) => d.client?.id === draft.order.client_id)?.client || null };
+    setDrafts(addDraft(store.userId, draft)); setDone({ text: 'Orçamento guardado neste aparelho. Ele vai para a sua conta quando a internet voltar.' }); };
+  const dropOne = (id) => setDrafts(dropDraft(store.userId, id));
+  useEffect(() => {
+    if (readOnly || !drafts.length || sending.current || !data) return;
+    if (drafts.every((d) => refused[d.order.id])) return; // já recusados: não insiste sozinho
+    sending.current = true;
+    sendDrafts(store.userId, (d) => store.sendDraft(d)).then(async ({ sent, failed }) => {
+      if (sent.length) { await load(); setDone({ text: sent.length === 1 ? 'O orçamento anotado sem internet foi enviado.' : `${sent.length} orçamentos anotados sem internet foram enviados.` }); }
+      setRefused(failed);
+      setDrafts(readDrafts(store.userId));
+    }).finally(() => { sending.current = false; });
+  }, [readOnly, drafts, data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (data) onTeam(data.team); }, [data?.team]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (data) onNotices(operator ? [] : notices(data)); }, [data, operator, onNotices]);
 
   const put = (table, row) => { writes.current++; setData((d) => ({ ...d, [table]: [...d[table].filter((x) => x.id !== row.id), row] })); };
   /**
@@ -108,6 +137,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const saveSettings = (s) => attempt(async () => { await store.saveSettings(s); writes.current++; setData((d) => ({ ...d, settings: s })); });
 
   const openOrder = (row = {}) => {
+    if (row.waiting) { setStartStage(row.status); onGo('orders'); return; }
     setDone(null);
     setDrawer({ kind: row.id && row.status === CANCELED.id ? 'canceled' : 'order', row });
     loadRecipes?.().then(setRecipes).catch(() => { /* sem as receitas, o orçamento sugere o cardápio e o que já vendeu */ });
@@ -116,8 +146,9 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const openClient = (row = {}) => setDrawer({ kind: 'client', row });
   const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
   const openDrawer = (kind, row) => setDrawer({ kind, row });
-  const shared = { ...data, store, readOnly, openOrder, openCancel, openClient, patchOrder };
-  const form = { ...data, store, row: drawer?.row, onSave: save, onSaveMany: saveMany, onPatch: patch, onArchive: archive, onRemove: remove, onClose: () => setDrawer(null) };
+  const seen = data ? { ...data, ...withDrafts(data, drafts, refused) } : {};
+  const shared = { ...seen, dropDraft: dropOne, store, readOnly, openOrder, openCancel, openClient, patchOrder };
+  const form = { ...data, clients: readOnly ? seen.clients : data?.clients, store, onDraft: readOnly ? saveDraft : null, row: drawer?.row, onSave: save, onSaveMany: saveMany, onPatch: patch, onArchive: archive, onRemove: remove, onClose: () => setDrawer(null) };
 
   return (
     <main className="main">
@@ -131,12 +162,14 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
       {!data && !error && <section className="panel browser-empty"><span className="spinner" aria-hidden="true" /> Carregando…</section>}
       {data && (
         <>
-          {view === 'home' && <HomeView {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { setStartStage(stage); onGo(v); }} />}
+          {operator && view === 'home' && <WorkView {...data} store={store} readOnly={readOnly} reload={load} onJoined={onJoined} onStatus={(id, status) => attempt(async () => { await store.workStatus(id, status); put('orders', { ...data.orders.find((o) => o.id === id), status }); })} />}
+          {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
+          {!operator && view === 'home' && <HomeView reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
-          {view === 'orders' && <OrdersView {...shared} startStage={startStage} />}
-          {view === 'clients' && <ClientsView {...shared} />}
+          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} startStage={openAt?.stage || startStage} />}
+          {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
-          {view === 'shopping' && <ShoppingView {...shared} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} />}
+          {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {done && (

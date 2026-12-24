@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -34,6 +35,24 @@ function publicPages() {
   };
 }
 
+/** Diz ao sw.js quais arquivos guardar para abrir sem internet. A versão muda quando qualquer um deles muda. */
+function offlineFiles() {
+  let dir = 'dist-web';
+  let files = [];
+  return {
+    name: 'offline-files',
+    apply: 'build',
+    configResolved(c) { dir = c.build.outDir; },
+    writeBundle(_, bundle) { files = Object.keys(bundle).filter((f) => /^assets\/.*\.(js|css|svg)$/.test(f)).sort(); },
+    closeBundle() {
+      const path = `${dir}/sw.js`;
+      if (!files.length || !existsSync(path)) return;
+      const version = createHash('sha256').update(files.join()).digest('hex').slice(0, 10);
+      writeFileSync(path, readFileSync(path, 'utf8').replace("const VERSION = 'dev';", `const VERSION = '${version}';`).replace('const ASSETS = [];', `const ASSETS = ${JSON.stringify(files)};`));
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const key = (loadEnv(mode, process.cwd(), 'VITE_').VITE_SUPABASE_KEY || '').trim();
   const role = key.split('.').length === 3 ? JSON.parse(Buffer.from(key.split('.')[1], 'base64url')).role : '';
@@ -41,7 +60,7 @@ export default defineConfig(({ mode }) => {
     throw new Error('VITE_SUPABASE_KEY está com a chave secreta, que dá acesso a todas as contas. Use a chave publicável (sb_publishable_…).');
   }
   return {
-    plugins: [react(), mode === 'web' ? publicPages() : googleClient(mode)],
+    plugins: [react(), ...(mode === 'web' ? [publicPages(), offlineFiles()] : [googleClient(mode)])],
     base: './',
     envPrefix: PUBLIC,
     server: { port: 5173, strictPort: true },

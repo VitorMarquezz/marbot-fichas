@@ -3,6 +3,7 @@ import { DEFAULT_CRM_SETTINGS, changedFields, isoDate, sameValue } from './crm.j
 import { missingCategories } from './finance/base.js';
 import { balanceAt, markDuplicates } from './finance/statement.js';
 import { LOOK } from './menuLook.js';
+import { isOperator } from './team.js';
 import { assertOnline, cacheGet, cacheSet, isNetworkError, setOffline } from './net.js';
 
 const PAGE = 1000; // máximo de linhas que o Supabase devolve por pedido
@@ -40,13 +41,15 @@ export class CrmStore {
     // banco de uma versão anterior, ainda sem a tabela: só o Financeiro avisa, o resto continua funcionando
     const newer = (table) => this.all(table).catch((e) => { if (e.outdated) return null; throw e; });
     try {
+      const older = (e) => { if (e.outdated) return null; throw e; };
+      const [team, invites] = await Promise.all([this.run(this.db.rpc('team')).catch(older), this.run(this.db.rpc('my_invites')).catch(older)]);
       const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills] = await Promise.all([
         this.all('clients'),
-        this.all('orders'),
+        isOperator(team) ? this.run(this.db.rpc('work_orders')) : this.all('orders'), // a produção recebe as encomendas sem os valores
         this.run(this.db.from('crm_settings').select('*').maybeSingle()),
         ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills'].map(newer),
       ]);
-      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
+      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
       cacheSet(this.cacheKey, data);
       return data;
     } catch (e) {
@@ -104,6 +107,24 @@ export class CrmStore {
   async restore(table, id) { assertOnline(); await this.run(this.db.rpc('restore_record', { p_table: table, p_id: id })); }
   async purge(table, id) { assertOnline(); await this.run(this.db.rpc('purge_record', { p_table: table, p_id: id })); }
   history() { return this.run(this.db.from('audit_log').select('id, entity, entity_id, action, before, after, created_at').in('entity', ['clients', 'orders']).order('id', { ascending: false }).limit(60)); }
+
+  // ---------- equipe (migração 021) ----------
+  async rpc(name, args) { assertOnline(); return this.run(this.db.rpc(name, args)); }
+  inviteMember(email, role) { return this.rpc('invite_member', { p_email: email, p_role: role }); }
+  cancelInvite(id) { return this.rpc('cancel_invite', { p_id: id }); }
+  setMemberRole(user, role) { return this.rpc('set_member_role', { p_user: user, p_role: role }); }
+  removeMember(user) { return this.rpc('remove_member', { p_user: user }); }
+  leaveTeam() { return this.removeMember(this.userId); }
+  answerInvite(id, accept) { return this.rpc('answer_invite', { p_id: id, p_accept: accept }); }
+  workStatus(id, status) { return this.rpc('work_order_status', { p_id: id, p_status: status }); }
+
+  /** Orçamento anotado sem internet. Se já tinha chegado (a resposta é que se perdeu), nada é gravado por cima. */
+  async sendDraft({ client, order }) {
+    assertOnline();
+    const once = { onConflict: 'id', ignoreDuplicates: true };
+    if (client) await this.run(this.db.from('clients').upsert(client, once));
+    await this.run(this.db.from('orders').upsert(order, once));
+  }
 
   // ---------- estoque (migração 018) ----------
   /** @returns {Promise<{items:object[], moves:object[], done:string[]}>} */
@@ -243,7 +264,14 @@ export class DemoCrmStore {
     this.data.statement_imports = this.data.statement_imports.filter((i) => i.id !== id);
     this.data.bank_lines = this.data.bank_lines.filter((l) => l.import_id !== id);
   }
-  async load() { return structuredClone(this.data); }
+  team = { org: 'Doceria Exemplo', role: 'dono', members: [{ user_id: 'u', email: 'voce@exemplo.com', role: 'dono', me: true }, { user_id: 'v', email: 'ajudante@exemplo.com', role: 'operador', me: false }], invites: [] };
+  async load() { return { ...structuredClone(this.data), team: structuredClone(this.team), invites: [] }; }
+  async inviteMember(email, role) { this.team.invites = [...this.team.invites.filter((i) => i.email !== email), { id: crypto.randomUUID(), email, role, created_at: new Date().toISOString() }]; }
+  async cancelInvite(id) { this.team.invites = this.team.invites.filter((i) => i.id !== id); }
+  async setMemberRole(user, role) { this.team.members.find((m) => m.user_id === user).role = role; }
+  async removeMember(user) { this.team.members = this.team.members.filter((m) => m.user_id !== user); }
+  async sendDraft({ client, order }) { if (client) await this.save('clients', { deleted_at: null, ...client }); await this.save('orders', { deleted_at: null, photo: '', ...order }); }
+  async workStatus(id, status) { await this.patch('orders', id, { status }); }
   async save(table, row) {
     const old = this.data[table].find((x) => x.id === row.id);
     const after = old && changedFields(old, row);

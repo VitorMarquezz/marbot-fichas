@@ -41,7 +41,7 @@ export default function AgendaView({ clients, orders, settings, store, readOnly,
           <h1 className="display browser-title">Agenda</h1>
           <p className="muted small">Entregas e retiradas de cada dia</p>
         </div>
-        <button className="btn small primary" onClick={() => openOrder({ due_date: day })} disabled={readOnly}><IconPlus width={16} height={16} /> Novo orçamento</button>
+        <button className="btn small primary" onClick={() => openOrder({ due_date: day })}><IconPlus width={16} height={16} /> Novo orçamento</button>
       </div>
 
       <div className="agenda">

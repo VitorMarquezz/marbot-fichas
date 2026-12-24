@@ -8,7 +8,7 @@ import { IconPencil, IconPlus } from './Icons.jsx';
 const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const onlyDigits = (s) => String(s).replace(/\D/g, '');
 
-export default function ClientsView({ clients, orders, readOnly, openClient, openOrder }) {
+export default function ClientsView({ clients, orders, readOnly, openClient, openOrder, operator }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(null);
   const digits = onlyDigits(query);
@@ -39,7 +39,7 @@ export default function ClientsView({ clients, orders, readOnly, openClient, ope
                 <span className="muted small">{h.list.length ? `${h.list.length} ${h.list.length === 1 ? 'encomenda' : 'encomendas'}` : 'sem encomendas'}</span>
                 <span className="ficha-toggle" aria-hidden="true" />
               </button>
-              {isOpen && <ClientBody c={c} h={h} readOnly={readOnly} openClient={openClient} openOrder={openOrder} />}
+              {isOpen && <ClientBody c={c} h={h} readOnly={readOnly} openClient={openClient} openOrder={openOrder} operator={operator} />}
             </li>
           );
         })}
@@ -49,7 +49,7 @@ export default function ClientsView({ clients, orders, readOnly, openClient, ope
   );
 }
 
-function ClientBody({ c, h, readOnly, openClient, openOrder }) {
+function ClientBody({ c, h, readOnly, openClient, openOrder, operator }) {
   const wa = whatsappLink(c.whatsapp);
   const facts = [
     ['WhatsApp', c.whatsapp],
@@ -64,18 +64,18 @@ function ClientBody({ c, h, readOnly, openClient, openOrder }) {
       <div className="inline">
         {wa && <a className="btn small" href={wa} target="_blank" rel="noreferrer">Abrir WhatsApp</a>}
         <button className="btn small" onClick={() => openClient(c)} disabled={readOnly}><IconPencil width={15} height={15} /> Editar</button>
-        <button className="btn small primary" onClick={() => openOrder({ client_id: c.id })} disabled={readOnly}><IconPlus width={15} height={15} /> Novo orçamento</button>
+        {!operator && <button className="btn small primary" onClick={() => openOrder({ client_id: c.id })}><IconPlus width={15} height={15} /> Novo orçamento</button>}
       </div>
       <h3 className="section-title">Histórico de compras</h3>
       {h.list.length === 0 ? <p className="muted small">Nenhuma encomenda ainda.</p> : (
         <>
-          <p className="muted small">{money(h.total)} no total{h.owed > 0 && <> · <strong className="warn-text">{money(h.owed)} a receber</strong></>}</p>
+          {!operator && <p className="muted small">{money(h.total)} no total{h.owed > 0 && <> · <strong className="warn-text">{money(h.owed)} a receber</strong></>}</p>}
           <ul className="hist-list">
             {h.list.map((o) => (
               <li key={o.id}>
-                <button className="hist-open" onClick={() => openOrder(o)} disabled={readOnly}>{o.items.map((i) => `${String(i.qty).replace('.', ',')} ${i.name}`).join(', ')}</button>
+                <button className="hist-open" onClick={() => openOrder(o)} disabled={readOnly || operator}>{o.items.map((i) => `${String(i.qty).replace('.', ',')} ${i.name}`).join(', ')}</button>
                 <span className="hist-meta">{dateBr(o.due_date)} · {statusOf(o).label}</span>
-                <span className="hist-price">{totalLabel(o)}</span>
+                {!operator && <span className="hist-price">{totalLabel(o)}</span>}
               </li>
             ))}
           </ul>
