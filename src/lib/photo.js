@@ -31,14 +31,17 @@ function paint(img, max, background) {
 const toBlob = (canvas, type, quality) => new Promise((done) => canvas.toBlob(done, type, quality));
 
 /** @returns {Promise<Blob>} */
-export const shrinkPhoto = (file) => withImage(file, async (img) => {
-  const canvas = paint(img, 1000, '#fff'); // fundo transparente viraria preto no JPEG
+export const shrinkPhoto = (file, max = 1000) => withImage(file, async (img) => {
+  const canvas = paint(img, max, '#fff'); // fundo transparente viraria preto no JPEG
   for (const quality of [0.82, 0.6, 0.4]) {
     const blob = await toBlob(canvas, 'image/jpeg', quality);
     if (blob && blob.size <= LIMIT) return blob;
   }
   throw new Error('Não consegui diminuir esta foto. Escolha outra.');
 });
+
+/** Capa: mais larga, porque ocupa a tela inteira do computador. @returns {Promise<Blob>} */
+export const shrinkCover = (file) => shrinkPhoto(file, 1600);
 
 /** Logo em PNG, para o fundo transparente continuar transparente. @returns {Promise<Blob>} */
 export const shrinkLogo = (file) => withImage(file, async (img) => {

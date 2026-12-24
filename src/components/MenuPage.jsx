@@ -32,7 +32,7 @@ export default function MenuPage() {
   // a cor da página vai até as bordas do navegador
   useEffect(() => {
     if (!menu) return;
-    const { page, main } = menuColors(lookOf(menu).palette);
+    const { page, main } = menuColors(lookOf(menu));
     document.body.style.background = page;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', lookOf(menu).header === 'color' ? main : page);
   }, [menu]);

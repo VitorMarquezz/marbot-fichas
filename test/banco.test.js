@@ -233,7 +233,7 @@ test('cardápio: o link só mostra o que está no ar, e cada conta só mexe no s
 
   await as(A, 'update menus set published = true');
   const shown = await open('doceria-a1');
-  assert.deepEqual(Object.keys(shown).sort(), ['delivery', 'font', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'palette', 'show_prices', 'show_title', 'title', 'whatsapp']); // nada de códigos da empresa
+  assert.deepEqual(Object.keys(shown).sort(), ['brand', 'cover', 'cover_focus', 'delivery', 'font', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'palette', 'show_prices', 'show_title', 'title', 'whatsapp']); // nada de códigos da empresa
   assert.deepEqual(shown.items.map((i) => [i.name, i.price_cents, i.price_per]), [['Brigadeiro', 250, 'unidade'], ['Bolo', null, '']]);
   await as(A, 'update menus set show_prices = false');
   assert.ok((await open('doceria-a1')).items.every((i) => i.price_cents === null && i.price_per === ''));
@@ -283,11 +283,12 @@ test('012: aparência chega ao link, só com valores conhecidos e logo da própr
   assert.deepEqual([menu.palette, menu.layout, menu.font, menu.logo, menu.show_title], ['jabuticaba', 'list', 'moderna', '', true]); // o padrão do app (LOOK)
   await as(A, "insert into menu_items (name, size) values ('Bolo', 'serve 10')");
   const logo = `${menu.org_id}/${menu.id}.png`;
-  await as(A, "update menus set palette = '#ffeb3b', header = 'color', layout = 'grid', font = 'redonda', logo_shape = 'round', show_title = false, instagram = 'doces.da_ana', lead_time = '3 dias', logo = $1", [logo]);
+  const cover = `${menu.org_id}/${menu.id}.jpg`;
+  await as(A, "update menus set palette = 'marca', brand = '#ffeb3b,#ffffff,#33152a,#c2257a', header = 'cover', layout = 'grid', font = 'redonda', logo_shape = 'round', show_title = false, instagram = 'doces.da_ana', lead_time = '3 dias', cover_focus = 'top', logo = $1, cover = $2", [logo, cover]);
   const [{ m }] = await as(null, "select public_menu('doceria-a1') as m");
-  assert.deepEqual([m.palette, m.header, m.layout, m.font, m.logo_shape, m.show_title, m.instagram, m.lead_time, m.logo, m.items[0].size], ['#ffeb3b', 'color', 'grid', 'redonda', 'round', false, 'doces.da_ana', '3 dias', logo, 'serve 10']);
+  assert.deepEqual([m.palette, m.brand, m.header, m.layout, m.font, m.logo_shape, m.show_title, m.instagram, m.lead_time, m.logo, m.cover, m.cover_focus, m.items[0].size], ['marca', '#ffeb3b,#ffffff,#33152a,#c2257a', 'cover', 'grid', 'redonda', 'round', false, 'doces.da_ana', '3 dias', logo, cover, 'top', 'serve 10']);
   assert.equal(m.org_id, undefined);
-  for (const bad of ["palette = 'red;}'", "palette = '#FFF'", "layout = 'x'", "font = 'http://x'", "instagram = 'a/b'", "logo = 'https://x/y.png'", `logo = '${menu.id}/${menu.id}.png'`]) await assert.rejects(as(A, `update menus set ${bad}`), /menus_(look|logo|info)_check/, bad);
+  for (const bad of ["palette = 'red;}'", "brand = '#fff'", "brand = '#ffeb3b,#ffffff,#33152a,red'", "layout = 'x'", "font = 'http://x'", "instagram = 'a/b'", "logo = 'https://x/y.png'", `logo = '${menu.id}/${menu.id}.png'`, `cover = '${menu.id}/${menu.id}.jpg'`, "cover = 'https://x/y.jpg'", "cover_focus = 'x'"]) await assert.rejects(as(A, `update menus set ${bad}`), /menus_(look|logo|cover|info)_check/, bad);
   assert.deepEqual((await as.db.query("select allowed_mime_types from storage.buckets where id = 'cardapio'")).rows[0].allowed_mime_types, ['image/jpeg', 'image/png']);
 });
 

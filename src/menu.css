@@ -14,6 +14,18 @@
 .menu-logo:is(.free, .card) { max-width: min(240px, 100%); max-height: 110px; object-fit: contain; }
 .menu-logo.card { box-sizing: content-box; padding: 12px; background: #fff; border-radius: 12px; }
 .menu-logo.round { width: 104px; height: 104px; border-radius: 50%; object-fit: cover; background: #fff; }
+.menu-cover { display: block; width: 100%; height: clamp(180px, 28cqw, 340px); object-fit: cover; background: var(--menu-soft); }
+/* com capa, a logo redonda ou com fundo branco avança sobre a foto; a livre fica abaixo, para não se misturar com ela */
+.menu-head.covered { padding-top: 24px; }
+.covered .menu-logo:is(.round, .card) { position: relative; margin-top: -76px; box-shadow: 0 0 0 4px var(--menu-page); }
+.covered.color .menu-logo:is(.round, .card) { box-shadow: 0 0 0 4px var(--menu-main); }
+/* nome por cima da capa: a camada escura deixa o branco legível até sobre uma foto branca (5,7) */
+.menu-top.over { position: relative; display: grid; min-height: clamp(260px, 32cqw, 380px); background: #666; color: #fff; }
+.menu-top.over > * { grid-area: 1 / 1; }
+.menu-top.over .menu-cover { position: absolute; inset: 0; height: 100%; }
+.menu-top.over::after { content: ''; grid-area: 1 / 1; position: relative; background: rgba(0, 0, 0, 0.6); }
+.menu-top.over .menu-head { position: relative; z-index: 1; align-content: center; }
+.menu-top.over :focus-visible { outline-color: #fff; }
 .menu-links { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 20px; }
 .menu-link-text { display: inline-flex; align-items: center; min-height: 44px; color: inherit; font-weight: 600; text-underline-offset: 3px; }
 .menu-cta { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 8px 22px; border: 1px solid var(--menu-edge); border-radius: 12px; background: var(--menu-main); color: var(--menu-on); font-weight: 700; text-decoration: none; text-align: center; }
@@ -46,7 +58,7 @@
 .menu-size { font-size: 15px; color: var(--menu-ink2); }
 .menu-price { font-size: 17px; font-weight: 700; }
 .menu-price s { font-size: 15px; font-weight: 400; color: var(--menu-ink2); }
-.menu-promo { padding: 2px 8px; border-radius: 4px; background: var(--menu-ink); color: var(--menu-page); font-size: 13px; font-weight: 700; }
+.menu-promo { padding: 2px 8px; border-radius: 4px; background: var(--menu-tag); color: var(--menu-tagon); font-size: 13px; font-weight: 700; }
 
 /* lista: foto pequena ao lado; sem foto, o texto usa a largura toda */
 .layout-list .menu-card { display: flex; flex-direction: row-reverse; justify-content: space-between; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--menu-line); }

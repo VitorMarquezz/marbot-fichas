@@ -219,7 +219,7 @@ Serve só para mostrar: a cliente abre o link, vê fotos e preços e chama você
 - O cardápio fica separado por categoria. As setas ao lado do nome mudam a ordem das categorias; as do produto, a ordem dentro dela. Produto sem categoria aparece no fim, em "Outros".
 - **Está na promoção:** marque e escreva o preço novo. O preço normal aparece riscado. Para acabar com a promoção, desmarque.
 - **Esconder** tira um produto do link sem apagar. **Tirar do ar** fecha o cardápio inteiro.
-- **Aparência:** coloque sua logo e escolha as cores, o topo, as letras e o jeito de mostrar os produtos. A prévia muda na hora, e o link só muda quando você salvar. Além das cores prontas, dá para usar a cor da sua marca.
+- **Aparência:** coloque sua logo e uma foto de capa e escolha as cores, o topo, as letras e o jeito de mostrar os produtos. A prévia muda na hora, e o link só muda quando você salvar. A foto de capa pode ficar atrás do nome ou acima dele. Em **Usar as cores da minha marca**, escreva os códigos das suas cores (como #C2257A); eles ficam guardados.
 - **Dados da confeitaria:** nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário e Instagram. É ali também que você esconde todos os preços.
 - No link, a cliente toca no produto para ver a foto grande, a descrição inteira e perguntar por ele no WhatsApp.
 - Quem tem o link vê a logo, os dados da confeitaria e os produtos à mostra. Clientes, encomendas e dinheiro nunca aparecem.

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { askLink, fitSize, itemProblem, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, requestedMenu, sameCategory } from '../src/lib/menu.js';
-import { contrast, fontUrl, FONTS, hasLook, instagramUser, LOOK, menuColors, PALETTES } from '../src/lib/menuLook.js';
+import { BRAND, contrast, fontUrl, FONTS, hasLook, hexColor, instagramUser, LOOK, menuColors, PALETTES } from '../src/lib/menuLook.js';
 import { DemoCrmStore } from '../src/lib/crmStore.js';
 
 const item = (id, position, x = {}) => ({ id, name: id, description: '', price_cents: 250, price_per: 'unidade', photo: '', visible: true, position, ...x });
@@ -92,17 +92,25 @@ test('promoção: preço normal riscado e o novo valendo', () => {
   assert.equal(itemProblem({ ...p, promo: false, promo_cents: null }), '');
 });
 
-test('aparência: o texto é legível em todas as paletas e em qualquer cor escolhida', () => {
-  const steps = ['00', '33', '66', '80', '99', 'cc', 'ff'];
-  const free = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)));
-  for (const palette of [...Object.keys(PALETTES), ...free]) {
-    const c = menuColors(palette);
-    const pairs = { 'texto na página': [c.ink, c.page], 'texto no bloco': [c.ink, c.soft], 'texto menor na página': [c.ink2, c.page], 'texto menor no bloco': [c.ink2, c.soft], 'botão e topo': [c.on, c.main] };
-    for (const [name, [a, b]] of Object.entries(pairs)) assert.ok(contrast(a, b) >= 4.5, `${palette}: ${name} ${contrast(a, b).toFixed(2)}`);
-    assert.ok(contrast(c.edge, c.page) >= 3, `${palette}: borda`);
+test('aparência: o texto é legível em todas as paletas e com quaisquer cores da marca', () => {
+  const steps = ['00', '55', '80', 'aa', 'ff'];
+  const all = steps.flatMap((r) => steps.flatMap((g) => steps.map((b) => `#${r}${g}${b}`)));
+  const looks = Object.keys(PALETTES).map((palette) => ({ palette }));
+  // cada cor como fundo, com as outras três vindo de lugares diferentes da lista
+  all.forEach((page, i) => [1, 38, 77].forEach((k) => looks.push({ palette: BRAND, brand: [all[(i * k + 7) % 125], page, all[(i * k + 31) % 125], all[(i * k + 64) % 125]].join() })));
+  for (const look of looks) {
+    const c = menuColors(look);
+    const pairs = { 'texto na página': [c.ink, c.page], 'texto no bloco': [c.ink, c.soft], 'texto menor na página': [c.ink2, c.page], 'texto menor no bloco': [c.ink2, c.soft], 'botão e topo': [c.on, c.main], promoção: [c.tagon, c.tag] };
+    for (const [name, [a, b]] of Object.entries(pairs)) assert.ok(contrast(a, b) >= 4.5, `${look.palette} ${look.brand}: ${name} ${contrast(a, b).toFixed(2)}`);
+    assert.ok(contrast(c.edge, c.page) >= 3, `${look.palette} ${look.brand}: borda`);
   }
-  assert.equal(menuColors('#ffeb3b').main, '#ffeb3b'); // a cor da pessoa só muda quando não dá para ler
-  for (const bad of ['', 'red;x', 'constructor', '#FFF', undefined]) assert.deepEqual(menuColors(bad), menuColors(LOOK.palette));
+});
+
+test('cores da marca: usadas como a pessoa escreveu, e valor estranho volta ao padrão', () => {
+  const c = menuColors({ palette: BRAND, brand: '#ffeb3b,#ffffff,#33152a,#c2257a' });
+  assert.deepEqual([c.main, c.page, c.ink, c.tag], ['#ffeb3b', '#ffffff', '#33152a', '#c2257a']);
+  assert.deepEqual(['#C2257A', ' c2257a ', '#c27', 'rosa', '#12345', ''].map(hexColor), ['#c2257a', '#c2257a', '#cc2277', '', '', '']);
+  for (const bad of [{}, { palette: 'red;x' }, { palette: 'constructor' }, { palette: BRAND, brand: '' }, { palette: BRAND, brand: '#fff,url(x),#000,#000' }]) assert.deepEqual(menuColors(bad), menuColors(LOOK));
 });
 
 test('aparência: padrão sem a migração 012, letras da lista e Instagram', () => {

@@ -17,7 +17,7 @@ function useMenuFont(font) {
 export default function MenuShow({ menu, photoBase, page = false }) {
   const look = lookOf(menu);
   const [open, setOpen] = useState(null); // produto aberto
-  const [broken, setBroken] = useState(''); // logo que não carregou
+  const [broken, setBroken] = useState([]); // logo ou capa que não carregou
   const root = useRef(null);
   const id = useId();
   useMenuFont(look.font);
@@ -25,23 +25,31 @@ export default function MenuShow({ menu, photoBase, page = false }) {
   const talk = askLink(menu);
   const groups = menuGroups(menu.items);
   const split = groups.some((g) => g.name); // sem nenhuma categoria, os produtos aparecem direto
-  const logo = look.logo && look.logo !== broken ? look.logo : '';
+  const image = (path) => (broken.includes(path) ? '' : path);
+  const fail = (path) => setBroken((old) => [...old, path]);
+  const logo = image(look.logo);
+  const cover = image(look.cover);
+  const over = look.header === 'cover' && !!cover; // nome por cima da foto
+  const head = look.header === 'cover' && !cover ? 'plain' : look.header;
   const info = [['Prazo de encomenda', look.lead_time], ['Retirada e entrega', look.delivery], ['Horário', look.hours]].filter(([, text]) => text);
   const goTo = (n) => root.current.querySelectorAll('.menu-group')[n].scrollIntoView({ behavior: calm() ? 'auto' : 'smooth', block: 'start' });
 
   return (
     <div className={`menu-show layout-${look.layout}`} style={menuStyle(look)} ref={root}>
-      <header className={`menu-head ${look.header}`}>
-        {logo && <img className={`menu-logo ${look.logo_shape}`} src={photoUrl(photoBase, logo)} alt={look.show_title ? '' : menu.title} onError={() => setBroken(logo)} />}
-        <h1 className={logo && !look.show_title ? 'sr-only' : ''}>{menu.title}</h1>
-        {menu.intro && <p>{menu.intro}</p>}
-        {(talk || look.instagram) && (
-          <div className="menu-links">
-            {talk && <a className="menu-cta menu-talk-top" href={talk} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
-            {look.instagram && <a className="menu-link-text" href={`https://www.instagram.com/${look.instagram}`} target="_blank" rel="noreferrer">@{look.instagram}<span className="sr-only"> no Instagram</span></a>}
-          </div>
-        )}
-      </header>
+      <div className={over ? 'menu-top over' : 'menu-top'}>
+        {cover && <img className="menu-cover" src={photoUrl(photoBase, cover)} alt="" style={{ objectPosition: `center ${look.cover_focus}` }} onError={() => fail(cover)} />}
+        <header className={`menu-head ${head} ${cover && !over ? 'covered' : ''}`}>
+          {logo && <img className={`menu-logo ${look.logo_shape}`} src={photoUrl(photoBase, logo)} alt={look.show_title ? '' : menu.title} onError={() => fail(logo)} />}
+          <h1 className={logo && !look.show_title ? 'sr-only' : ''}>{menu.title}</h1>
+          {menu.intro && <p>{menu.intro}</p>}
+          {(talk || look.instagram) && (
+            <div className="menu-links">
+              {talk && <a className="menu-cta menu-talk-top" href={talk} target="_blank" rel="noreferrer">Chamar no WhatsApp</a>}
+              {look.instagram && <a className="menu-link-text" href={`https://www.instagram.com/${look.instagram}`} target="_blank" rel="noreferrer">@{look.instagram}<span className="sr-only"> no Instagram</span></a>}
+            </div>
+          )}
+        </header>
+      </div>
 
       {groups.length > 2 && (
         <nav className="menu-nav" aria-label="Categorias">

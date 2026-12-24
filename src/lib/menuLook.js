@@ -1,13 +1,13 @@
 // Aparência do cardápio: escolhas prontas e cores calculadas para o texto ser sempre legível (sem tela e sem banco).
 
 /** O que vale quando a confeitaria não escolheu nada, ou quando o banco ainda não tem a migração 012. */
-export const LOOK = { palette: 'jabuticaba', header: 'plain', layout: 'list', font: 'moderna', logo: '', logo_shape: 'free', show_title: true, instagram: '', lead_time: '', delivery: '', hours: '' };
+export const LOOK = { palette: 'jabuticaba', brand: '', header: 'plain', layout: 'list', font: 'moderna', logo: '', logo_shape: 'free', cover: '', cover_focus: 'center', show_title: true, instagram: '', lead_time: '', delivery: '', hours: '' };
 
 /** Só os campos de aparência e informação, com o padrão no lugar do que faltar. */
 export const lookOf = (menu) => Object.fromEntries(Object.entries(LOOK).map(([k, v]) => [k, menu?.[k] ?? v]));
 
 /** O banco desta conta já tem as colunas da 012? */
-export const hasLook = (menu) => !!menu && 'palette' in menu;
+export const hasLook = (menu) => !!menu && 'brand' in menu;
 
 export const PALETTES = {
   jabuticaba: { name: 'Jabuticaba', main: '#5b2a6e', page: '#f7f4f9', ink: '#271a2e', on: '#ffffff' },
@@ -21,8 +21,12 @@ export const PALETTES = {
 };
 
 export const LAYOUTS = { list: 'Lista', grid: 'Grade', large: 'Fotos grandes' };
-export const HEADERS = { plain: 'Claro', color: 'Colorido' };
+export const HEADERS = { plain: 'Claro', color: 'Colorido', cover: 'Nome sobre a capa' }; // a última só vale com foto de capa
+
+export const BRAND = 'marca'; // paleta com as cores da própria confeitaria, guardadas em `brand` nesta ordem
+export const BRAND_PARTS = { main: ['Cor principal', 'Botões e topo colorido'], page: ['Cor do fundo', 'Fundo da página'], ink: ['Cor do texto', 'Nomes, descrições e preços'], accent: ['Cor de destaque', 'Aviso de promoção e quadro de prazo e entrega'] };
 export const LOGO_SHAPES = { free: 'Livre', round: 'Redonda', card: 'Com fundo branco' };
+export const COVER_FOCUS = { top: 'Em cima', center: 'No meio', bottom: 'Embaixo' };
 export const FONTS = {
   moderna: { name: 'Moderna', title: 'Bricolage Grotesque', text: 'Instrument Sans', url: 'family=Bricolage+Grotesque:wght@700&family=Instrument+Sans:wght@400;600;700' },
   classica: { name: 'Clássica', title: 'Young Serif', text: 'Figtree', url: 'family=Young+Serif&family=Figtree:wght@400;600;700' },
@@ -42,23 +46,47 @@ export function contrast(a, b) {
   return (x + 0.05) / (y + 0.05);
 }
 
-/** Cor livre: o texto sobre ela é branco ou escuro, o que ler melhor. No meio do caminho, a cor escurece um pouco. */
-function fromColor(color) {
-  const ink = '#23202b';
-  let main = color;
-  while (Math.max(contrast(main, '#ffffff'), contrast(main, ink)) < 4.5) main = mix('#000000', main, 0.05);
-  return { main, page: mix(main, '#ffffff', 0.05), ink, on: contrast(main, '#ffffff') >= contrast(main, ink) ? '#ffffff' : ink };
+/** Aceita "#C2257A", "c2257a" ou "#c27". @returns {string} #rrggbb, ou '' se não for uma cor */
+export function hexColor(text) {
+  const code = text.trim().toLowerCase().replace(/^#/, '');
+  if (/^[0-9a-f]{3}$/.test(code)) return `#${[...code].map((x) => x + x).join('')}`;
+  return HEX.test(`#${code}`) ? `#${code}` : '';
 }
 
-/** Todas as cores da página, a partir da paleta escolhida ou de uma cor #rrggbb. Valor desconhecido usa o padrão. */
-export function menuColors(palette) {
-  const c = HEX.test(palette) ? fromColor(palette) : Object.hasOwn(PALETTES, palette) ? PALETTES[palette] : PALETTES[LOOK.palette];
+/** As quatro cores da marca, ou null se ainda não foram escolhidas. */
+export function brandColors(brand) {
+  const list = String(brand || '').split(',');
+  return list.length === 4 && list.every((c) => HEX.test(c)) ? Object.fromEntries(Object.keys(BRAND_PARTS).map((k, i) => [k, list[i]])) : null;
+}
+
+const READ = 4.5; // contraste mínimo do texto
+/** Primeira mistura de `a` em `b`, andando de `from` até `to`, que passa em `ok`. */
+function reach(a, b, from, to, ok) {
+  const step = to > from ? 0.02 : -0.02;
+  for (let part = from; Math.abs(to - part) > 0.01; part += step) if (ok(mix(a, b, part))) return mix(a, b, part);
+  return mix(a, b, to);
+}
+/** Cor da letra sobre um fundo colorido: as da marca, se der para ler. Branco ou preto sempre serve. */
+const letter = (color, ...tries) => [...tries, '#ffffff', '#000000'].find((c) => contrast(c, color) >= READ);
+
+/**
+ * Todas as cores da página, a partir da paleta pronta ou das cores da marca. Escolha desconhecida usa o padrão.
+ * As cores da pessoa ficam como ela escolheu; só o texto muda de tom, e só quando não daria para ler.
+ */
+export function menuColors(look) {
+  const own = look.palette === BRAND && brandColors(look.brand);
+  const c = own || (Object.hasOwn(PALETTES, look.palette) ? PALETTES[look.palette] : PALETTES[LOOK.palette]);
+  const end = contrast('#000000', c.page) > contrast('#ffffff', c.page) ? '#000000' : '#ffffff';
+  const ink = reach(end, c.ink, 0, 1, (x) => contrast(x, c.page) >= READ);
+  const soft = reach(own ? c.accent : c.main, c.page, 0.14, 0, (x) => contrast(ink, x) >= READ);
+  const tag = own ? c.accent : ink;
   return {
-    main: c.main, on: c.on, page: c.page, ink: c.ink,
-    soft: mix(c.main, c.page, 0.14),
-    ink2: mix(c.ink, c.page, 0.78),
-    line: mix(c.ink, c.page, 0.14), // só enfeite
-    edge: mix(c.ink, c.page, 0.55), // borda de botão
+    main: c.main, page: c.page, ink, soft, tag,
+    on: c.on || letter(c.main, '#ffffff', ink, c.page),
+    tagon: letter(tag, c.page, '#ffffff', ink),
+    ink2: reach(ink, c.page, 0.78, 1, (x) => contrast(x, c.page) >= READ && contrast(x, soft) >= READ),
+    edge: reach(ink, c.page, 0.55, 1, (x) => contrast(x, c.page) >= 3), // borda de botão
+    line: mix(ink, c.page, 0.14), // só enfeite
   };
 }
 
@@ -66,7 +94,7 @@ export function menuColors(palette) {
 export function menuStyle(look) {
   const font = FONTS[look.font] || FONTS[LOOK.font];
   return {
-    ...Object.fromEntries(Object.entries(menuColors(look.palette)).map(([k, v]) => [`--menu-${k}`, v])),
+    ...Object.fromEntries(Object.entries(menuColors(look)).map(([k, v]) => [`--menu-${k}`, v])),
     '--menu-title': `'${font.title}', system-ui, sans-serif`,
     '--menu-text': `'${font.text}', system-ui, sans-serif`,
   };
