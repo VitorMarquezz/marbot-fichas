@@ -2,16 +2,20 @@ import { useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
 import { readRecipeFile } from '../lib/recipeFile.js';
 import { EMPTY_FIELDS, splitRecipe } from '../lib/recipeText.js';
+import RecipeHelper from './RecipeHelper.jsx';
 import { IconArrowLeft, IconFile } from './Icons.jsx';
 
 /** Etapa 1: a pessoa cola a receita, o app separa ingredientes e preparo, e ela confere os campos. */
-export default function RecipeStep({ text, setText, fields, setFields, onAnalyze, busy, history, onClearHistory, demo, onSample, ready }) {
+export default function RecipeStep({ text, setText, fields, setFields, onAnalyze, busy, history, onClearHistory, demo, onSample, ready, aiOff }) {
   const [confirmClear, setConfirmClear] = useState(false);
+  const [helping, setHelping] = useState(false); // criando um rascunho com a IA
+  const useDraft = (draft) => { setText(draft); setFields(splitRecipe(draft)); setHelping(false); };
   return (
     <div className="home">
       {fields
         ? <CheckFields fields={fields} setFields={setFields} text={text} onBack={() => setFields(null)} onAnalyze={onAnalyze} busy={busy} ready={ready} />
-        : <PasteRecipe text={text} setText={setText} onSplit={() => setFields(splitRecipe(text))} onManual={() => setFields(EMPTY_FIELDS)} demo={demo} onSample={onSample} />}
+        : helping ? <RecipeHelper off={aiOff} onUse={useDraft} onBack={() => setHelping(false)} />
+        : <PasteRecipe text={text} setText={setText} onSplit={() => setFields(splitRecipe(text))} onManual={() => setFields(EMPTY_FIELDS)} demo={demo} onSample={onSample} onHelp={() => setHelping(true)} />}
 
       <aside className="history" aria-labelledby="hist-title">
         <div className="side-head">
@@ -43,7 +47,7 @@ export default function RecipeStep({ text, setText, fields, setFields, onAnalyze
   );
 }
 
-function PasteRecipe({ text, setText, onSplit, onManual, demo, onSample }) {
+function PasteRecipe({ text, setText, onSplit, onManual, demo, onSample, onHelp }) {
   const fileRef = useRef(null);
   const [drag, setDrag] = useState(false);
   const [fileMsg, setFileMsg] = useState('');
@@ -85,6 +89,7 @@ function PasteRecipe({ text, setText, onSplit, onManual, demo, onSample }) {
           <input ref={fileRef} type="file" accept=".docx,.txt" hidden onChange={(e) => { addFile(e.target.files[0]); e.target.value = ''; }} />
           {demo && <button className="btn text" onClick={onSample}>Usar receita de exemplo</button>}
           {!text.trim() && <button className="btn text" onClick={onManual}>Prefiro preencher à mão</button>}
+          {!text.trim() && <button className="btn text" onClick={onHelp}>Me ajude a criar a receita</button>}
         </div>
         <button className="btn primary" disabled={!text.trim()} onClick={onSplit}>Ler receita</button>
       </div>

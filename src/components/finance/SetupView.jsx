@@ -3,6 +3,7 @@ import { money } from '../../lib/costs.js';
 import { friendly } from '../../lib/finance/join.js';
 import { dateBr, isoDate } from '../../lib/crm.js';
 import { ACCOUNT_TYPES, DRE_GROUPS, accountProblem, active, categoryProblem, centsToInput, cleanAccount } from '../../lib/finance/base.js';
+import { SHOP_NAME_MAX } from '../../lib/shop.js';
 import FormDrawer from '../FormDrawer.jsx';
 import { IconPlus } from '../Icons.jsx';
 
@@ -120,7 +121,7 @@ export function SetupForm({ organizations, onPatch, onClose }) {
   }
   return (
     <FormDrawer title="Seu negócio" onSave={save} onClose={onClose}>
-      <label className="field"><span>Nome do negócio</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus autoComplete="off" /></label>
+      <label className="field"><span>Nome do negócio</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus autoComplete="off" maxLength={SHOP_NAME_MAX} /><small>Aparece na saudação da tela Início e na ajuda. O nome do cardápio é mudado na tela Cardápio.</small></label>
     </FormDrawer>
   );
 }

@@ -31,6 +31,10 @@ Para quem tem uma confeitaria pequena e cuida de tudo no meio do trabalho. As te
 - Compara os ingredientes com a lista de preços da pessoa e converte medidas caseiras, como xícaras, e unidades, como ovos.
 - Estima o rendimento e calcula custo, preço de venda e lucro, com perda, embalagens, custo fixo, margem e taxa do cartão.
 - Grava a ficha com fórmulas numa planilha do Google Sheets, na conta da própria pessoa.
+- Se a pessoa quiser, uma IA escreve um rascunho de receita, que ela confere e corrige antes de usar.
+
+**Ajuda**
+- Um chat com IA explica como usar o app, um passo por vez. Só explica: não lê nem muda os dados da conta.
 
 **Cardápio**
 - Monta uma página com fotos e preços, aberta por um link. Serve só para mostrar: o cliente chama no WhatsApp, sem fazer pedido pela página.
@@ -41,7 +45,7 @@ Para quem tem uma confeitaria pequena e cuida de tudo no meio do trabalho. As te
 - Traz o extrato do banco por arquivo OFX ou CSV, sem repetir o que já entrou, e pergunta quando não sabe o que foi um valor.
 
 **Início**
-- Mostra as próximas encomendas, os números do mês, atalhos escolhidos pelas perguntas de boas-vindas e a comparação dos últimos 30 dias com os 30 anteriores.
+- Cumprimenta pelo nome da confeitaria, mostra as próximas encomendas, os números do mês, atalhos escolhidos pelas perguntas de boas-vindas e a comparação dos últimos 30 dias com os 30 anteriores.
 
 ## Como funciona
 
@@ -52,12 +56,14 @@ flowchart LR
     APP -->|"entrada e renovação<br/>do acesso ao Google"| FN["Função google-conta<br/>(Supabase)"]
     FN --> OAUTH["Login do Google"]
     FN --> DB
+    APP -->|"dúvidas e pedidos<br/>de rascunho"| AI["Função assistente<br/>(Supabase)"]
+    AI --> CF["Cloudflare Workers AI"]
     APP -->|"receitas, com acesso<br/>temporário"| SHEETS[("Google Sheets<br/>da pessoa")]
     APP -->|"encomendas, se ligado"| CAL["Google Agenda<br/>da pessoa"]
 ```
 
 - **Um código só para as telas.** O site e o app do Windows usam o mesmo código em React. No Windows, o Electron mostra as telas e abre o login no navegador padrão.
-- **Sem servidor Node próprio.** O app fala direto com o Supabase usando a chave publicável. O que precisa de chave secreta fica na função `google-conta`.
+- **Sem servidor Node próprio.** O app fala direto com o Supabase usando a chave publicável. O que precisa de chave secreta fica nas funções `google-conta` e `assistente`.
 - **Regras separadas das telas.** Contas, leitura de receitas e leitura de extratos ficam em `src/lib/`, com testes em `test/`.
 - **As receitas ficam na planilha, não no banco.** As fichas usam fórmulas ligadas aos ingredientes e aos valores gerais, então mudar um preço na planilha atualiza as fichas.
 - **Uma entrada só, com o Google.** O login usa código de autorização com PKCE. A mesma autorização pede acesso à planilha e aos calendários criados pelo app. Ver os compromissos pessoais é uma permissão à parte, só de leitura.
@@ -70,6 +76,7 @@ flowchart LR
 | App do Windows | Electron 45, empacotado com electron-builder (versão portátil) |
 | Contas e dados | Supabase: Postgres com Row Level Security, Auth, Storage e Edge Functions |
 | Google | Login, Google Sheets, seletor de arquivos do Google, Drive (só para achar a planilha do app) e Agenda |
+| Assistentes com IA | Cloudflare Workers AI, no plano grátis, com o modelo aberto Gemma 4 |
 | Site | Cloudflare Pages |
 | Testes | `node --test`, com PGlite (Postgres em memória) para o banco |
 
@@ -104,7 +111,7 @@ src/lib/               regras do app: encomendas, receitas, custos, planilha, Go
 src/lib/finance/       leitura do extrato e contas da tela Dinheiro
 electron/              app do Windows
 supabase/migrations/   banco de dados, em arquivos numerados
-supabase/functions/    função google-conta
+supabase/functions/    funções google-conta e assistente
 site/                  apresentação, política de privacidade e termos de uso
 public/                ícones e arquivos servidos junto com o site
 test/                  testes automáticos
@@ -112,7 +119,8 @@ test/                  testes automáticos
 
 ## Privacidade
 
-- **Receitas:** ficam na planilha da pessoa. O texto da receita não vai para nenhum serviço de IA.
+- **Receitas:** ficam na planilha da pessoa. A receita colada ou anexada é lida no aparelho, sem IA.
+- **Assistentes com IA:** são opcionais e avisam antes do primeiro uso. Vai para a Cloudflare só o que a pessoa escrever ali e, no chat, o nome da tela e o aviso de erro das telas de receitas. Clientes, encomendas e dinheiro não vão, e a conversa não é guardada.
 - **Clientes, encomendas e dinheiro:** ficam no Supabase. Regras no próprio banco separam os dados de cada confeitaria, e há testes automáticos dessa separação. Quem administra o projeto no Supabase tem acesso ao banco.
 - **Google Drive:** o app só alcança a planilha que criou ou que a pessoa escolheu.
 - **Acesso ao Google:** o acesso permanente fica cifrado no servidor. O aparelho recebe só um acesso temporário, de cerca de uma hora.
@@ -135,4 +143,4 @@ O texto completo está na [política de privacidade](https://fornada-confeitaria
 
 ## Como foi feito
 
-Projeto idealizado e conduzido por **Vitor Marquez**, com o código escrito com ajuda de ferramentas de IA, principalmente o Claude, da Anthropic. A IA foi usada para desenvolver o projeto; o app em si não usa IA em nenhuma tela.
+Projeto idealizado e conduzido por **Vitor Marquez**, com o código escrito com ajuda de ferramentas de IA, principalmente o Claude, da Anthropic. Dentro do app, a IA aparece só nos dois assistentes opcionais.
