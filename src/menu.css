@@ -146,3 +146,15 @@ button.menu-cta { font-family: inherit; font-size: inherit; cursor: pointer; }
 .ask-foot { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 0 calc(4px + env(safe-area-inset-bottom)); background: var(--menu-page); }
 .ask-foot .menu-cta { flex: 1; margin: 0; }
 .ask-back { min-height: 48px; padding: 8px 18px; border: 1px solid var(--menu-ink); border-radius: 12px; background: transparent; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+a.ask-back { display: grid; place-items: center; text-decoration: none; }
+
+/* ---------- resposta ao pedido da cliente ---------- */
+.my-requests { display: grid; gap: 12px; }
+.my-requests:empty { display: none; }
+.my-requests > div { display: flex; justify-content: space-between; gap: 12px; padding: 16px; border: 2px solid var(--menu-ink, #3b2a2f); border-radius: 12px; background: #fff; color: #2b1d21; }
+.my-requests > div.good { border-color: #1d7a4c; background: #e9f7ef; }
+.my-requests > div > div { display: grid; gap: 4px; min-width: 0; }
+.my-requests small { font-size: 14px; }
+.my-requests strong { font-size: 20px; line-height: 1.25; }
+.my-requests p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.my-requests button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }

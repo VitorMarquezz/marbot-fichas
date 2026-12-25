@@ -1,45 +1,80 @@
 import { useState } from 'react';
 import { dateBr, isoDate, whatsappLink } from '../lib/crm.js';
 import { mapLink } from '../lib/delivery.js';
-import { openRequests, refuseText, requestItemName } from '../lib/requests.js';
+import { answerText, openRequests, refuseText, requestItemName, untoldRequests } from '../lib/requests.js';
 
-/** Pedidos que chegaram pelo link do cardápio. Nada vira encomenda sozinho: ela confere e decide. */
+/**
+ * Pedidos que chegaram pelo link do cardápio. Nada vira encomenda sozinho: ela confere e decide.
+ * Aceito ou recusado, o pedido só sai daqui depois que a cliente é avisada.
+ */
 export default function RequestsPanel({ order_requests, orders, readOnly, onAccept, onAnswer }) {
-  const [refusing, setRefusing] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [refusing, setRefusing] = useState(null); // { id, text }
   const list = openRequests(order_requests, orders);
-  if (!list.length) return null;
-  const refuse = async (r) => { setBusy(true); await onAnswer(r.id, 'recusado'); setBusy(false); setRefusing(''); };
+  const untold = untoldRequests(order_requests, orders);
+  if (!list.length && !untold.length) return null;
+  const refuse = (r) => {
+    const answer = refusing.text.trim();
+    setTimeout(() => { setRefusing(null); onAnswer(r.id, { status: 'recusado', answer }); }); // depois do toque: o link do WhatsApp precisa abrir antes de sair da tela
+  };
+  const refuseButton = (r) => {
+    const link = whatsappLink(r.whatsapp, refusing.text.trim());
+    if (!link || readOnly || !refusing.text.trim()) return <button className="btn small danger" disabled={readOnly || !refusing.text.trim()} onClick={() => refuse(r)}>{link ? 'Recusar e avisar no WhatsApp' : 'Recusar'}</button>;
+    return <a className="btn small danger" href={link} target="_blank" rel="noreferrer" onClick={() => refuse(r)}>Recusar e avisar no WhatsApp</a>;
+  };
   return (
-    <section className="requests" aria-labelledby="requests-title">
-      <h2 className="section-title" id="requests-title">{list.length === 1 ? 'Pedido novo do cardápio' : `${list.length} pedidos novos do cardápio`}</h2>
-      <div className="work-cards">
-        {list.map((r) => (
-          <article className="order-card request" key={r.id}>
-            <header><strong>{r.name}</strong>{r.due_date < isoDate() && <span className="tag bad">a data passou</span>}</header>
-            <p className="small">{dateBr(r.due_date)}{r.due_time && ` às ${r.due_time.slice(0, 5)}`} · {r.delivery ? 'Entrega' : 'Retirada'}</p>
-            {r.delivery && <p className="muted small">{r.address} <a href={mapLink(r.address)} target="_blank" rel="noreferrer">Ver no mapa</a></p>}
-            <ul>{r.items.map((i, k) => <li key={k}>{i.qty} × {requestItemName(i)}</li>)}</ul>
-            {r.notes && <p className="muted small">“{r.notes}”</p>}
-            {refusing === r.id ? (
-              <div className="order-ask" role="group" aria-label="Recusar o pedido?">
-                <p>Recusar? Ele sai desta lista. Avise {r.name} antes, se quiser.</p>
-                <div className="inline">
-                  {whatsappLink(r.whatsapp) && <a className="btn small" href={whatsappLink(r.whatsapp, refuseText(r))} target="_blank" rel="noreferrer">Avisar no WhatsApp</a>}
-                  <button className="btn small danger" disabled={busy || readOnly} onClick={() => refuse(r)}>Recusar</button>
-                  <button className="btn small text" onClick={() => setRefusing('')}>Voltar</button>
-                </div>
-              </div>
-            ) : (
-              <div className="inline">
-                <button className="btn small primary" disabled={readOnly} onClick={() => onAccept(r)}>Fazer o orçamento</button>
-                {whatsappLink(r.whatsapp) && <a className="btn small ghost" href={whatsappLink(r.whatsapp, `Olá, ${r.name}! Recebi o seu pedido pelo cardápio.`)} target="_blank" rel="noreferrer">WhatsApp</a>}
-                <button className="btn small text danger-text" disabled={readOnly} onClick={() => setRefusing(r.id)}>Não vou atender</button>
-              </div>
-            )}
-          </article>
-        ))}
-      </div>
-    </section>
+    <>
+      {untold.length > 0 && (
+        <section className="requests" aria-labelledby="untold-title">
+          <h2 className="section-title" id="untold-title">Falta avisar a cliente</h2>
+          <div className="work-cards">
+            {untold.map((r) => {
+              const link = whatsappLink(r.whatsapp, answerText(r, orders));
+              const no = r.status === 'recusado';
+              return (
+                <article className="order-card request untold" key={r.id}>
+                  <header><strong>{r.name}</strong><span className={`pill ${no ? 's-cancelada' : 's-confirmada'}`}>{no ? 'Pedido recusado' : 'Pedido aceito'}</span></header>
+                  <p className="small">{link ? 'A mensagem já vai escrita. Envie no WhatsApp e depois toque em “Já avisei”.' : `O WhatsApp ${r.whatsapp} não abriu. Avise de outro jeito e toque em “Já avisei”.`} {r.name} também vê a resposta no link do pedido.</p>
+                  <div className="inline">
+                    {link && <a className="btn small primary" href={link} target="_blank" rel="noreferrer">{no ? 'Avisar que não vou atender' : 'Avisar que aceitei'}</a>}
+                    <button className="btn small" disabled={readOnly} onClick={() => onAnswer(r.id, { ...(!no && { status: 'aceito' }), told_at: new Date().toISOString() })}>Já avisei</button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {list.length > 0 && (
+        <section className="requests" aria-labelledby="requests-title">
+          <h2 className="section-title" id="requests-title">{list.length === 1 ? 'Pedido novo do cardápio' : `${list.length} pedidos novos do cardápio`}</h2>
+          <div className="work-cards">
+            {list.map((r) => (
+              <article className="order-card request" key={r.id}>
+                <header><strong>{r.name}</strong>{r.due_date < isoDate() && <span className="tag bad">a data passou</span>}</header>
+                <p className="small">{dateBr(r.due_date)}{r.due_time && ` às ${r.due_time.slice(0, 5)}`} · {r.delivery ? 'Entrega' : 'Retirada'}</p>
+                {r.delivery && <p className="muted small">{r.address} <a href={mapLink(r.address)} target="_blank" rel="noreferrer">Ver no mapa</a></p>}
+                <ul>{r.items.map((i, k) => <li key={k}>{i.qty} × {requestItemName(i)}</li>)}</ul>
+                {r.notes && <p className="muted small">“{r.notes}”</p>}
+                {refusing?.id === r.id ? (
+                  <div className="order-ask" role="group" aria-label="Recusar o pedido?">
+                    <label className="field"><span>O que {r.name} vai ler</span><textarea rows={5} maxLength={500} value={refusing.text} onChange={(e) => setRefusing({ id: r.id, text: e.target.value })} autoFocus /></label>
+                    <div className="inline">
+                      {refuseButton(r)}
+                      <button className="btn small text" onClick={() => setRefusing(null)}>Voltar</button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="inline">
+                    <button className="btn small primary" disabled={readOnly} onClick={() => onAccept(r)}>Fazer o orçamento</button>
+                    {whatsappLink(r.whatsapp) && <a className="btn small ghost" href={whatsappLink(r.whatsapp, `Olá, ${r.name}! Recebi o seu pedido pelo cardápio.`)} target="_blank" rel="noreferrer">WhatsApp</a>}
+                    <button className="btn small text danger-text" disabled={readOnly} onClick={() => setRefusing({ id: r.id, text: refuseText(r) })}>Não vou atender</button>
+                  </div>
+                )}
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
   );
 }

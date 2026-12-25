@@ -16,8 +16,8 @@ function useMenuFonts(look) {
   }, [urls]);
 }
 
-/** O cardápio como a cliente vê: na página do link e nas prévias dentro do app. `page`: é a página do link, e o Voltar do celular fecha o produto. */
-export default function MenuShow({ menu, photoBase, page = false, onSend = null }) {
+/** O cardápio como a cliente vê: na página do link e nas prévias dentro do app. `page`: é a página do link, e o Voltar do celular fecha o produto. `notice`: situação do pedido da cliente. */
+export default function MenuShow({ menu, photoBase, page = false, notice = null, onSend = null }) {
   const look = lookOf(menu);
   const [open, setOpen] = useState(null); // produto aberto
   const [broken, setBroken] = useState([]); // logo ou capa que não carregou
@@ -66,6 +66,7 @@ export default function MenuShow({ menu, photoBase, page = false, onSend = null 
       )}
 
       <div className="menu-body">
+        {notice}
         {info.length > 0 && <dl className="menu-info">{info.map(([name, text]) => <div key={name}><dt>{name}</dt><dd>{text}</dd></div>)}</dl>}
         {menu.items.length === 0 && <p className="menu-show-empty">Nenhum produto por aqui ainda.</p>}
         {groups.map((g, n) => (

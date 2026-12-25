@@ -4,7 +4,7 @@ import { channelResult } from '../src/lib/channels.js';
 import { cleanOrder, orderProblem } from '../src/lib/crm.js';
 import { dayDeliveries, mapLink, routeLink } from '../src/lib/delivery.js';
 import { notices } from '../src/lib/notices.js';
-import { NO_REQUEST, openRequests, requestText, requestToOrder, requestTotal, setLine, stepProblem } from '../src/lib/requests.js';
+import { NO_REQUEST, answerText, dropRequest, keepRequest, myRequests, openRequests, requestState, requestText, requestToOrder, requestTotal, setLine, stepProblem, untoldRequests } from '../src/lib/requests.js';
 
 const items = [{ id: 'b', name: 'Bolo', price_cents: 9000, promo_cents: 8000 }, { id: 'c', name: 'Caixa', sizes: [{ label: 'P', price_cents: 1000 }, { label: 'G', price_cents: null }] }];
 
@@ -56,4 +56,40 @@ test('entregas: rota na ordem do horário, só com o que falta entregar', () => 
   assert.equal(routeLink(list), 'https://www.google.com/maps/dir/?api=1&destination=Rua%202%20%26%20cia&waypoints=Rua%201%20%26%20cia');
   assert.equal(routeLink(list.slice(1)), '');
   assert.equal(mapLink(' '), '');
+});
+
+test('023: ninguém sai da lista sem a cliente ser avisada, e ela lê a situação em palavras', () => {
+  const r = { id: 'r', status: 'novo', told_at: null, answer: '', name: 'Ana', whatsapp: '31900000001', due_date: '2026-12-30', items: [], created_at: 'x' };
+  const o = { id: 'r', status: 'orcamento', due_date: '2026-12-30', due_time: '', delivery: false, items: [{ name: 'Bolo', qty: 1, price: 80 }], delivery_fee: 0, deposit: 0 };
+  const no = { ...r, status: 'recusado', answer: 'Estou de férias.' };
+  assert.equal(untoldRequests([r], []).length, 0);
+  assert.equal(untoldRequests([r], [o]).length, 1); // virou orçamento, mesmo que a marca tenha falhado
+  assert.equal(untoldRequests([no], []).length, 1);
+  assert.equal(untoldRequests([{ ...no, told_at: '2026-12-25' }], []).length, 0);
+  assert.equal(untoldRequests([{ ...no, told_at: undefined }], []).length, 0); // banco sem a 023
+  assert.match(notices({ clients: [], orders: [], bills: [], order_requests: [no] }, '2026-12-25')[0].text, /Falta avisar Ana.*recusado/);
+  assert.equal(answerText(no, []), 'Estou de férias.');
+  assert.match(answerText({ ...r, status: 'aceito' }, [o]), /Segue o seu orçamento/);
+  assert.match(answerText({ ...r, status: 'aceito' }, []), /Aceitei/);
+  const s = { status: 'recusado', answer: 'Estou de férias.', due_date: '2026-12-30', step: '' };
+  assert.equal(requestState(s, 'Doce').text, 'Estou de férias.');
+  assert.match(requestState({ ...s, status: 'novo' }, 'Doce').title, /Esperando/);
+  assert.match(requestState({ ...s, status: 'aceito', step: 'orcamento' }, 'Doce').title, /aceito/);
+  assert.match(requestState({ ...s, status: 'aceito', step: 'pronta' }, 'Doce').title, /pronta/);
+  assert.match(requestState(null, 'Doce').title, /Não encontrei/);
+});
+
+test('pedidos guardados no aparelho da cliente: só o código, por cardápio, e o link também vale', () => {
+  const m = new Map();
+  const storage = { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) };
+  const id = (n) => `11111111-1111-4111-8111-${String(n).padStart(12, '0')}`;
+  for (let n = 1; n <= 6; n++) keepRequest('a', id(n), storage);
+  keepRequest('b', id(9), storage);
+  assert.deepEqual(myRequests('a', '', storage), [6, 5, 4, 3].map(id));
+  assert.deepEqual(myRequests('b', `?cardapio=b&pedido=${id(7)}`, storage), [id(7), id(9)]);
+  assert.deepEqual(myRequests('b', '?pedido=x', storage), [id(9)]);
+  dropRequest(id(9), storage);
+  assert.deepEqual(myRequests('b', '', storage), []);
+  m.set('pedidos-cardapio', '{');
+  assert.deepEqual(myRequests('a', '', storage), []);
 });

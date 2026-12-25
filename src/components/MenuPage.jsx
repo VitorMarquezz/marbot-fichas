@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { requestedMenu } from '../lib/menu.js';
+import { menuUrl, requestedMenu } from '../lib/menu.js';
 import { lookOf, menuColors } from '../lib/menuLook.js';
+import { dropRequest, keepRequest, myRequests, requestState, requestUrl } from '../lib/requests.js';
+import { IconX } from './Icons.jsx';
 import MenuShow from './MenuShow.jsx';
 
 const url = String(import.meta.env?.VITE_SUPABASE_URL || '').trim();
 const key = String(import.meta.env?.VITE_SUPABASE_KEY || '').trim();
 
-/** Só lê o que está no ar, sem login e sem guardar nada no aparelho da cliente. */
-async function fetchMenu(slug) {
-  const r = await fetch(`${url}/rest/v1/rpc/public_menu`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_slug: slug }) });
+const rpc = (name, body) => fetch(`${url}/rest/v1/rpc/${name}`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+/** Só lê o que está no ar, sem login. */
+async function read(name, body) {
+  const r = await rpc(name, body);
   if (!r.ok) throw new Error(String(r.status));
   return r.json();
 }
@@ -17,11 +20,41 @@ async function fetchMenu(slug) {
 async function sendRequest(slug, id, request) {
   let r;
   try {
-    r = await fetch(`${url}/rest/v1/rpc/send_order_request`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_slug: slug, p_id: id, p_request: request }) });
+    r = await rpc('send_order_request', { p_slug: slug, p_id: id, p_request: request });
   } catch { throw new Error('Não consegui enviar. Confira a internet e toque de novo: o pedido não vai repetido.'); }
   if (r.ok) return;
   const { code, message } = await r.json().catch(() => ({}));
   throw new Error(code === 'P0001' && message ? message : 'Não consegui enviar agora. Tente de novo ou fale com a confeitaria.');
+}
+
+/** Resposta da confeitaria aos pedidos desta cliente. Confere de novo a cada minuto e quando ela volta para a página. */
+function MyRequests({ ids, shop, onDrop }) {
+  const [found, setFound] = useState({}); // id → situação; null = não existe mais
+  const list = ids.join();
+  useEffect(() => {
+    let closed = false;
+    const look = () => {
+      if (document.visibilityState !== 'visible') return;
+      list.split(',').forEach((id) => read('request_status', { p_id: id }).then((s) => { if (!closed) setFound((old) => ({ ...old, [id]: s })); }, () => { /* fica para a próxima */ }));
+    };
+    look();
+    const t = setInterval(look, 60_000);
+    document.addEventListener('visibilitychange', look);
+    return () => { closed = true; clearInterval(t); document.removeEventListener('visibilitychange', look); };
+  }, [list]);
+  return (
+    <section className="my-requests" aria-label="Seu pedido" aria-live="polite">
+      {ids.filter((id) => id in found).map((id) => {
+        const s = requestState(found[id], shop);
+        return (
+          <div key={id} className={s.good ? 'good' : ''}>
+            <div><small>Seu pedido</small><strong>{s.title}</strong><p>{s.text}</p></div>
+            {s.over && <button type="button" onClick={() => onDrop(id)} aria-label="Fechar este aviso"><IconX width={18} height={18} /></button>}
+          </div>
+        );
+      })}
+    </section>
+  );
 }
 
 /** Página pública do cardápio: abre pelo link, para quem não tem conta. */
@@ -29,16 +62,18 @@ export default function MenuPage() {
   const [menu, setMenu] = useState(undefined); // undefined = carregando; null = fora do ar
   const [failed, setFailed] = useState(false);
   const [turn, setTurn] = useState(0);
+  const [slug] = useState(() => requestedMenu(window.location.search));
+  const [mine, setMine] = useState(() => myRequests(slug, window.location.search));
 
   useEffect(() => {
     let closed = false;
     setFailed(false);
-    fetchMenu(requestedMenu(window.location.search)).then(
+    read('public_menu', { p_slug: slug }).then(
       (m) => { if (closed) return; setMenu(m); if (m) document.title = m.title; },
       () => { if (!closed) setFailed(true); },
     );
     return () => { closed = true; };
-  }, [turn]);
+  }, [turn, slug]);
 
   // a cor da página vai até as bordas do navegador
   useEffect(() => {
@@ -48,12 +83,20 @@ export default function MenuPage() {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', lookOf(menu).header === 'color' ? main : page);
   }, [menu]);
 
-  if (menu) return <main><MenuShow menu={menu} photoBase={url} page onSend={(id, request) => sendRequest(requestedMenu(window.location.search), id, request)} /></main>;
+  const send = async (id, request) => {
+    await sendRequest(slug, id, request);
+    keepRequest(slug, id);
+    setMine((old) => [id, ...old.filter((x) => x !== id)]);
+    return requestUrl(menuUrl(window.location.origin + window.location.pathname, slug), id);
+  };
+  const drop = (id) => { dropRequest(id); setMine((old) => old.filter((x) => x !== id)); };
+  const notice = mine.length > 0 && <MyRequests ids={mine} shop={menu?.title || 'a confeitaria'} onDrop={drop} />;
+  if (menu) return <main><MenuShow menu={menu} photoBase={url} page notice={notice} onSend={send} /></main>;
   return (
     <main className="login-page">
       {failed && <div className="menu-page-note"><p>Não consegui abrir o cardápio. Confira a internet.</p><button className="btn" onClick={() => setTurn(turn + 1)}>Tentar de novo</button></div>}
       {!failed && menu === undefined && <p className="muted"><span className="spinner" aria-hidden="true" /> Abrindo o cardápio…</p>}
-      {!failed && menu === null && <div className="menu-page-note"><h1 className="display">Cardápio fora do ar</h1><p className="muted">Confira se o link está completo ou fale com a confeitaria.</p></div>}
+      {!failed && menu === null && <div className="menu-page-note"><h1 className="display">Cardápio fora do ar</h1><p className="muted">Confira se o link está completo ou fale com a confeitaria.</p>{notice}</div>}
     </main>
   );
 }

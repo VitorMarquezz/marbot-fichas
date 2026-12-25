@@ -1,6 +1,6 @@
 // Central de avisos: o que merece atenção agora, a partir do que já está carregado (sem tela e sem banco).
 import { QUOTE, addDays, byDue, isLive, isoDate } from './crm.js';
-import { openRequests } from './requests.js';
+import { openRequests, untoldRequests } from './requests.js';
 import { billAlerts, dueText } from './finance/bills.js';
 
 /** Tipos de aviso que a pessoa pode desligar. */
@@ -20,6 +20,7 @@ export function notices({ clients, orders, bills, order_requests }, today = isoD
   const out = [];
   const add = (kind, id, text, view, stage) => out.push({ id: `${kind}:${id}`, kind, text, view, ...(stage && { stage }) });
   openRequests(order_requests, orders).forEach((r) => add('pedidos', r.id, `Pedido novo de ${r.name} pelo cardápio.`, 'orders', QUOTE.id));
+  untoldRequests(order_requests, orders).forEach((r) => add('pedidos', `${r.id}avisar`, `Falta avisar ${r.name} que o pedido foi ${r.status === 'recusado' ? 'recusado' : 'aceito'}.`, 'orders', QUOTE.id));
   const open = orders.filter((o) => isLive(o) && o.status !== 'entregue' && !o.waiting).sort(byDue);
   open.filter((o) => o.due_date < today).forEach((o) => add('atrasadas', `${o.id}${o.due_date}`, `Encomenda de ${who(o)} era para ${o.due_date.slice(8, 10)}/${o.due_date.slice(5, 7)}.`, 'orders', o.status));
   const { late, today: now, soon } = billAlerts(bills || [], today);

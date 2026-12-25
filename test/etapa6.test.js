@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addDraft, readDrafts, sendDrafts, withDrafts } from '../src/lib/drafts.js';
 import { KINDS, markSeen, notices, unseen, wanted } from '../src/lib/notices.js';
 import { deviceKind } from '../src/lib/install.js';
-import { inviteText, teamProblem } from '../src/lib/team.js';
+import { inviteLinks, inviteText, teamProblem } from '../src/lib/team.js';
 
 const memory = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v), removeItem: (k) => m.delete(k) }; };
 const order = (id, x = {}) => ({ id, client_id: 'c', status: 'orcamento', due_date: '2026-12-30', items: [{ name: 'Bolo', qty: 1, price: 90 }], ...x });
@@ -44,6 +44,11 @@ test('avisos: o que é urgente vem antes, dá para desligar um tipo, e só o nov
 test('equipe e instalação: e-mail conferido, convite com o endereço certo e aparelho reconhecido', () => {
   assert.equal(teamProblem(' ana@gmail.com '), '');
   assert.match(teamProblem('ana'), /Confira/);
+  const link = (x) => inviteLinks({ org: 'Doce & Ana', email: 'x+y@gmail.com', ...x });
+  assert.match(link({ phone: '31 90000-0001' }).whatsapp, /^https:\/\/wa\.me\/5531900000001\?text=/);
+  assert.match(link({}).whatsapp, /^https:\/\/wa\.me\/\?text=.*Doce%20%26%20Ana/);
+  assert.equal(new URL(link({ computer: true }).mail).searchParams.get('to'), 'x+y@gmail.com');
+  assert.match(link({}).mail, /^mailto:x%2By@gmail\.com\?subject=.*&body=/);
   assert.match(inviteText('Doce Ana', 'x@gmail.com'), /equipe da Doce Ana.*x@gmail\.com/);
   assert.deepEqual([deviceKind('iPhone', 5), deviceKind('Macintosh', 5), deviceKind('Macintosh', 0), deviceKind('Linux; Android 14', 5)], ['ios', 'ios', 'computer', 'android']);
 });

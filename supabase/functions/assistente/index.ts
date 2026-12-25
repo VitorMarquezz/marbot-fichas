@@ -69,7 +69,7 @@ Tela «Meus dados», no menu. «Excluídos» mostra clientes e encomendas exclu�
 «Últimas mudanças» mostra o que foi mudado em clientes e encomendas.
 
 # Equipe
-Tela «Equipe», só para quem é dono: e-mail do Google da pessoa, o acesso (Gerente, Financeiro ou Produção) e «Convidar». O app não manda e-mail: avise a pessoa, que entra com esse e-mail e toca em «Entrar na equipe». Produção não vê preços nem dinheiro.
+Tela «Equipe», só para quem é dono: e-mail do Google da pessoa, o acesso (Gerente, Financeiro ou Produção) e «Convidar pelo WhatsApp» ou «Convidar pelo e-mail», que abrem a mensagem pronta para enviar. A pessoa entra com esse e-mail e toca em «Entrar na equipe». Produção não vê preços nem dinheiro.
 
 # Agenda
 Toque num dia para ver as entregas e retiradas. «O que preparar» soma os produtos das encomendas confirmadas do dia ou da semana.
@@ -104,7 +104,7 @@ Não entram no preço: tempo de trabalho, impostos, entrega e taxa de aplicativo
 
 # Cardápio
 Mostra os produtos por um link. Primeiro, «Montar meu cardápio» com nome e WhatsApp. Depois, «Novo produto» com foto, nome e preço. Por fim, «Colocar no ar» e «Copiar link».
-«Receber pedidos pelo link» deixa a cliente montar o pedido no link. Ele chega em «Encomendas»: «Fazer o orçamento» ou «Não vou atender». Desligado, o botão do link abre o WhatsApp.
+«Receber pedidos pelo link» deixa a cliente montar o pedido no link. Ele chega em «Encomendas»: «Fazer o orçamento» ou «Não vou atender». A cliente vê a resposta no link do pedido, e o app cobra o aviso até «Já avisei». Desligado, o botão do link abre o WhatsApp.
 «Esconder» tira um produto do link sem apagar. «Tirar do ar» fecha o cardápio.
 No produto, «Categoria» é texto livre; as setas ao lado do nome da categoria mudam a ordem. «Está na promoção» pede o «Preço da promoção», e o preço normal aparece riscado.
 Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um tamanho», preços por tamanho.

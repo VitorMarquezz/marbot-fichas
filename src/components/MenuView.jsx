@@ -6,7 +6,7 @@ import { hasLook, instagramUser } from '../lib/menuLook.js';
 import { shrinkPhoto } from '../lib/photo.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
-import { IconCake, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
+import { IconBag, IconCake, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
 import MenuShow from './MenuShow.jsx';
 
 /** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Se ligar, também recebe pedidos por ele. */
@@ -77,9 +77,19 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
           <button className="btn small" onClick={() => openDrawer('menu', menu)} disabled={readOnly}><IconPencil width={15} height={15} /> Dados da confeitaria</button>
           {menu.published && <button className="btn small ghost" onClick={() => publish(false)} disabled={readOnly}>Tirar do ar</button>}
         </div>
-        {'take_orders' in menu && <p className="small">{menu.take_orders ? <>A cliente pode <strong>fazer o pedido pelo link</strong>. Ele chega em Encomendas e só vale depois que você aceitar.</> : <>O botão “Fazer encomenda” abre o seu WhatsApp. Se preferir, a cliente pode montar o pedido no próprio link.</>} <button className="btn text small" disabled={readOnly} onClick={() => attempt(() => onPatch('menus', menu.id, { take_orders: !menu.take_orders }))}>{menu.take_orders ? 'Parar de receber pedidos pelo link' : 'Receber pedidos pelo link'}</button></p>}
         <p className="small" role="status">{note}</p>
       </section>
+
+      {'take_orders' in menu && (
+        <section className={`panel menu-orders ${menu.take_orders ? 'on' : ''}`} aria-labelledby="menu-orders-title">
+          <IconBag width={30} height={30} />
+          <div>
+            <h2 className="section-title" id="menu-orders-title">{menu.take_orders ? 'Você recebe pedidos pelo link' : 'Receba pedidos pelo link'}</h2>
+            <p>{menu.take_orders ? <>A cliente monta o pedido no cardápio, com pelo menos {menu.min_days} {menu.min_days === 1 ? 'dia' : 'dias'} de antecedência. Ele chega em <strong>Encomendas</strong> e no sino, e só vale depois que você aceitar.{!menu.published && ' Falta colocar o cardápio no ar.'}</> : 'A cliente escolhe os produtos, o dia e a entrega no próprio cardápio, e o pedido chega pronto para você aceitar ou recusar. Hoje, o botão “Fazer encomenda” só abre o seu WhatsApp.'}</p>
+          </div>
+          <button className={`btn ${menu.take_orders ? 'small ghost' : 'primary'}`} disabled={readOnly} onClick={() => attempt(() => onPatch('menus', menu.id, { take_orders: !menu.take_orders }))}>{menu.take_orders ? 'Parar de receber pedidos pelo link' : 'Receber pedidos pelo link'}</button>
+        </section>
+      )}
 
       {items.length === 0 && <section className="panel browser-empty"><p>Nenhum produto ainda. Comece pelo que você mais vende.</p></section>}
       {groups.map((g, at) => (

@@ -1,5 +1,5 @@
-// Pedidos que a cliente faz pelo link do cardápio (sem tela e sem banco). As mesmas regras estão no banco, na migração 022.
-import { addDays, isoDate, whatsappLink } from './crm.js';
+// Pedidos que a cliente faz pelo link do cardápio (sem tela e sem banco). As mesmas regras estão no banco, nas migrações 022 e 023.
+import { addDays, isoDate, orderMessage, whatsappLink } from './crm.js';
 
 export const NO_REQUEST = { lines: [], due_date: '', due_time: '', delivery: false, address: '', notes: '', name: '', whatsapp: '' };
 const keyOf = (id, size) => `${id}|${size}`;
@@ -48,6 +48,34 @@ export const requestText = (f, items) => ['Olá! Acabei de fazer um pedido pelo 
   ...f.lines.map((l) => `• ${l.qty} × ${items.find((i) => i.id === l.id)?.name || ''}${l.size ? ` (${l.size})` : ''}`),
   `${f.delivery ? 'Entrega' : 'Retirada'}: ${br(f.due_date)}${f.due_time ? ` às ${f.due_time}` : ''}`, `Nome: ${f.name.trim()}`].join('\n');
 
+// ---------- a cliente acompanha a resposta ----------
+/** Situação do pedido em palavras. `s` vem de request_status (migração 023); null = o pedido já foi apagado. */
+export function requestState(s, shop) {
+  if (!s) return { title: 'Não encontrei este pedido', text: `Ele pode ter sido apagado depois de um tempo. Fale com ${shop}.`, over: true };
+  const day = `Para ${br(s.due_date)}.`;
+  if (s.status === 'recusado') return { title: 'Pedido não aceito', text: s.answer || `${shop} não vai conseguir atender este pedido.`, over: true };
+  if (s.status === 'novo') return { title: 'Esperando a resposta', text: `${day} O pedido chegou, mas ainda não está confirmado. ${shop} vai responder.` };
+  return {
+    confirmada: { title: 'Encomenda confirmada!', text: day, good: true },
+    pronta: { title: 'Encomenda pronta!', text: day, good: true },
+    entregue: { title: 'Encomenda entregue', text: day, good: true, over: true },
+    cancelada: { title: 'Encomenda cancelada', text: `Ficou alguma dúvida? Fale com ${shop}.`, over: true },
+  }[s.step] || { title: 'Pedido aceito!', text: `${day} Falta só combinar: ${shop} vai mandar o valor no seu WhatsApp para você aprovar.`, good: true };
+}
+
+const MINE = 'pedidos-cardapio'; // só o código do pedido, no aparelho da cliente
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const readMine = (storage) => { try { const l = JSON.parse(storage.getItem(MINE) || '[]'); return Array.isArray(l) ? l.filter((r) => UUID.test(r?.id) && typeof r.slug === 'string') : []; } catch { return []; } };
+const saveMine = (list, storage) => { try { storage.setItem(MINE, JSON.stringify(list)); } catch { /* sem espaço: ela ainda tem o link do pedido */ } };
+/** Os pedidos deste cardápio: o do link (?pedido=) e os feitos neste aparelho, do mais novo para o mais antigo. */
+export function myRequests(slug, search = '', storage = globalThis.localStorage) {
+  const linked = new URLSearchParams(search).get('pedido') || '';
+  return [...new Set([...(UUID.test(linked) ? [linked] : []), ...readMine(storage).filter((r) => r.slug === slug).map((r) => r.id)])];
+}
+export const keepRequest = (slug, id, storage = globalThis.localStorage) => saveMine([{ slug, id }, ...readMine(storage).filter((r) => r.id !== id)].slice(0, 5), storage);
+export const dropRequest = (id, storage = globalThis.localStorage) => saveMine(readMine(storage).filter((r) => r.id !== id), storage);
+export const requestUrl = (menuLink, id) => `${menuLink}&pedido=${id}`;
+
 // ---------- lado da confeiteira ----------
 /** Esperando resposta. O que já virou encomenda não aparece, mesmo que a marca tenha falhado. */
 export const openRequests = (requests, orders) => (requests || []).filter((r) => r.status === 'novo' && !orders.some((o) => o.id === r.id)).sort((a, b) => a.due_date.localeCompare(b.due_date) || a.created_at.localeCompare(b.created_at));
@@ -66,3 +94,13 @@ export function requestToOrder(r, clients) {
   };
 }
 export const refuseText = (r) => `Olá, ${r.name}! Recebi o seu pedido para ${br(r.due_date)}, mas infelizmente não vou conseguir atender desta vez. Quer combinar outra data?`;
+
+/** Já respondidos, mas a cliente ainda não foi avisada. Ficam na tela até a confeiteira dizer que avisou. */
+export const untoldRequests = (requests, orders) => (requests || []).filter((r) => r.told_at === null && (r.status !== 'novo' || orders.some((o) => o.id === r.id))).sort((a, b) => a.created_at.localeCompare(b.created_at));
+/** Mensagem para a cliente: a recusa que a confeiteira escreveu ou a encomenda como está agora. */
+export function answerText(r, orders) {
+  if (r.status === 'recusado') return r.answer || refuseText(r);
+  const o = orders.find((x) => x.id === r.id);
+  if (o?.status === 'cancelada') return `Olá, ${r.name}! A sua encomenda para ${br(o.due_date)} foi cancelada.`;
+  return (o && orderMessage(o, r.name).text) || `Olá, ${r.name}! Aceitei o seu pedido para ${br(r.due_date)}. Já te passo o valor.`;
+}

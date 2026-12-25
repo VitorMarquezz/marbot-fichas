@@ -1,30 +1,35 @@
 import { useState } from 'react';
 import { dateBr, isoDate, whatsappLink } from '../lib/crm.js';
-import { ROLES, inviteText, roleName, teamProblem } from '../lib/team.js';
+import { deviceKind } from '../lib/install.js';
+import { ROLES, inviteLinks, roleName, teamProblem } from '../lib/team.js';
 import { IconX } from './Icons.jsx';
 
 /** Equipe: quem é dono convida pelo e-mail e escolhe o que cada pessoa vê. */
 export default function TeamView({ team, store, readOnly, reload, onLeft }) {
-  const [f, setF] = useState({ email: '', role: 'operador' });
+  const [f, setF] = useState({ email: '', phone: '', role: 'operador' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [note, setNote] = useState(null); // { text, email, role }
+  const [note, setNote] = useState(null); // { text, links }
   const [asking, setAsking] = useState('');
   const run = async (fn, done) => {
     setBusy(true); setError(''); setNote(null);
-    try { await fn(); await reload(); setNote(done); } catch (e) { setError(e.message); }
+    let ok = false;
+    try { await fn(); await reload(); setNote(done); ok = true; } catch (e) { setError(e.message); }
     setBusy(false); setAsking('');
+    return ok;
   };
-  const invite = (e) => {
-    e.preventDefault();
-    const problem = teamProblem(f.email);
-    if (problem) { setError(problem); return; }
-    const email = f.email.trim().toLowerCase();
-    run(() => store.inviteMember(email, f.role), { text: 'Convite guardado.', email }).then(() => setF((old) => ({ ...old, email: '' })));
-  };
+  const linksTo = (email, phone) => inviteLinks({ org: team?.org, email, phone, computer: deviceKind() === 'computer' });
+  const email = f.email.trim().toLowerCase();
+  const problem = teamProblem(email) || (f.phone.trim() && !whatsappLink(f.phone) ? 'Confira o WhatsApp, com o DDD. Ou deixe em branco.' : '');
+  const links = linksTo(email, f.phone);
+  /** O toque guarda o convite, e o link do botão abre a mensagem pronta. */
+  const invite = () => setTimeout(() => run(() => store.inviteMember(email, f.role), { text: `Convite de ${email} guardado. Confira a mensagem que abriu e toque em enviar.`, links }).then((ok) => { if (ok) setF((old) => ({ ...old, email: '', phone: '' })); }));
+  const inviteButton = (kind, label, look) => (problem || readOnly || busy
+    ? <button type="button" className={`btn ${look}`} disabled={readOnly || busy || !email} onClick={() => setError(problem)}>{label}</button>
+    : <a className={`btn ${look}`} href={links[kind]} target="_blank" rel="noreferrer" onClick={invite}>{label}</a>);
   const head = <div className="browser-bar"><div><h1 className="display browser-title">Equipe</h1><p className="muted small">{team?.org && team.org !== 'Minha empresa' ? team.org : 'Quem usa o Fornada com você'}</p></div></div>;
   if (!team) return <div className="browser">{head}<div className="callout info"><p>Falta atualizar o banco de dados: rode o arquivo 021_equipe.sql no SQL Editor do Supabase.</p></div></div>;
-  const status = <>{error && <p className="warn-text" role="alert">{error}</p>}{note && <div className="callout good" role="status"><div><p>{note.text}</p>{note.email && <><p>O Fornada não manda e-mail: avise {note.email} para entrar no site com o Google desse e-mail. O convite aparece na tela dela e vale por 30 dias.</p><a className="btn small" href={whatsappLink('', inviteText(team.org, note.email)) || `https://wa.me/?text=${encodeURIComponent(inviteText(team.org, note.email))}`} target="_blank" rel="noreferrer">Avisar pelo WhatsApp</a></>}</div><button className="icon-btn" onClick={() => setNote(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button></div>}</>;
+  const status = <>{error && <p className="warn-text" role="alert">{error}</p>}{note && <div className="callout good" role="status"><div><p>{note.text}</p>{note.links && <><p>Não abriu, ou quer mandar pelos dois?</p><div className="inline"><a className="btn small" href={note.links.whatsapp} target="_blank" rel="noreferrer">Abrir no WhatsApp</a><a className="btn small" href={note.links.mail} target="_blank" rel="noreferrer">Abrir no e-mail</a></div></>}</div><button className="icon-btn" onClick={() => setNote(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button></div>}</>;
 
   if (team.role !== 'dono') {
     return (
@@ -45,12 +50,14 @@ export default function TeamView({ team, store, readOnly, reload, onLeft }) {
       {head}{status}
       <section className="panel">
         <h2 className="section-title">Convidar alguém</h2>
-        <form className="team-form" onSubmit={invite} noValidate>
+        <form className="team-form" onSubmit={(e) => e.preventDefault()} noValidate>
           <label className="field"><span>E-mail do Google da pessoa</span><input type="email" value={f.email} onChange={(e) => { setF({ ...f, email: e.target.value }); setError(''); }} autoComplete="off" autoCapitalize="none" placeholder="nome@gmail.com" /></label>
+          <label className="field"><span>WhatsApp da pessoa (opcional)</span><input type="tel" value={f.phone} onChange={(e) => { setF({ ...f, phone: e.target.value }); setError(''); }} autoComplete="off" placeholder="(31) 90000-0000" /><small>Em branco, você escolhe a conversa no WhatsApp.</small></label>
           <fieldset className="look-field"><legend>O que ela pode fazer</legend>
             {ROLES.filter(([k]) => k !== 'dono').map(([k, name, about]) => <label key={k} className="team-role"><input type="radio" name="role" checked={f.role === k} onChange={() => setF({ ...f, role: k })} /><span><strong>{name}</strong><small>{about}</small></span></label>)}
           </fieldset>
-          <button className="btn primary" disabled={readOnly || busy || !f.email.trim()}>{busy ? 'Guardando…' : 'Convidar'}</button>
+          <div className="inline">{inviteButton('whatsapp', 'Convidar pelo WhatsApp', 'primary')}{inviteButton('mail', 'Convidar pelo e-mail', '')}</div>
+          <p className="muted small">A mensagem abre escrita, com o link para entrar. É só conferir e enviar. O convite vale por 30 dias.</p>
         </form>
       </section>
       <section className="panel">
@@ -69,7 +76,7 @@ export default function TeamView({ team, store, readOnly, reload, onLeft }) {
               ))}
             </li>
           ))}
-          {team.invites.map((i) => <li key={i.id}><span className="team-mail">{i.email}<small className="muted">Convite para {roleName(i.role).toLowerCase()}, de {dateBr(isoDate(new Date(i.created_at)))}. Ainda não entrou.</small></span><button className="btn text small" disabled={readOnly || busy} onClick={() => run(() => store.cancelInvite(i.id), { text: 'Convite cancelado.' })}>Cancelar</button></li>)}
+          {team.invites.map((i) => <li key={i.id} className="team-invite"><span className="team-mail">{i.email}<small className="muted">Convite para {roleName(i.role).toLowerCase()}, de {dateBr(isoDate(new Date(i.created_at)))}. Ainda não entrou.</small></span><span className="inline"><a className="btn small" href={linksTo(i.email).whatsapp} target="_blank" rel="noreferrer" aria-label={`Mandar de novo o convite de ${i.email} pelo WhatsApp`}>WhatsApp</a><a className="btn small" href={linksTo(i.email).mail} target="_blank" rel="noreferrer" aria-label={`Mandar de novo o convite de ${i.email} por e-mail`}>E-mail</a><button className="btn text small" disabled={readOnly || busy} onClick={() => run(() => store.cancelInvite(i.id), { text: 'Convite cancelado.' })}>Cancelar</button></span></li>)}
         </ul>
         <p className="muted small">As receitas ficam na sua planilha do Google. Para alguém da equipe ver, compartilhe a planilha com o e-mail dela.</p>
       </section>

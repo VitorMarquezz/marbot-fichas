@@ -8,9 +8,9 @@ const TITLES = ['O que você quer?', 'Para quando?', 'Quem está pedindo?'];
 const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /**
- * Pedido da cliente, em três passos. Sem conta, e nada fica guardado no aparelho dela.
+ * Pedido da cliente, em três passos. Sem conta: no aparelho dela fica só o código do pedido, para acompanhar a resposta.
  * @param {{id:string,size:string}|null} props.first produto de onde ela veio
- * @param {((id:string, request:object) => Promise<void>)|null} props.onSend null = prévia dentro do app
+ * @param {((id:string, request:object) => Promise<string>)|null} props.onSend devolve o link para acompanhar; null = prévia dentro do app
  */
 export default function RequestForm({ menu, first, onSend, page, onClose }) {
   const box = useRef(null);
@@ -19,7 +19,8 @@ export default function RequestForm({ menu, first, onSend, page, onClose }) {
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState(''); // link para acompanhar o pedido
+  const [copied, setCopied] = useState('');
   const patch = (x) => { setError(''); setF((old) => ({ ...old, ...x })); };
   const set = (k) => (e) => patch({ [k]: e.target.value });
   const done = useRef(onClose);
@@ -47,7 +48,7 @@ export default function RequestForm({ menu, first, onSend, page, onClose }) {
     if (step < 2) { setStep(step + 1); box.current.scrollTo(0, 0); return; }
     if (!onSend) { setError('Esta é só a prévia: nenhum pedido é enviado daqui.'); return; }
     setBusy(true);
-    try { await onSend(id, requestBody(f)); setSent(true); } catch (err) { setError(err.message); }
+    try { setSent(await onSend(id, requestBody(f))); } catch (err) { setError(err.message); }
     setBusy(false);
   }
 
@@ -73,8 +74,11 @@ export default function RequestForm({ menu, first, onSend, page, onClose }) {
       {sent ? (
         <div className="ask-body" role="status">
           <h2>Pedido enviado!</h2>
-          <p><strong>Ainda não está confirmado.</strong> {menu.title} vai conferir e responder no seu WhatsApp com o valor e a data.</p>
-          {talk && <a className="menu-cta" href={talk} target="_blank" rel="noreferrer">Avisar no WhatsApp</a>}
+          <p><strong>Ainda não está confirmado.</strong> {menu.title} vai conferir e responder no seu WhatsApp. A resposta também aparece no link do seu pedido: guarde para acompanhar.</p>
+          <input className="ask-link" aria-label="Link do seu pedido" readOnly value={sent} onFocus={(e) => e.target.select()} />
+          <button type="button" className="menu-cta" onClick={() => navigator.clipboard.writeText(sent).then(() => setCopied('Link copiado!'), () => setCopied('Não consegui copiar. Selecione o link e copie.'))}>Copiar o link do pedido</button>
+          {copied && <p>{copied}</p>}
+          {talk && <a className="ask-back" href={talk} target="_blank" rel="noreferrer">Avisar no WhatsApp</a>}
           <button type="button" className="ask-back" onClick={close}>Voltar ao cardápio</button>
         </div>
       ) : (

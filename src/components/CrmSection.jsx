@@ -146,15 +146,17 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     }, 120_000);
     return () => clearInterval(t);
   }, [listens, store]);
-  const answerRequest = (id, status) => attempt(async () => {
-    const mark = async (s) => { await store.answerRequest(id, s); setData((d) => ({ ...d, order_requests: d.order_requests.map((r) => (r.id === id ? { ...r, status: s } : r)) })); };
-    await mark(status);
-    if (status === 'recusado') setDone({ text: 'Pedido recusado.', undo: () => mark('novo') });
+  /** Resposta a um pedido do link: { status, answer, told_at }. Banco sem a 023 só conhece o status. */
+  const answerRequest = (id, changes) => attempt(async () => {
+    const row = data.order_requests.find((r) => r.id === id);
+    const known = 'told_at' in row ? changes : { status: changes.status };
+    await store.answerRequest(id, known);
+    setData((d) => ({ ...d, order_requests: d.order_requests.map((r) => (r.id === id ? { ...r, ...known } : r)) }));
   });
-  /** Orçamento que nasceu de um pedido: salvo, o pedido sai da lista de novos. */
+  /** Orçamento que nasceu de um pedido: salvo, o pedido sai dos novos e passa para “Falta avisar”. */
   const saveOrder = async (table, row, opts) => {
     const r = await save(table, row, opts);
-    if (table === 'orders' && drawer.row.request) answerRequest(drawer.row.request, 'aceito');
+    if (table === 'orders' && drawer.row.request) answerRequest(drawer.row.request, { status: 'aceito' });
     return r;
   };
 

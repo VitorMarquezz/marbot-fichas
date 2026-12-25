@@ -420,9 +420,11 @@
 .team-role input { margin-top: 4px; }
 .team-mail { min-width: 0; overflow-wrap: anywhere; }
 .team-mail small { display: block; }
+@media (max-width: 600px) { .cash-list.setup-list .team-invite { grid-template-columns: minmax(0, 1fr); } }
 .work-day { margin-bottom: 22px; }
 .work-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 12px; align-items: start; }
 .order-card.waiting { border-style: dashed; background: var(--bg); box-shadow: none; }
 .install-steps { margin: 0; padding-left: 22px; line-height: 1.7; }
 .requests { margin-bottom: 20px; }
 .order-card.request { border-color: var(--brand); }
+.order-card.untold { border-width: 2px; background: var(--warn-soft); }

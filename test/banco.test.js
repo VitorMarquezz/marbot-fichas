@@ -701,3 +701,30 @@ test('lembrete: começa vazio e aceita só o que o Google aceita', async () => {
   await assert.rejects(as(A, 'update orders set remind = -1'), /orders_remind_check/);
   await assert.rejects(as(A, 'update orders set remind = 40321'), /orders_remind_check/);
 });
+
+test('023: a cliente lê só a situação do pedido dela, com o código; a confeitaria responde e marca que avisou', async () => {
+  const as = await database();
+  const id = (n) => `22222222-2222-4222-8222-${String(n).padStart(12, '0')}`;
+  const due = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  const status = async (n) => (await as(null, "select request_status($1) - 'due_date' s", [id(n)]))[0].s;
+  await as(A, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-a', 'Doce A', '31900000000', true, true)");
+  const [cake] = await as(A, "insert into menu_items (name, price_cents) values ('Bolo', 9000) returning id");
+  for (const n of [1, 2]) await as(null, 'select send_order_request($1, $2, $3)', ['doce-a', id(n), { name: 'Ana', whatsapp: '31900000001', due_date: due, items: [{ id: cake.id, qty: 1 }] }]);
+  assert.deepEqual(await status(1), { status: 'novo', answer: '', step: '' });
+  assert.equal(await status(9), null);
+  // outra confeitaria não responde por ela
+  assert.equal((await as(B, "update order_requests set status = 'recusado', answer = 'x' returning id")).length, 0);
+  await as(A, "update order_requests set status = 'recusado', answer = 'Estou de férias.', told_at = now() where id = $1", [id(1)]);
+  assert.deepEqual(await status(1), { status: 'recusado', answer: 'Estou de férias.', step: '' });
+  await assert.rejects(as(A, "update order_requests set answer = repeat('x', 501)"), /check/);
+  // virou encomenda: vale mesmo sem a marca, e segue o andamento
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id");
+  await as(A, "insert into orders (id, client_id, due_date, status) values ($1, $2, $3, 'orcamento')", [id(2), c.id, due]);
+  assert.deepEqual(await status(2), { status: 'aceito', answer: '', step: 'orcamento' });
+  await as(A, "update orders set status = 'pronta' where id = $1", [id(2)]);
+  assert.equal((await status(2)).step, 'pronta');
+  await assert.rejects(as(null, 'select answer from order_requests'), /permission denied/);
+  // rodar de novo não marca como avisado quem ainda falta
+  await as.db.exec(fs.readFileSync(new URL('023_resposta_do_pedido.sql', DIR), 'utf8'));
+  assert.equal((await as(A, 'select told_at from order_requests where id = $1', [id(2)]))[0].told_at, null);
+});
