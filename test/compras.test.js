@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { batches, buyText, listText, moveLines, orderUsage, pendingWriteOffs, shoppingLines, stockForecast, stockProblem, toBuy, weekNeeds } from '../src/lib/shopping.js';
+import { batches, buyText, listText, moveLines, needUsage, notDeducted, orderUsage, shoppingLines, stockForecast, stockProblem, toBuy, usageOf, usageRows, weekNeeds } from '../src/lib/shopping.js';
 import { DemoCrmStore } from '../src/lib/crmStore.js';
 
 const today = '2026-12-24';
@@ -77,21 +77,36 @@ test('lista: estoque, mudanças à mão, item tirado e o texto para enviar', () 
   assert.deepEqual(low.map((l) => [l.name, l.need, l.missing, l.buy]), [['Chocolate', 0, 200, 1]]);
 });
 
-test('baixa sugerida: só encomenda feita, recente, sem baixa e depois de o item entrar no estoque', () => {
-  const orders = [order('a', today, 'pronta', [bolo]), order('b', '2026-12-20', 'entregue', [brig]), order('c', today, 'confirmada', [bolo]), order('d', '2026-12-05', 'entregue', [bolo]), order('e', '2026-12-19', 'entregue', [bolo])];
-  const p = pendingWriteOffs(orders, [stockItem({ created_at: '2026-12-20T12:00:00Z' })], ['b'], recipes, items, today);
-  assert.deepEqual(p.map((x) => [x.order.id, x.lines.map((l) => l.qty)]), [['a', [600]]]);
-  assert.deepEqual(pendingWriteOffs(orders, [], [], recipes, items, today), []);
+test('conta guardada na encomenda: soma por ingrediente e diz o que faltou', () => {
+  const u = usageOf(order('a', today, 'confirmada', [bolo, brig, { name: 'Vela', qty: 1 }]), recipes, items);
+  assert.deepEqual(u.lines, [{ kind: 'ing', name: 'Chocolate', unit: 'g', qty: 1100 }, { kind: 'ing', name: 'Ovos', unit: 'un.', qty: 8 }, { kind: 'pack', name: 'Caixa', unit: '', qty: 2 }]);
+  assert.deepEqual(u.left, [{ product: 'Vela', text: 'escolha a receita usada' }]);
+});
+
+test('quais encomendas precisam da conta: as prontas de antes da 024 ficam como estão', () => {
+  const o = (id, status, x) => ({ ...order(id, today, status, [bolo]), usage: null, made_at: null, ...x });
+  const old = { ...order('z', today, 'confirmada', [bolo]) }; // banco sem a 024
+  const made = { made_at: '2026-12-24T12:00:00Z' };
+  const list = [o('a', 'confirmada'), o('b', 'pronta'), o('c', 'pronta', made), o('d', 'orcamento'), o('e', 'cancelada', made), old];
+  assert.deepEqual(needUsage(list).map((x) => x.id), ['a', 'c']);
+  assert.deepEqual(usageRows(list, recipes, items).map((r) => r.id), ['a', 'c']);
+  const right = usageOf(o('a', 'confirmada'), recipes, items);
+  const wrong = { lines: [], left: [{ product: 'Bolo de festa', text: 'escolha a receita usada' }] };
+  const kept = [o('a', 'confirmada', { usage: right }), o('b', 'confirmada', { usage: wrong }), o('c', 'pronta', { ...made, usage: wrong }), o('d', 'pronta', { ...made, usage: { lines: [], left: [] } })];
+  assert.deepEqual(usageRows(kept, recipes, items), []);
+  assert.deepEqual(usageRows(kept, recipes, items, true).map((r) => r.id), ['b', 'c']); // a pronta descontada inteira não muda mais
+  assert.deepEqual(notDeducted(kept, today).map((x) => x.id), ['c']);
+  assert.deepEqual(notDeducted(kept, '2027-02-01'), []);
 });
 
 test('previsto fica separado do que tem agora', () => {
   const orders = [order('a', today, 'pronta', [bolo]), order('b', '2026-12-28', 'confirmada', [bolo])];
-  const of = (x) => { const s = [stockItem(x)]; return stockForecast(orders, s, pendingWriteOffs(orders, s, [], recipes, items, today), recipes, items, today)[0]; };
-  const s = of({ balance: 1500 });
-  assert.deepEqual([s.balance, s.waiting, s.planned, s.after, s.low], [1500, 600, 600, 300, '']);
-  assert.equal(of({ balance: 1500, min_qty: 400 }).low, 'soon');
+  const of = (x) => stockForecast(orders, [stockItem(x)], recipes, items, today)[0];
+  const s = of({ balance: 900 });
+  assert.deepEqual([s.balance, s.planned, s.after, s.low], [900, 600, 300, '']);
+  assert.equal(of({ balance: 900, min_qty: 400 }).low, 'soon');
   assert.equal(of({ balance: 300, min_qty: 400 }).low, 'now');
-  assert.equal(of({ balance: 1000 }).low, 'soon'); // vai faltar, mesmo sem mínimo
+  assert.equal(of({ balance: 500 }).low, 'soon'); // vai faltar, mesmo sem mínimo
 });
 
 test('movimentações: o que veio antes de uma contagem não se desfaz', () => {
@@ -109,9 +124,15 @@ test('demonstração: contagem, compra, baixa e desfazer fecham a conta', async 
   await s.stockMove({ id: 'a', item: 's0', kind: 'compra', qty: 500 });
   await s.stockMove({ id: 'a', item: 's0', kind: 'compra', qty: 500 }); // repetido não conta
   assert.equal(await has(), start + 500);
-  await s.stockWriteOff('o2', [{ item: 's0', qty: 150 }]);
+  await s.saveUsage([{ id: 'o2', usage: { lines: [{ kind: 'ing', name: 'Chocolate meio amargo', unit: 'g', qty: 150 }], left: [] } }]);
+  assert.equal(await has(), start + 500); // confirmada ainda não gasta
+  await s.patch('orders', 'o2', { status: 'pronta' });
   assert.equal(await has(), start + 350);
-  assert.deepEqual((await s.stock()).done, ['o2']);
+  await s.patch('orders', 'o2', { status: 'entregue' });
+  assert.equal(await has(), start + 350); // entregar não desconta de novo
+  await s.patch('orders', 'o2', { status: 'confirmada' });
+  assert.equal(await has(), start + 500);
+  await s.patch('orders', 'o2', { status: 'pronta' });
   await s.stockUndo((await s.stock()).moves[0].id);
   assert.equal(await has(), start + 500);
   await s.stockMove({ id: 'b', item: 's0', kind: 'contagem', qty: 90 });

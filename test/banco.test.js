@@ -275,7 +275,7 @@ test('cardápio: o link só mostra o que está no ar, e cada conta só mexe no s
 
   await as(A, 'update menus set published = true');
   const shown = await open('doceria-a1');
-  assert.deepEqual(Object.keys(shown).sort(), ['brand', 'cover', 'cover_focus', 'delivery', 'font', 'font_text', 'font_title', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'min_days', 'palette', 'show_prices', 'show_title', 'take_orders', 'title', 'whatsapp']); // nada de códigos da empresa
+  assert.deepEqual(Object.keys(shown).sort(), ['brand', 'cover', 'cover_focus', 'delivery', 'fee', 'font', 'font_text', 'font_title', 'header', 'hours', 'instagram', 'intro', 'items', 'layout', 'lead_time', 'logo', 'logo_shape', 'min_days', 'palette', 'show_prices', 'show_title', 'take_orders', 'title', 'whatsapp']); // nada de códigos da empresa
   assert.deepEqual(shown.items.map((i) => [i.name, i.price_cents, i.price_per]), [['Brigadeiro', 250, 'unidade'], ['Bolo', null, '']]);
   await as(A, 'update menus set show_prices = false');
   assert.ok((await open('doceria-a1')).items.every((i) => i.price_cents === null && i.price_per === ''));
@@ -706,7 +706,7 @@ test('023: a cliente lê só a situação do pedido dela, com o código; a confe
   const as = await database();
   const id = (n) => `22222222-2222-4222-8222-${String(n).padStart(12, '0')}`;
   const due = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
-  const status = async (n) => (await as(null, "select request_status($1) - 'due_date' s", [id(n)]))[0].s;
+  const status = async (n) => (await as(null, "select request_status($1) - array['due_date', 'pay', 'paid'] s", [id(n)]))[0].s;
   await as(A, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-a', 'Doce A', '31900000000', true, true)");
   const [cake] = await as(A, "insert into menu_items (name, price_cents) values ('Bolo', 9000) returning id");
   for (const n of [1, 2]) await as(null, 'select send_order_request($1, $2, $3)', ['doce-a', id(n), { name: 'Ana', whatsapp: '31900000001', due_date: due, items: [{ id: cake.id, qty: 1 }] }]);
@@ -727,4 +727,246 @@ test('023: a cliente lê só a situação do pedido dela, com o código; a confe
   // rodar de novo não marca como avisado quem ainda falta
   await as.db.exec(fs.readFileSync(new URL('023_resposta_do_pedido.sql', DIR), 'utf8'));
   assert.equal((await as(A, 'select told_at from order_requests where id = $1', [id(2)]))[0].told_at, null);
+});
+
+test('024: a encomenda pronta sai do estoque sozinha, uma vez, e volta se a etapa voltar', async () => {
+  const as = await database();
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
+  const [i] = await as(A, "insert into stock_items (name, unit) values ('Açúcar  Refinado', 'g') returning id");
+  const [j] = await as(A, "insert into stock_items (name, unit) values ('Ovos', 'un.') returning id");
+  const count = (item, qty) => as(A, "select stock_move(gen_random_uuid(), $1, 'contagem', $2)", [item, qty]);
+  await count(i.id, 1000); await count(j.id, 30);
+  const items = '[{"name":"Bolo","qty":1}]';
+  const today = (await as(A, "select (now() at time zone 'America/Sao_Paulo')::date::text as d"))[0].d;
+  const order = async (status = 'confirmada', due = today) => (await as(A, 'insert into orders (client_id, due_date, status, items) values ($1, $2, $3, $4) returning id', [c.id, due, status, items]))[0].id;
+  const usage = (list, left = []) => ({ lines: list.map(([name, qty, unit = 'g']) => ({ kind: 'ing', name, unit, qty })), left });
+  const save = (id, u, was = items, who = A) => as(who, 'select save_usage($1::jsonb)', [JSON.stringify([{ id, items: JSON.parse(was), usage: u }])]);
+  const step = (id, status) => as(A, 'update orders set status = $2 where id = $1', [id, status]);
+  const has = async () => (await as(A, 'select stock() as s'))[0].s.items.map((x) => Number(x.balance));
+  const both = usage([['acucar refinado', 200], ['Ovos', 3, 'un'], ['Leite', 100, 'ml']]); // nome e medida escritos de outro jeito, e um item que ela não acompanha
+
+  const o = await order();
+  assert.equal((await save(o, both)).length, 1);
+  assert.equal((await save(o, both)).length, 0); // igual: não grava de novo
+  assert.deepEqual(await has(), [1000, 30]);
+  await step(o, 'pronta');
+  assert.deepEqual(await has(), [800, 27]);
+  await step(o, 'entregue');
+  assert.deepEqual(await has(), [800, 27]);
+  await step(o, 'confirmada');
+  assert.deepEqual(await has(), [1000, 30]);
+  await step(o, 'pronta');
+  assert.deepEqual(await has(), [800, 27]);
+  await step(o, 'cancelada'); // já tinha gastado
+  assert.deepEqual(await has(), [800, 27]);
+
+  // pronta antes de o app fazer a conta: desconta quando ela chega; mudar os produtos acerta só a diferença
+  const late = await order();
+  await step(late, 'pronta');
+  assert.deepEqual(await has(), [800, 27]);
+  await save(late, usage([['Ovos', 2, 'un.']]));
+  assert.deepEqual(await has(), [800, 25]);
+  const more = '[{"name":"Bolo","qty":2}]';
+  await as(A, 'update orders set items = $2 where id = $1', [late, more]);
+  assert.deepEqual([(await as(A, 'select usage from orders where id = $1', [late]))[0].usage, await has()], [null, [800, 25]]);
+  assert.equal((await save(late, usage([['Ovos', 2, 'un.']]))).length, 0); // conta feita com os produtos de antes
+  await save(late, usage([['Ovos', 4, 'un.']]), more);
+  assert.deepEqual(await has(), [800, 23]);
+
+  // desfeito à mão: refazer a conta não traz de volta
+  const move = (await as(A, 'select id from stock_moves where order_id = $1 and undone_at is null', [late]))[0].id;
+  await as(A, 'select stock_undo($1)', [move]);
+  await save(late, usage([['Ovos', 5, 'un.']]), more);
+  assert.deepEqual(await has(), [800, 27]);
+
+  // contou depois de pronta: a contagem já inclui o que saiu
+  const counted = await order();
+  await save(counted, usage([['Ovos', 7, 'un.']]));
+  await step(counted, 'pronta');
+  await count(j.id, 12);
+  await step(counted, 'confirmada');
+  assert.deepEqual(await has(), [800, 12]);
+  const past = await order('confirmada', '2020-01-01'); // feita antes de ela contar, só marcada agora
+  await save(past, usage([['Ovos', 1, 'un.']]));
+  await step(past, 'entregue');
+  assert.deepEqual(await has(), [800, 12]);
+
+  // de antes da 024: sem data de pronta, nunca é descontada
+  const old = await order();
+  await as.db.exec(`alter table orders disable trigger making; update orders set status = 'pronta' where id = '${old}'; alter table orders enable trigger making;`);
+  await save(old, usage([['Ovos', 9, 'un.']]));
+  await step(old, 'entregue');
+  assert.deepEqual(await has(), [800, 12]);
+
+  // a produção marca pronta sem ver a receita; ninguém mais grava a conta; o histórico não enche
+  await as.db.exec(`insert into members (org_id, user_id, role) values ('${c.org_id}', '${B}', 'operador')`);
+  const p = await order();
+  const lines = async () => Number((await as(A, 'select count(*) as n from audit_log'))[0].n);
+  const before = await lines();
+  assert.equal((await save(p, both, items, B)).length, 0);
+  await save(p, both);
+  assert.equal(await lines(), before);
+  await as(B, 'select work_order_status($1, $2)', [p, 'pronta']);
+  assert.deepEqual(await has(), [600, 9]);
+  const seen = (await as(B, 'select * from work_orders() as w')).map((r) => r.w);
+  assert.ok(seen.length && seen.every((w) => !('usage' in w) && !('made_at' in w)));
+  await assert.rejects(as(A, "update orders set usage = '[]' where id = $1", [p]), /check/);
+});
+
+test('025: taxa de entrega: a regra é a do banco, e o endereço de saída não vai para o link', async () => {
+  const as = await database();
+  const due = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  const id = () => crypto.randomUUID();
+  await as(A, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-a', 'Doce A', '31900000000', true, true)");
+  const [cake] = await as(A, "insert into menu_items (name, price_cents) values ('Bolo', 9000) returning id");
+  let phone = 31900000000;
+  const send = async (x = {}) => {
+    const i = id();
+    await as(null, 'select send_order_request($1, $2, $3)', ['doce-a', i, { name: 'Ana', whatsapp: String(++phone), due_date: due, delivery: true, address: 'Rua Á, 10', items: [{ id: cake.id, qty: 1 }], ...x }]);
+    const [r] = await as(A, 'select fee_cents, zone, km from order_requests where id = $1', [i]);
+    return [r.fee_cents === null ? null : Number(r.fee_cents), r.zone, r.km === null ? null : Number(r.km)];
+  };
+  const fee = async () => (await as(null, "select public_menu('doce-a') -> 'fee' f"))[0].f;
+  assert.deepEqual([await send({ fee_cents: 1 }), await fee()], [[null, '', null], { kind: 'combinar', cents: null, zones: [] }]);
+  await as(A, "update menus set delivery_kind = 'fixa', delivery_fee_cents = 1200, delivery_zones = '[{\"name\":\"Centro\",\"cents\":800}]'");
+  assert.deepEqual([await send({ fee_cents: 1 }), await fee()], [[1200, '', null], { kind: 'fixa', cents: 1200, zones: [] }]);
+  assert.deepEqual(await send({ delivery: false }), [null, '', null]);
+  await as(A, "update menus set delivery_kind = 'bairro'");
+  assert.deepEqual([await send({ zone: 'Centro' }), await send({ zone: 'Lua' }), await send()], [[800, 'Centro', null], [null, '', null], [null, '', null]]);
+  assert.deepEqual((await fee()).zones, [{ name: 'Centro', cents: 800 }]);
+  for (const bad of ["delivery_zones = '[{\"name\":\"\",\"cents\":1}]'", "delivery_zones = '[{\"name\":\"A\",\"cents\":-1}]'", "delivery_ranges = '[{\"km\":0,\"cents\":1}]'", "delivery_ranges = '{}'", "delivery_kind = 'x'", 'delivery_fee_cents = -1']) await assert.rejects(as(A, `update menus set ${bad}`), /check/, bad);
+
+  // distância: só o servidor pergunta e grava
+  const server = async (q, p) => { await as.db.exec('reset role; set role service_role'); try { return (await as.db.query(q, p)).rows[0].r; } finally { await as.db.exec('reset role'); } };
+  const open = (address) => server('select quote_open($1, $2) r', ['doce-a', address]);
+  assert.equal((await open('Rua Á, 10')).status, 'off');
+  await as(A, "update menus set delivery_kind = 'distancia', delivery_origin = 'Rua da Doceira, 5', delivery_ranges = '[{\"km\":10,\"cents\":2000},{\"km\":3,\"cents\":700}]'");
+  await assert.rejects(as(null, "select quote_open('doce-a', 'Rua Á, 10')"), /permission denied/);
+  await assert.rejects(as(A, 'select * from delivery_quotes'), /permission denied/);
+  const q = await open('Rua Á, 10');
+  assert.deepEqual([q.status, q.origin], ['ask', 'Rua da Doceira, 5']);
+  assert.deepEqual(await send({ quote: q.id }), [null, '', null]); // o Google ainda não respondeu
+  assert.deepEqual(await server('select quote_close($1, $2) r', [q.id, 2.96]), { id: q.id, km: 3, cents: 700 });
+  assert.equal((await open('rua a 10')).status, 'saved'); // o mesmo endereço não paga outra consulta
+  assert.deepEqual([await send({ quote: q.id }), await send({ quote: q.id, address: 'Outra rua, 1' }), await send({ quote: 'x' })], [[700, '', 3], [null, '', null], [null, '', null]]);
+  const far = await open('Rua Longe, 99');
+  assert.equal((await server('select quote_close($1, $2) r', [far.id, 11])).cents, null);
+  assert.ok(!JSON.stringify((await as(null, "select public_menu('doce-a') m"))[0].m).includes('Doceira'));
+  await as.db.exec(`insert into delivery_quotes (org_id, origin, address) select org_id, 'x', 'y' || n from menus, generate_series(1, 60) n where slug = 'doce-a'`);
+  assert.equal((await open('Rua Nova, 1')).status, 'limit');
+});
+
+test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, e só o dono troca a conta', async () => {
+  const as = await database();
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
+  const server = async (q, p) => { await as.db.exec('reset role; set role service_role'); try { return (await as.db.query(q, p)).rows[0].r; } finally { await as.db.exec('reset role'); } };
+  const order = async (x = {}) => (await as(A, `insert into orders (client_id, due_date, status, items, delivery, delivery_fee, pay_until) values ($1, '2030-01-10', $2, $3, true, 10, $4) returning id`,
+    [c.id, x.status || 'orcamento', x.items || '[{"name":"Bolo","qty":1.5,"price":60.1},{"name":"Vela","qty":1,"price":0}]', x.until === undefined ? new Date(Date.now() + 86400000).toISOString() : x.until]))[0].id;
+  const start = (id) => server('select pay_start($1) r', [id]);
+  const done = (id, nsu, cents) => server("select pay_done($1, $2, $3, 'pix', 1, 'https://recibo') r", [id, nsu, cents]);
+  const look = async (id) => { const [o] = await as(A, 'select status, deposit, balance_paid, pay_until from orders where id = $1', [id]); return [o.status, Number(o.deposit), o.balance_paid, !!o.pay_until]; };
+  const notes = async (id) => (await as(A, 'select status, note from payments where order_id = $1 order by created_at, paid_at', [id])).map((p) => `${p.status} ${p.note}`.trim());
+  const pay = async (id) => (await as(null, 'select request_status($1) s', [id]))[0].s;
+
+  const o = await order();
+  assert.equal((await start(o)).status, 'off'); // a confeitaria ainda não ligou
+  assert.equal((await pay(o)).pay, null);
+  await assert.rejects(as(A, "insert into pay_settings (handle) values ('$a b')"), /check/);
+  await as(A, "insert into pay_settings (handle) values ('doce-a')");
+  await assert.rejects(as(null, 'select pay_start($1)', [o]), /permission denied/);
+  await assert.rejects(as(A, 'select pay_done($1, $2, 1, $3, 1, $3)', [o, 'x', '']), /permission denied/);
+  await assert.rejects(as(A, "update payments set status = 'pago'"), /permission denied/);
+  assert.deepEqual((await pay(o)).pay, { cents: 10015, total_cents: 10015, open: true }); // 90,15 + 10 de entrega
+  const p = await start(o);
+  assert.deepEqual([p.status, p.cents, p.handle], ['ok', 10015, 'doce-a']);
+  await server('select pay_link($1, $2)::text r', [p.id, 'https://pagar']);
+  assert.deepEqual([(await start(o)).id, (await start(o)).url], [p.id, 'https://pagar']);
+  await as(A, "update orders set delivery_fee = 20 where id = $1", [o]); // mudou o valor: link novo
+  const p2 = await start(o);
+  assert.deepEqual([p2.id === p.id, p2.cents, p2.url], [false, 11015, '']);
+  assert.equal(await done(p2.id, 't1', 11015), 'pago');
+  assert.deepEqual(await look(o), ['confirmada', 0, true, false]);
+  assert.equal(await done(p2.id, 't1', 11015), 'pago'); // o aviso chega mais de uma vez
+  assert.equal(await done(p.id, 't2', 10015), 'pago'); // pagou também no link velho
+  assert.deepEqual((await notes(o)).sort(), ['pago', 'pago repetido']);
+  assert.deepEqual(await look(o), ['confirmada', 0, true, false]);
+  assert.equal((await start(o)).status, 'off');
+  assert.equal((await pay(o)), null); // não veio do cardápio, e não há mais o que pagar
+
+  // sinal de metade, depois o saldo
+  await as(A, "update pay_settings set part = 'metade'");
+  const h = await order();
+  const half = await start(h);
+  assert.equal(half.cents, 5008);
+  await done(half.id, 't3', 5008);
+  assert.deepEqual(await look(h), ['confirmada', 50.08, false, false]);
+  await as(A, "update orders set pay_until = now() + interval '1 day', status = 'pronta' where id = $1", [h]);
+  const rest = await start(h);
+  assert.equal(rest.cents, 5007);
+  await done(rest.id, 't4', 5007);
+  assert.deepEqual(await look(h), ['pronta', 50.08, true, false]);
+
+  // fora do prazo, sem preço, cancelada, a menos
+  const late = await order();
+  const l = await start(late);
+  await as(A, "update orders set pay_until = now() - interval '1 minute' where id = $1", [late]);
+  assert.deepEqual([(await start(late)).status, (await pay(late)).pay.open], ['late', false]);
+  await done(l.id, 't5', l.cents);
+  assert.deepEqual([(await look(late))[0], await notes(late)], ['confirmada', ['pago atrasado']]);
+  const open = await order({ items: '[{"name":"Bolo","qty":1,"price":null}]' });
+  assert.deepEqual([(await start(open)).status, (await pay(open)).pay], ['paid', null]);
+  const gone = await order();
+  const g = await start(gone);
+  await as(A, "update orders set status = 'cancelada', canceled_on = '2030-01-01' where id = $1", [gone]);
+  await done(g.id, 't6', g.cents);
+  assert.deepEqual([await look(gone), await notes(gone)], [['cancelada', 50.08, false, false], ['pago cancelada']]); // o dinheiro aparece, e ela decide se devolve
+  const less = await order();
+  const s = await start(less);
+  await done(s.id, 't7', 100);
+  assert.deepEqual([(await look(less)).slice(0, 2), await notes(less)], [['orcamento', 1], ['pago menor']]);
+  assert.equal(await done(crypto.randomUUID(), 't8', 100), 'recusado');
+  assert.equal(await done(s.id, '', 100), 'recusado');
+
+  // cada confeitaria no seu; gerente vê, mas não troca a conta; produção não vê nada
+  assert.deepEqual([(await as(B, 'select * from payments')).length, (await as(B, 'select * from pay_settings')).length], [0, 0]);
+  await as.db.query("insert into members (org_id, user_id, role) values ($1, $2, 'gerente')", [c.org_id, B]);
+  assert.equal((await as(B, 'select * from pay_settings')).length, 1);
+  assert.equal((await as(B, "update pay_settings set handle = 'golpe' returning org_id")).length, 0);
+  await assert.rejects(as(B, "insert into pay_settings (org_id, handle) values ($1, 'golpe')", [c.org_id]), /row-level|duplicate/);
+  await as.db.exec(`update members set role = 'operador' where user_id = '${B}'`);
+  assert.deepEqual([(await as(B, 'select * from payments')).length, (await as(B, 'select * from pay_settings')).length], [0, 0]);
+  assert.ok((await as(B, 'select * from work_orders() as w')).every((r) => !('pay_until' in r.w)));
+});
+
+test('027: WhatsApp: o acesso não sai para o app, e só a equipe envia a resposta do próprio pedido', async () => {
+  const as = await database();
+  const server = async (q, p) => { await as.db.exec('reset role; set role service_role'); try { return (await as.db.query(q, p)).rows; } finally { await as.db.exec('reset role'); } };
+  const due = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  const id = '44444444-4444-4444-8444-444444444444';
+  await as(A, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-a', 'Doce A', '31900000000', true, true)");
+  const [cake] = await as(A, "insert into menu_items (name, price_cents) values ('Bolo', 9000) returning id, org_id");
+  await as(null, 'select send_order_request($1, $2, $3)', ['doce-a', id, { name: 'Ana', whatsapp: '31900000001', due_date: due, items: [{ id: cake.id, qty: 1 }] }]);
+  const org = (await server('select owned_org($1) o', [A]))[0].o;
+  assert.equal(org, cake.org_id);
+  await server("insert into whatsapp_connections (org_id, display, phone_id, token) values ($1, '+55 31', '12345', 'cifrado')", [org]);
+  assert.deepEqual(await as(A, 'select org_id, display from whatsapp_connections'), [{ org_id: org, display: '+55 31' }]);
+  await assert.rejects(as(A, 'select token from whatsapp_connections'), /permission denied/);
+  await assert.rejects(as(A, "update whatsapp_connections set phone_id = '99999'"), /permission denied/);
+  assert.equal((await as(B, 'select org_id, display from whatsapp_connections')).length, 0);
+  await assert.rejects(as(A, 'select whatsapp_answer($1, $2)', [A, id]), /permission denied/);
+  const answer = async (u = A) => (await server('select whatsapp_answer($1, $2) a', [u, id]))[0].a;
+  assert.equal(await answer(), null); // ainda não foi respondido
+  await as(A, "update order_requests set status = 'recusado' where id = $1", [id]);
+  assert.equal(await answer(B), null);
+  assert.deepEqual([(await answer()).kind, (await answer()).to, (await answer()).shop], ['recusado', '31900000001', 'Doce A']);
+  // aceito: só com o pagamento pedido
+  await as(A, "update order_requests set status = 'aceito' where id = $1", [id]);
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id");
+  await as(A, `insert into orders (id, client_id, due_date, status, items) values ($1, $2, $3, 'orcamento', '[{"name":"Bolo","qty":1,"price":90}]')`, [id, c.id, due]);
+  assert.equal(await answer(), null);
+  await as(A, "insert into pay_settings (handle, part) values ('doce-a', 'metade')");
+  await as(A, "update orders set pay_until = now() + interval '1 day' where id = $1", [id]);
+  assert.deepEqual([(await answer()).kind, (await answer()).cents], ['aceito', 4500]);
+  await server('select whatsapp_told($1)', [id]);
+  assert.equal(await answer(), null);
 });

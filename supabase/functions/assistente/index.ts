@@ -50,23 +50,23 @@ Cadastrar: tela «Clientes», «Novo cliente», preencher o nome e tocar em «Sa
 Mudar: tocar no cliente e em «Editar». O «Histórico de compras» aparece ali. Cliente com encomendas não pode ser excluído antes delas.
 
 # Orçamentos e encomendas
-Tudo começa por um orçamento. Não existe botão de nova encomenda.
+Tudo começa por um orçamento.
 Fazer: «Novo orçamento» (em «Início», «Agenda», «Encomendas» ou no cliente). Escolher ou escrever o cliente, a data em «Para quando é?», os produtos, a quantidade e o preço. Depois, retirada ou entrega.
 Em «O cliente já aprovou?», «Ainda não» guarda como orçamento, que não conta como venda. «Sim, aprovou» vira encomenda e deixa anotar o «Sinal pago».
 «Foto de referência» guarda o modelo que o cliente mandou; «Ver a foto do modelo», no cartão, abre a foto.
-Em cada produto dá para escolher a «Receita usada» e, em «Cada 1 usa», quanto dela vai em um. É opcional e precisa da planilha conectada. É daí que saem a lista de compras e a baixa do estoque.
+Em cada produto dá para escolher a «Receita usada» e, em «Cada 1 usa», quanto dela vai em um. É opcional, precisa da planilha e alimenta a lista de compras e o estoque.
 Sem preço ainda: ao salvar, «Ainda não sei o preço». Para virar encomenda, o preço é obrigatório.
 Quando o cliente responder: na tela «Encomendas», em «Orçamentos», «Cliente aprovou» ou «Cliente não quis».
 Etapas da encomenda: «Confirmadas», «Prontas» e «Entregues». Para andar: «Marcar como pronta» e «Marcar como entregue». Se faltar receber, o app pergunta; responda «Sim, recebi» ou «Ainda não». Depois, use «Recebi o saldo».
-Errou a etapa: «Desfazer» aparece por 10 segundos. Também dá para abrir a encomenda pelo lápis e mudar a etapa.
-Cancelar: «Cancelar encomenda». Se já houve pagamento, o app pergunta se você vai devolver. O app só anota; a devolução é feita por você. As canceladas ficam em «Ver canceladas», no fim da tela.
+Errou a etapa: «Desfazer» aparece por 10 segundos. Ou mude a etapa pelo lápis.
+Cancelar: «Cancelar encomenda». Se já houve pagamento, o app pergunta se você vai devolver. A devolução é você quem faz. As canceladas ficam em «Ver canceladas», no fim da tela.
 Repetir: «Pedir de novo», numa encomenda entregue ou cancelada.
 WhatsApp: «Enviar confirmação» e «Avisar que está pronta» abrem a conversa com a mensagem escrita. Nada é enviado sozinho.
 «De onde veio? (opcional)» anota o canal da venda e a taxa de iFood ou 99Food. O resultado por canal aparece em «Dinheiro». «Ver no mapa» abre o endereço.
 
 # Meus dados
 Tela «Meus dados», no menu. «Excluídos» mostra clientes e encomendas excluídos: «Recuperar» traz de volta, com os valores; «Apagar de vez» não tem volta. Logo depois de excluir, também aparece «Desfazer» por 10 segundos.
-«Guardar uma cópia» baixa tabelas para o Excel ou «Tudo num arquivo só». As receitas não vão junto, porque já ficam na planilha do Google. O app ainda não traz essa cópia de volta sozinho.
+«Guardar uma cópia» baixa tabelas para o Excel ou «Tudo num arquivo só». As receitas não vão junto: já ficam na planilha. O app ainda não traz a cópia de volta.
 «Últimas mudanças» mostra o que foi mudado em clientes e encomendas.
 
 # Equipe
@@ -106,7 +106,9 @@ Não entram no preço: tempo de trabalho, impostos, entrega e taxa de aplicativo
 
 # Cardápio
 Mostra os produtos por um link. Primeiro, «Montar meu cardápio» com nome e WhatsApp. Depois, «Novo produto» com foto, nome e preço. Por fim, «Colocar no ar» e «Copiar link».
-«Receber pedidos pelo link» deixa a cliente montar o pedido no link. Ele chega em «Encomendas»: «Fazer o orçamento» ou «Não vou atender». A cliente vê a resposta no link do pedido, e o app cobra o aviso até «Já avisei». Desligado, o botão do link abre o WhatsApp.
+«Receber pedidos pelo link» deixa a cliente montar o pedido no link. Ele chega em «Encomendas»: «Fazer o orçamento» ou «Não vou atender». A cliente vê a resposta no link do pedido, e o app cobra o aviso até «Já avisei». Desligado, abre o WhatsApp.
+«Mudar a taxa»: entrega a combinar, fixa, por bairro ou por distância.
+«Receber pagamento»: Pix ou cartão pelo link, total ou metade, na conta da InfinitePay. «Aceitar e avisar no WhatsApp» manda o link; pagou, a encomenda se confirma sozinha. Vale 24 horas.
 «Esconder» tira um produto do link sem apagar. «Tirar do ar» fecha o cardápio.
 No produto, «Categoria» é texto livre; as setas ao lado do nome da categoria mudam a ordem. «Está na promoção» pede o «Preço da promoção», e o preço normal aparece riscado.
 Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um tamanho», preços por tamanho.
@@ -116,8 +118,8 @@ Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um t
 # Compras e estoque
 Precisa da planilha conectada e de «Receita usada» e «Cada 1 usa» em cada produto da encomenda.
 «Lista de compras»: soma os ingredientes das encomendas confirmadas do período. «Ver a conta» mostra a soma. Dá para mudar o que já tem e quanto comprar, «Acrescentar item» e «Enviar no WhatsApp». «Falta conferir» mostra o que ficou fora e por quê.
-«Estoque»: só dos itens escolhidos em «Acompanhar um item»; comece com poucos. Botões: «Comprei», «Perdi» e «Contei agora», que corrige o total. Avisa quando está acabando.
-Encomenda pronta aparece em «Dar baixa das encomendas»: conferir e «Confirmar baixa». Sem isso, nada sai do estoque.
+«Estoque»: só dos itens escolhidos em «Acompanhar um item». Botões: «Comprei», «Perdi» e «Contei agora», que corrige o total. Avisa quando está acabando.
+Encomenda pronta sai do estoque sozinha; se voltar ou for cancelada, ele se acerta. O que não saiu fica em «Não saiu do estoque», com o motivo.
 
 # Dinheiro
 Mostra o que entrou, saiu e sobrou no mês. O sinal e o saldo das encomendas entram sozinhos.

@@ -7,10 +7,12 @@ import { shrinkPhoto } from '../lib/photo.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
 import { IconBag, IconCake, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
+import { hasFeeRule } from '../lib/deliveryFee.js';
+import { MenuMoney } from './MenuMoney.jsx';
 import MenuShow from './MenuShow.jsx';
 
 /** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Se ligar, também recebe pedidos por ele. */
-export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store }) {
+export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store, pay_settings, whatsapp, team }) {
   const [preview, setPreview] = useState(false);
   const [note, setNote] = useState('');
   if (!menus || !menu_items) {
@@ -90,6 +92,8 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
           <button className={`btn ${menu.take_orders ? 'small ghost' : 'primary'}`} disabled={readOnly} onClick={() => attempt(() => onPatch('menus', menu.id, { take_orders: !menu.take_orders }))}>{menu.take_orders ? 'Parar de receber pedidos pelo link' : 'Receber pedidos pelo link'}</button>
         </section>
       )}
+
+      {menu.take_orders && hasFeeRule(menu) && <MenuMoney menu={menu} pay_settings={pay_settings} whatsapp={whatsapp} store={store} team={team} readOnly={readOnly} openDrawer={openDrawer} />}
 
       {items.length === 0 && <section className="panel browser-empty"><p>Nenhum produto ainda. Comece pelo que você mais vende.</p></section>}
       {groups.map((g, at) => (

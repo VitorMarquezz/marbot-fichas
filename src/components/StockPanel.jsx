@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { dateBr } from '../lib/crm.js';
-import { qtyFmt } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
 import { amountText, keyOf, moveLines, stockProblem } from '../lib/shopping.js';
 import FormDrawer from './FormDrawer.jsx';
@@ -15,7 +14,7 @@ const ACTIONS = {
 };
 
 /** Estoque dos ingredientes principais: o que tem agora e, à parte, o que as encomendas ainda vão usar. */
-export default function StockPanel({ store, stock, items, forecast, orders, clients, readOnly, reload, connected }) {
+export default function StockPanel({ store, stock, items, forecast, orders, clients, readOnly, reload, connected, auto }) {
   const [drawer, setDrawer] = useState(null); // { kind: 'item' | 'compra' | 'perda' | 'contagem', row }
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,7 +40,6 @@ export default function StockPanel({ store, stock, items, forecast, orders, clie
               </div>
               <dl className="stock-now">
                 <div><dt>Tem agora</dt><dd>{amountText(s.balance, s.unit)}</dd></div>
-                {s.waiting > 0 && <div><dt>Falta dar baixa</dt><dd>{amountText(s.waiting, s.unit)}</dd></div>}
                 <div><dt>Encomendas vão usar</dt><dd>{amountText(s.planned, s.unit)}</dd></div>
                 <div><dt>Deve sobrar</dt><dd>{s.after < 0 ? `faltam ${amountText(-s.after, s.unit)}` : amountText(s.after, s.unit)}</dd></div>
               </dl>
@@ -53,7 +51,7 @@ export default function StockPanel({ store, stock, items, forecast, orders, clie
             </li>
           ))}
         </ul>
-        <p className="muted small">“Tem agora” só muda com o que você anota ou confirma. O resto é previsão, pelas encomendas confirmadas que têm receita.</p>
+        <p className="muted small">{auto ? 'Quando uma encomenda fica pronta, o que ela usou sai de “Tem agora” sozinho.' : 'Para descontar sozinho as encomendas prontas, rode o arquivo 024_estoque_automatico.sql no Supabase.'} “Encomendas vão usar” é previsão, pelas confirmadas que têm receita.</p>
       </section>
 
       {moves.length > 0 && (
@@ -136,40 +134,20 @@ function MoveForm({ kind, row, pack, store, reload, onClose }) {
   );
 }
 
-/** Encomendas já feitas: o app sugere quanto saiu, e só vira baixa quando a pessoa confirma. */
-export function WriteOffs({ pending, names, store, readOnly, reload }) {
+/** Encomendas prontas em que faltou alguma receita: o resto já saiu do estoque sozinho. */
+export function NotDeducted({ orders, names, openOrder, readOnly }) {
   return (
-    <section className="panel" aria-labelledby="off-title">
-      <h2 className="section-title" id="off-title">Dar baixa das encomendas</h2>
-      <p className="muted small">Estas já foram feitas. Confira quanto saiu da prateleira. Se a sua última contagem já foi depois de fazer, toque em “Já estava na contagem”.</p>
-      <ul className="shop-list">{pending.map((p) => <WriteOff key={p.order.id} {...p} who={names.get(p.order.client_id) || 'cliente'} store={store} readOnly={readOnly} reload={reload} />)}</ul>
+    <section className="panel shop-review" aria-labelledby="left-title">
+      <h2 className="section-title" id="left-title">Não saiu do estoque</h2>
+      <p className="muted small">Estas encomendas já ficaram prontas, mas faltou um dado para descontar tudo. Complete a encomenda ou a receita, e o app desconta o que falta.</p>
+      <ul className="cash-list setup-list">
+        {orders.map((o) => (
+          <li key={o.id}>
+            <span>{o.usage.left.map((l) => `${l.product}: ${l.text}`).join('; ')}<small className="muted">{names.get(o.client_id) || 'Cliente'}, para {dateBr(o.due_date)}</small></span>
+            <button className="btn small" disabled={readOnly} onClick={() => openOrder(o)}>Abrir encomenda</button>
+          </li>
+        ))}
+      </ul>
     </section>
-  );
-}
-
-function WriteOff({ order, lines, review, who, store, readOnly, reload }) {
-  const [qty, setQty] = useState({});
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const send = async (list) => { setBusy(true); setError(''); try { await store.stockWriteOff(order.id, list); await reload(); } catch (e) { setError(e.message); setBusy(false); } };
-  const confirm = () => {
-    const list = lines.map((l) => ({ item: l.item, qty: qty[l.item] === undefined ? l.qty : /^\s*[\d.,]+\s*$/.test(qty[l.item]) ? toNum(qty[l.item]) : null }));
-    if (list.some((l) => l.qty === null)) { setError('Confira as quantidades. Se não usou, escreva 0.'); return; }
-    send(list);
-  };
-  return (
-    <li className="shop-line">
-      <strong>{order.items.map((i) => `${qtyFmt(i.qty)} ${i.name}`).join(', ')}</strong>
-      <p className="muted small">{who}, para {dateBr(order.due_date)}</p>
-      <div className="shop-fields">
-        {lines.map((l) => <label key={l.item} className="field"><span>{l.name}{l.unit && ` (${l.unit})`}</span><input inputMode="decimal" value={qty[l.item] ?? typed(l.qty)} onChange={(e) => setQty({ ...qty, [l.item]: e.target.value })} /></label>)}
-      </div>
-      {review.length > 0 && <p className="limit-note small">Fora da sugestão: {review.map((r) => `${r.product} (${r.text})`).join('; ')}.</p>}
-      {error && <p className="warn-text" role="alert">{error}</p>}
-      <div className="inline">
-        <button className="btn small primary" disabled={busy || readOnly} onClick={confirm}>Confirmar baixa</button>
-        <button className="btn text small" disabled={busy || readOnly} onClick={() => send(lines.map((l) => ({ item: l.item, qty: 0 })))}>Já estava na contagem</button>
-      </div>
-    </li>
   );
 }

@@ -253,6 +253,18 @@ A cliente abre o link, vê fotos e preços e toca em **Fazer encomenda**. Esse b
 
 **Pedidos pelo link:** chegam no alto da tela **Encomendas** e no sino. Nada vira encomenda sozinho. **Fazer o orçamento** abre o formulário já preenchido, com o preço que está no cardápio; **Não vou atender** mostra o recado para você conferir, recusa e abre o WhatsApp com ele escrito. Aceito ou recusado, o pedido fica em **Falta avisar a cliente** até você tocar em **Já avisei**. A cliente também recebe um link do pedido, onde vê a resposta sozinha. Você escolhe a antecedência mínima em **Dados da confeitaria**. Há um limite de 5 pedidos por WhatsApp e 60 por confeitaria em 24 horas, contra pedido falso. O pedido respondido é apagado 60 dias depois. Precisa das migrações `022_pedidos_e_canais.sql` e `023_resposta_do_pedido.sql`.
 
+**Taxa de entrega** (em **Cardápio**, **Mudar a taxa**): a combinar, fixa, por bairro ou por distância. Precisa da migração `025_taxa_de_entrega.sql`. A opção por distância precisa também da função `entrega`:
+
+1. No Google Cloud, ative a **Routes API** e a cobrança do projeto. Crie uma chave de API e, em **Restrições de API**, deixe só a **Routes API**.
+2. Em **Supabase → Edge Functions → Secrets**, crie `GOOGLE_MAPS_KEY` com a chave. O `SITE_ORIGIN` é o mesmo da `google-conta`.
+3. Publique a função `entrega` (`supabase/functions/entrega/index.ts`) e desligue **Verify JWT with legacy secret**: quem pede é a cliente, que não tem conta.
+
+O banco limita a 60 medições por confeitaria por dia e 300 no total, e guarda cada endereço por um dia para não pagar duas vezes.
+
+**Pagamento pelo link** (em **Cardápio**, **Receber pagamento**): Pix ou cartão pela InfinitePay, direto na conta da confeitaria. Pagou, a encomenda se confirma e o valor entra em **Dinheiro**. Precisa da migração `026_pagamento.sql` e da função `pagamento` (`supabase/functions/pagamento/index.ts`), publicada com **Verify JWT with legacy secret** desligado. Não precisa de chave: cada confeiteira escreve a sua InfiniteTag e liga o **Checkout Integrado** no app da InfinitePay. A função confere cada pagamento na InfinitePay antes de confirmar.
+
+**WhatsApp sozinho** (em **Cardápio**, **Conectar WhatsApp**; só aparece com o pagamento ligado e a função pronta): precisa da migração `027_whatsapp_automatico.sql`, do segredo `WHATSAPP_TOKEN_KEY` (32 bytes sorteados, em base64) e da função `whatsapp` (`supabase/functions/whatsapp/index.ts`), com **Verify JWT with legacy secret** desligado. Cada confeitaria usa o próprio número na API oficial da Meta. Sem isso, o envio é de um toque.
+
 1. No menu, abra **Cardápio** e clique em **Montar meu cardápio**. Escreva o nome da confeitaria e o WhatsApp.
 2. Em **Novo produto**, coloque foto, nome e preço. Sem preço, aparece "Preço a combinar". Em **Categoria**, escreva o nome que quiser (Bolos, Cookies…); depois é só escolher da lista.
 3. Clique em **Colocar no ar** e depois em **Copiar link**. O link é sempre o mesmo, e o que você mudar aparece nele.
@@ -280,8 +292,8 @@ A lista sai das encomendas **confirmadas** do período, das receitas da sua plan
 
 **Estoque:** comece com três a cinco ingredientes, em **Acompanhar um item**.
 
-- **Tem agora** só muda com o que você anota (**Comprei**, **Perdi**, **Contei agora**) ou confirma. O que as encomendas ainda vão usar aparece separado.
-- Encomenda pronta ou entregue aparece em **Dar baixa das encomendas**, com a quantidade sugerida. Corrija se precisar e toque em **Confirmar baixa**.
+- **Tem agora** só muda com o que você anota (**Comprei**, **Perdi**, **Contei agora**) ou com encomenda que fica pronta. O que as encomendas ainda vão usar aparece separado.
+- Quando a encomenda fica **pronta**, os ingredientes acompanhados saem do estoque sozinhos. Se ela voltar para antes de pronta, for cancelada ou mudar, o estoque se acerta. O que não deu para descontar aparece em **Não saiu do estoque**, com o motivo. Precisa da migração `024_estoque_automatico.sql`.
 - O total ficou diferente da prateleira? **Contei agora** corrige. Em **Últimas movimentações**, dá para desfazer o que veio depois da última contagem.
 - Precisa do arquivo `018_estoque.sql` no banco. Sem ele, a lista de compras funciona, mas o estoque não.
 

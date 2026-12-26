@@ -9,6 +9,7 @@ import ClientsView, { ClientForm } from './ClientsView.jsx';
 import HomeView from './HomeView.jsx';
 import MenuLookForm from './MenuLookForm.jsx';
 import MenuView, { MenuForm, MenuItemForm } from './MenuView.jsx';
+import { DeliveryFeeForm, PaySettingsForm, WhatsappForm } from './MenuMoney.jsx';
 import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
 import TeamView from './TeamView.jsx';
@@ -19,9 +20,13 @@ import { useGoogleAgenda } from './GoogleAgenda.jsx';
 import { addDraft, dropDraft, readDrafts, sendDrafts, withDrafts } from '../lib/drafts.js';
 import { notices } from '../lib/notices.js';
 import { isOperator } from '../lib/team.js';
+import { kitchenItems, needUsage, usageRows } from '../lib/shopping.js';
 import { nextBills } from '../lib/finance/bills.js';
+import { siteUrl } from '../lib/account.js';
+import { charge, menuLinkOf, payUntil, paymentText } from '../lib/payments.js';
+import { acceptedOrder } from '../lib/requests.js';
 import { shopName } from '../lib/shop.js';
-import { CANCELED, changeNote, changedFields, isoDate, savedNote, undoChanges } from '../lib/crm.js';
+import { CANCELED, changeNote, changedFields, cleanOrder, isoDate, sameValue, savedNote, suggestRecipe, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
 export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onJoined, openAt, topSpot, newOrder, onNewOrder }) {
@@ -65,6 +70,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   }, [load]);
 
   const operator = isOperator(data?.team);
+  const menuLink = menuLinkOf(data?.menus, siteUrl());
   const agenda = useGoogleAgenda({ store, data, readOnly: readOnly || operator }); // a lista da produção é outra: não pode mexer na agenda de ninguém
 
   // orçamentos anotados sem internet: aparecem na hora e são enviados quando a conexão volta
@@ -122,6 +128,28 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     store.addBills(rows).then((added) => (added.length ? added.forEach((r) => put('bills', r)) : load())).catch(() => {}).finally(() => { ahead.current = false; });
   }, [data?.bills, readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
   const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); if (!e.offline) onUse('erro-dados'); } };
+  /* Estoque: a receita mora na planilha, e quem desconta é o banco. Aqui o app deixa escrito em cada encomenda o que ela usa.
+     Roda por trás: se a planilha ou a conexão falhar, tenta de novo na próxima mudança, sem incomodar. */
+  const counting = useRef(false);
+  const saveUsage = async (kitchen, fresh) => {
+    const rows = usageRows(data.orders, kitchen.recipes, kitchenItems(kitchen.catalog), fresh);
+    if (!rows.length) return;
+    const saved = new Set(await store.saveUsage(rows));
+    writes.current++;
+    setData((d) => ({ ...d, orders: d.orders.map((o) => { const r = saved.has(o.id) && rows.find((x) => x.id === o.id); return r && sameValue(o.items, r.items) ? { ...o, usage: r.usage } : o; }) }));
+  };
+  const counts = !!data && !readOnly && !operator && sheetReady;
+  useEffect(() => {
+    if (!counts || counting.current || !needUsage(data.orders).length) return;
+    counting.current = true;
+    (async () => {
+      if (!(await store.stock()).items.length) return; // não acompanha nada: não lê a planilha à toa
+      const kitchen = await loadKitchen();
+      if (kitchen) await saveUsage(kitchen);
+    })().catch(() => {}).finally(() => { counting.current = false; });
+  }, [counts, data?.orders, view]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onKitchen = (kitchen) => { if (counts && data.orders.some((o) => 'usage' in o)) saveUsage(kitchen, true).catch(() => {}); };
+
   const patchOrder = (id, changes) => attempt(async () => {
     const before = data.orders.find((o) => o.id === id);
     await patch('orders', id, changes);
@@ -138,7 +166,9 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const saveSettings = (s) => attempt(async () => { await store.saveSettings(s); writes.current++; setData((d) => ({ ...d, settings: s })); });
 
   // pedido novo pelo cardápio aparece sem recarregar a página
-  const listens = !store.demo && !readOnly && !operator && !!data?.menus?.[0]?.take_orders;
+  const alone = !store.demo && !readOnly && !operator;
+  const asks = !!data?.menus?.[0]?.take_orders;
+  const listens = alone && asks;
   useEffect(() => {
     if (!listens) return undefined;
     const t = setInterval(() => {
@@ -147,6 +177,25 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     }, 120_000);
     return () => clearInterval(t);
   }, [listens, store]);
+  // pagamento que cai com o app aberto: avisa e relê a conta, porque o banco já mudou a encomenda
+  const paidIds = useRef(null);
+  useEffect(() => {
+    const paid = (data?.payments || []).filter((p) => p.status === 'pago');
+    const fresh = paidIds.current && paid.filter((p) => !paidIds.current.has(p.id));
+    if (data?.payments) paidIds.current = new Set(paid.map((p) => p.id));
+    if (!fresh?.length) return;
+    const o = data.orders.find((x) => x.id === fresh[0].order_id);
+    setDone({ text: fresh.length > 1 ? `${fresh.length} pagamentos pelo link caíram.` : paymentText(fresh[0], data.clients.find((c) => c.id === o?.client_id)?.name || 'A cliente') });
+  }, [data?.payments]); // eslint-disable-line react-hooks/exhaustive-deps
+  const charging = alone && !!data?.payments && data.orders.some((o) => o.pay_until && !o.balance_paid && o.status !== CANCELED.id);
+  useEffect(() => {
+    if (!charging) return undefined;
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      store.payments().then((list) => { if (list.some((p) => p.status === 'pago' && !paidIds.current?.has(p.id))) load(); }).catch(() => { /* fica para a próxima */ });
+    }, 60_000);
+    return () => clearInterval(t);
+  }, [charging, store, load]);
   /** Resposta a um pedido do link: { status, answer, told_at }. Banco sem a 023 só conhece o status. */
   const answerRequest = (id, changes) => attempt(async () => {
     const row = data.order_requests.find((r) => r.id === id);
@@ -154,12 +203,43 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     await store.answerRequest(id, known);
     setData((d) => ({ ...d, order_requests: d.order_requests.map((r) => (r.id === id ? { ...r, ...known } : r)) }));
   });
+  /** Com o WhatsApp conectado, a resposta vai sozinha. Se não for, o pedido fica em “Falta avisar”, com o envio de um toque. */
+  const tell = async (r) => {
+    if (!data.whatsapp) return;
+    try {
+      await store.whatsapp('send', { id: r.id });
+      const told_at = new Date().toISOString();
+      setData((d) => ({ ...d, order_requests: d.order_requests.map((x) => (x.id === r.id ? { ...x, told_at } : x)) }));
+      setDone({ text: `Resposta enviada para ${r.name} no WhatsApp.` });
+    } catch (e) { setDone({ text: `A mensagem para ${r.name} não foi. ${e.message} Você também pode avisar com um toque, em Encomendas.` }); }
+  };
+  const answerAndTell = async (id, changes) => {
+    await answerRequest(id, changes);
+    if (changes.status === 'recusado') await tell(data.order_requests.find((r) => r.id === id));
+  };
   /** Orçamento que nasceu de um pedido: salvo, o pedido sai dos novos e passa para “Falta avisar”. */
   const saveOrder = async (table, row, opts) => {
-    const r = await save(table, row, opts);
-    if (table === 'orders' && drawer.row.request) answerRequest(drawer.row.request, { status: 'aceito' });
+    // com o pagamento pelo link ligado, o orçamento de um pedido já sai cobrando
+    const ask = table === 'orders' && drawer.row.request && row.status === 'orcamento' && charge(row, data.pay_settings, menuLink);
+    const r = await save(table, ask ? { ...row, pay_until: payUntil() } : row, opts);
+    if (table === 'orders' && drawer.row.request) {
+      const from = data.order_requests.find((x) => x.id === drawer.row.request);
+      answerRequest(from.id, { status: 'aceito' }).then(() => ask && tell(from));
+    }
     return r;
   };
+
+  /** Aceitar direto, quando os preços e a taxa já são conhecidos: vira orçamento esperando o pagamento. */
+  const acceptRequest = (r) => attempt(async () => {
+    const o = acceptedOrder(r, data.clients);
+    const recipes = await Promise.resolve(loadRecipes?.()).catch(() => null) || [];
+    o.items = o.items.map((i) => { const recipe = suggestRecipe(i.name, data.orders, recipes); return recipe ? { ...i, recipe } : i; });
+    const client_id = o.client_id || (await save('clients', { id: crypto.randomUUID(), name: r.name, whatsapp: r.whatsapp, address: r.delivery ? o.address : '', birth_day: null, birth_month: null, allergies: '', preferences: '' })).id;
+    await save('orders', { ...cleanOrder(o), client_id, pay_until: payUntil() });
+    setDone({ text: `Pedido de ${r.name} aceito. Está em Orçamentos, esperando o pagamento.` });
+    await answerRequest(r.id, { status: 'aceito' });
+    await tell(r);
+  });
 
   const openOrder = (row = {}) => {
     if (row.waiting) { setStartStage(row.status); onGo('orders'); return; }
@@ -196,11 +276,11 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {operator && view === 'home' && <WorkView {...data} store={store} readOnly={readOnly} reload={load} onJoined={onJoined} onStatus={(id, status) => attempt(async () => { await store.workStatus(id, status); put('orders', { ...data.orders.find((o) => o.id === id), status }); })} />}
           {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
           {!operator && view === 'home' && <HomeView topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
-          {view === 'agenda' && <AgendaView {...shared} startDay={startDay} agenda={agenda} saveSettings={saveSettings} />}
-          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} startStage={openAt?.stage || startStage} />}
+          {view === 'agenda' && <AgendaView {...shared} startDay={startDay} menuLink={menuLink} agenda={agenda} saveSettings={saveSettings} />}
+          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerAndTell} acceptRequest={acceptRequest} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
-          {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} />}
+          {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {done && (
@@ -219,6 +299,9 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {drawer?.kind === 'bill_pay' && <PayForm {...form} />}
           {drawer?.kind === 'bill_note' && <NoteForm {...form} />}
           {drawer?.kind === 'menu' && <MenuForm {...form} />}
+          {drawer?.kind === 'menu_fee' && <DeliveryFeeForm {...form} />}
+          {drawer?.kind === 'menu_pay' && <PaySettingsForm {...form} onSaved={(pay_settings) => { writes.current++; setData((d) => ({ ...d, pay_settings })); }} />}
+          {drawer?.kind === 'menu_whatsapp' && <WhatsappForm {...form} onSaved={(whatsapp) => { writes.current++; setData((d) => ({ ...d, whatsapp })); }} />}
           {drawer?.kind === 'menu_look' && <MenuLookForm {...form} />}
           {drawer?.kind === 'menu_item' && <MenuItemForm {...form} />}
           {drawer?.kind === 'setup' && <SetupForm {...form} />}

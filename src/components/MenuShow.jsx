@@ -17,7 +17,7 @@ function useMenuFonts(look) {
 }
 
 /** O cardápio como a cliente vê: na página do link e nas prévias dentro do app. `page`: é a página do link, e o Voltar do celular fecha o produto. `notice`: situação do pedido da cliente. */
-export default function MenuShow({ menu, photoBase, page = false, notice = null, onSend = null }) {
+export default function MenuShow({ menu, photoBase, page = false, notice = null, onSend = null, onQuote = null }) {
   const look = lookOf(menu);
   const [open, setOpen] = useState(null); // produto aberto
   const [broken, setBroken] = useState([]); // logo ou capa que não carregou
@@ -81,7 +81,7 @@ export default function MenuShow({ menu, photoBase, page = false, notice = null,
 
       {cta && <div className="menu-talk">{cta}</div>}
       {open && <Detail item={open} menu={menu} photoBase={photoBase} page={page} onAsk={menu.take_orders ? ask : null} onClose={() => setOpen(null)} />}
-      {asking && <RequestForm menu={menu} first={asking.first} onSend={onSend} page={page} onClose={() => setAsking(null)} />}
+      {asking && <RequestForm menu={menu} first={asking.first} onSend={onSend} onQuote={onQuote} page={page} onClose={() => setAsking(null)} />}
     </div>
   );
 }
