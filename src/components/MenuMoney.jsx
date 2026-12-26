@@ -63,7 +63,7 @@ export function MenuMoney({ menu, pay_settings: pay, team, store, readOnly, open
   );
 }
 
-const Choice = ({ name, checked, onChange, title, children }) => (
+export const Choice = ({ name, checked, onChange, title, children }) => (
   <label className="choice"><input type="radio" name={name} checked={checked} onChange={onChange} /><span><strong>{title}</strong>{children && <small>{children}</small>}</span></label>
 );
 
@@ -111,6 +111,7 @@ export function PaySettingsForm({ row, store, onSaved, onClose }) {
     <FormDrawer title={row.fresh ? 'Mercado Pago conectado' : 'Pagamento pelo link'} onSave={async () => onSaved(await store.savePaySettings({ part, active }))} onClose={onClose}
       onRemove={row.fresh ? undefined : async () => { await store.payDisconnect(); onSaved(null); }} removeLabel="Desconectar" removeText="Desconectar o Mercado Pago? Os links que você já enviou deixam de confirmar a encomenda sozinhos.">
       <p className="muted small">{row.nickname ? `O dinheiro vai direto para a sua conta ${row.nickname}, no Mercado Pago.` : 'O dinheiro vai direto para a sua conta do Mercado Pago.'} Ele desconta a taxa dele de cada pagamento, e você escolhe lá em quantos dias quer receber.</p>
+      <p className="limit-note small"><strong>Para receber por Pix, a sua conta do Mercado Pago precisa ter uma chave Pix.</strong> Sem ela, a cliente só vê as outras formas de pagar. Cadastre no app do Mercado Pago, na área Pix.</p>
       <fieldset className="choices">
         <legend>Quanto a cliente paga para confirmar?</legend>
         <Choice name="pay-part" checked={part === 'total'} onChange={() => setPart('total')} title="O total" />

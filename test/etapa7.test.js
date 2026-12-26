@@ -4,7 +4,8 @@ import { channelResult } from '../src/lib/channels.js';
 import { cleanOrder, orderProblem } from '../src/lib/crm.js';
 import { dayDeliveries, mapLink, routeLink } from '../src/lib/delivery.js';
 import { notices } from '../src/lib/notices.js';
-import { NO_REQUEST, answerText, dropRequest, keepRequest, myRequests, openRequests, requestState, requestText, requestToOrder, requestTotal, setLine, stepProblem, untoldRequests } from '../src/lib/requests.js';
+import { itemDays, publicView, readDays } from '../src/lib/menu.js';
+import { NO_REQUEST, answerText, dropRequest, keepRequest, leadDays, leadNote, myRequests, openRequests, requestState, requestText, requestToOrder, requestTotal, setLine, stepProblem, untoldRequests } from '../src/lib/requests.js';
 
 const items = [{ id: 'b', name: 'Bolo', price_cents: 9000, promo_cents: 8000 }, { id: 'c', name: 'Caixa', sizes: [{ label: 'P', price_cents: 1000 }, { label: 'G', price_cents: null }] }];
 
@@ -24,6 +25,22 @@ test('pedido da cliente: soma, passos e o que falta em cada um', () => {
   assert.match(stepProblem(1, { ...f, due_date: '2026-12-27', delivery: true }, menu, '2026-12-24'), /endereço/);
   assert.match(stepProblem(2, { ...f, name: 'Ana', whatsapp: '99' }, menu), /DDD/);
   assert.match(requestText({ ...f, name: 'Ana' }, items), /3 × Caixa \(P\)/);
+});
+
+test('prazo por produto: vale o maior do pedido, o próprio vence o geral, e hora que já passou não serve', () => {
+  const menu = publicView({ title: 'x', min_days: 3 }, [{ id: 'a', name: 'Brownie', min_days: 0 }, { id: 'b', name: 'Bolo', min_days: 5 }, { id: 'c', name: 'Torta', min_days: null }].map((i) => ({ ...i, visible: true, position: 0 })));
+  assert.deepEqual(['a', 'b', 'c'].map((id) => itemDays(menu.items.find((i) => i.id === id), menu)), [0, 5, 3]);
+  const l = (...ids) => ids.map((id) => ({ id, size: '', qty: 1 }));
+  assert.deepEqual([l('a'), l('a', 'c'), l('a', 'b', 'c'), []].map((x) => leadDays(menu, x)), [0, 3, 5, 3]);
+  assert.equal(leadNote(menu, l('a')), 'Pode ser para hoje.');
+  assert.equal(leadNote(menu, l('a', 'b')), 'Pedidos com pelo menos 5 dias de antecedência, por causa de Bolo.');
+  const f = { ...NO_REQUEST, lines: l('a'), due_date: '2026-12-24' };
+  assert.equal(stepProblem(1, f, menu, '2026-12-24', '15:00'), '');
+  assert.match(stepProblem(1, { ...f, due_time: '14:00' }, menu, '2026-12-24', '15:00'), /já passou/);
+  assert.equal(stepProblem(1, { ...f, due_time: '16:00' }, menu, '2026-12-24', '15:00'), '');
+  assert.match(stepProblem(1, { ...f, lines: l('a', 'c') }, menu, '2026-12-24', '15:00'), /27\/12/);
+  assert.deepEqual([readDays('geral', '9'), readDays('hoje', ''), readDays('dias', '2')], [null, 0, 2]);
+  for (const bad of ['', '0', '61']) assert.throws(() => readDays('dias', bad), /1 a 60/);
 });
 
 test('pedido aceito: acha a cliente pelo WhatsApp, leva preço e canal, e não aparece de novo', () => {

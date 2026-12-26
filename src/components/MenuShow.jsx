@@ -1,6 +1,6 @@
 import RequestForm from './RequestForm.jsx';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { askLink, itemPhotos, menuGroups, oldPrice, photoUrl, priceLabel, sizePrice } from '../lib/menu.js';
+import { askLink, daysText, itemDays, itemPhotos, menuGroups, oldPrice, photoUrl, priceLabel, sizePrice } from '../lib/menu.js';
 import { fontUrls, lookOf, menuStyle } from '../lib/menuLook.js';
 import { IconX } from './Icons.jsx';
 
@@ -155,6 +155,7 @@ function Detail({ item, menu, photoBase, page, onAsk, onClose }) {
             : <Price item={item} menu={menu} />}
           {!item.sizes?.length && item.size && <p className="menu-size">{item.size}</p>}
           {item.description && <p className="menu-detail-about">{item.description}</p>}
+          {onAsk && <p className="menu-size">{daysText(itemDays(item, menu))}</p>}
           {onAsk ? <button type="button" className="menu-cta" onClick={() => onAsk(item.sizes?.length ? null : { id: item.id, size: '' })}>Encomendar este</button> : ask && <a className="menu-cta" href={ask} target="_blank" rel="noreferrer">Encomendar este</a>}
         </div>
       </div>

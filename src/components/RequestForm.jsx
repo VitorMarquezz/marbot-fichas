@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { whatsappLink } from '../lib/crm.js';
 import { menuGroups, priceLabel, sizePrice } from '../lib/menu.js';
 import { feeText, requestFee } from '../lib/deliveryFee.js';
-import { NO_REQUEST, OTHER_ZONE, firstDay, qtyOf, requestBody, requestText, requestTotal, setLine, stepProblem } from '../lib/requests.js';
+import { NO_REQUEST, OTHER_ZONE, firstDay, leadNote, qtyOf, requestBody, requestText, requestTotal, setLine, stepProblem } from '../lib/requests.js';
 import { IconX } from './Icons.jsx';
 
 const TITLES = ['O que você quer?', 'Para quando?', 'Quem está pedindo?'];
@@ -101,8 +101,8 @@ export default function RequestForm({ menu, first, onSend, page, onClose }) {
           ))}
           {step === 1 && (
             <>
-              <label>Dia<input type="date" min={firstDay(menu)} value={f.due_date} onChange={set('due_date')} /></label>
-              {menu.min_days > 0 && <small>Pedidos com pelo menos {menu.min_days} {menu.min_days === 1 ? 'dia' : 'dias'} de antecedência.</small>}
+              <label>Dia<input type="date" min={firstDay(menu, f.lines)} value={f.due_date} onChange={set('due_date')} /></label>
+              <small>{leadNote(menu, f.lines)}</small>
               <label>Horário (opcional)<input type="time" value={f.due_time} onChange={set('due_time')} /></label>
               <fieldset><legend>Como você recebe?</legend>
                 {[[false, 'Vou buscar'], [true, 'Quero entrega']].map(([v, l]) => <label className="ask-radio" key={l}><input type="radio" name="ask-delivery" checked={f.delivery === v} onChange={() => patch({ delivery: v })} />{l}</label>)}

@@ -650,6 +650,26 @@ test('021: equipe: convite só para o dono do e-mail, papel de produção sem di
   await assert.rejects(as(null, 'select team()'), /permission denied/);
 });
 
+test('027: cada produto tem o seu prazo, e vale o maior do pedido', async () => {
+  const as = await database();
+  const day = (n) => new Date(Date.now() - 3 * 3600000 + n * 86400000).toISOString().slice(0, 10); // dia no Brasil
+  await as(A, "insert into menus (slug, title, whatsapp, published, take_orders, min_days) values ('doce-a', 'Doce A', '31900000000', true, true, 3)");
+  const add = async (name, days) => (await as(A, 'insert into menu_items (name, price_cents, min_days) values ($1, 900, $2) returning id', [name, days]))[0].id;
+  const [now, slow, plain] = [await add('Brownie', 0), await add('Bolo', 5), await add('Torta', null)];
+  const shown = (await as(null, "select public_menu('doce-a') as m"))[0].m;
+  assert.deepEqual(Object.fromEntries(shown.items.map((i) => [i.name, i.min_days])), { Brownie: 0, Bolo: 5, Torta: 3 });
+  let n = 0;
+  const send = (ids, date, x = {}) => as(null, 'select send_order_request($1, $2, $3)', ['doce-a', `11111111-1111-4111-8111-${String(++n).padStart(12, '0')}`, { name: 'Ana', whatsapp: `3190000${String(n).padStart(4, '0')}`, due_date: day(date), items: ids.map((id) => ({ id, qty: 1 })), ...x }]);
+  await send([now], 0);
+  await assert.rejects(send([now, plain], 2), /prazo mínimo de Torta é de 3/);
+  await send([now, plain], 3);
+  await assert.rejects(send([plain, slow], 4), /prazo mínimo de Bolo é de 5/);
+  await send([slow, now], 5);
+  await assert.rejects(send([now], -1), /outra data/);
+  if (new Date(Date.now() - 3 * 3600000).toISOString().slice(11, 16) > '00:01') await assert.rejects(send([now], 0, { due_time: '00:00' }), /já passou/);
+  for (const bad of [-1, 61]) await assert.rejects(add('x', bad), /menu_items_min_days_check/);
+});
+
 test('022: pedido pelo cardápio: só com a opção ligada, preço do banco, sem repetir, com limite, e cada confeitaria vê os seus', async () => {
   const as = await database();
   const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -845,14 +865,14 @@ test('025: rodar por cima da versão antiga tira distância, pagamento e WhatsAp
   await as(A, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-a', 'Doce A', '31900000000', true, true)");
   await as.db.exec(old);
   await as.db.exec("update menus set delivery_kind = 'distancia', delivery_zones = '[{\"name\":\"Centro\",\"cents\":800}]'");
-  await assert.rejects(as.db.exec(FILES.at(-1)), /Rode antes o 025/); // fora de ordem, avisa e não estraga nada
+  await assert.rejects(as.db.exec(FILES[24]), /Rode antes o 025/); // fora de ordem, avisa e não estraga nada
   await as.db.exec('rollback');
-  for (let i = 0; i < 2; i++) await as.db.exec(FILES.at(-2));
+  for (let i = 0; i < 2; i++) await as.db.exec(FILES[23]);
   assert.deepEqual((await as(A, 'select delivery_kind k, delivery_zones z from menus'))[0], { k: 'combinar', z: [{ name: 'Centro', cents: 800 }] });
   const left = await as.db.query("select relname n from pg_class where relname in ('payments', 'pay_settings', 'delivery_quotes', 'whatsapp_connections') union all select proname from pg_proc where proname in ('pay_start', 'pay_done', 'due_cents', 'order_cents', 'quote_open', 'valid_fees', 'whatsapp_answer') union all select attname from pg_attribute where attname in ('pay_until', 'km', 'delivery_origin') and not attisdropped");
   assert.deepEqual(left.rows, []);
   assert.equal((await as(null, "select request_status('44444444-4444-4444-8444-444444444444') s"))[0].s, null);
-  await as.db.exec(FILES.at(-1));
+  await as.db.exec(FILES[24]);
   assert.equal((await as(A, 'select nickname from pay_settings')).length, 0);
 });
 
@@ -952,7 +972,7 @@ test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, 
   // rodar o 025 e o 026 de novo não mexe na conta conectada nem nos pagamentos
   const count = async () => (await as.db.query('select (select count(*) from payments) p, (select nickname from pay_settings) n')).rows[0];
   const was = await count();
-  for (const f of FILES.slice(-2)) await as.db.exec(f);
+  for (const f of FILES.slice(23)) await as.db.exec(f);
   assert.deepEqual(await count(), was);
   assert.ok((await pay(less)).pay.open);
 });

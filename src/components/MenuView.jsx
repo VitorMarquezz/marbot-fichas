@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { siteUrl } from '../lib/account.js';
 import { knownProducts } from '../lib/crm.js';
-import { MAX_PHOTOS, MAX_SIZES, byPosition, cleanSizes, itemPhotos, itemProblem, lowestPrice, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, sameCategory, sizesProblem } from '../lib/menu.js';
+import { MAX_PHOTOS, MAX_SIZES, byPosition, cleanSizes, daysText, itemPhotos, itemProblem, lowestPrice, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, readDays, sameCategory, sizesProblem } from '../lib/menu.js';
 import { hasLook, instagramUser } from '../lib/menuLook.js';
 import { shrinkPhoto } from '../lib/photo.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
 import { IconBag, IconCake, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
 import { hasFeeRule } from '../lib/deliveryFee.js';
-import { MenuMoney } from './MenuMoney.jsx';
+import { Choice, MenuMoney } from './MenuMoney.jsx';
 import MenuShow from './MenuShow.jsx';
 
 /** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Se ligar, também recebe pedidos por ele. */
@@ -87,7 +87,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
           <IconBag width={30} height={30} />
           <div>
             <h2 className="section-title" id="menu-orders-title">{menu.take_orders ? 'Você recebe pedidos pelo link' : 'Receba pedidos pelo link'}</h2>
-            <p>{menu.take_orders ? <>A cliente monta o pedido no cardápio, com pelo menos {menu.min_days} {menu.min_days === 1 ? 'dia' : 'dias'} de antecedência. Ele chega em <strong>Encomendas</strong> e no sino, e só vale depois que você aceitar.{!menu.published && ' Falta colocar o cardápio no ar.'}</> : 'A cliente escolhe os produtos, o dia e a entrega no próprio cardápio, e o pedido chega pronto para você aceitar ou recusar. Hoje, o botão “Fazer encomenda” só abre o seu WhatsApp.'}</p>
+            <p>{menu.take_orders ? <>A cliente monta o pedido no cardápio, {menu.min_days > 0 ? <>com pelo menos {menu.min_days} {menu.min_days === 1 ? 'dia' : 'dias'} de antecedência</> : 'até para o mesmo dia'}. Em cada produto dá para escolher outro prazo. O pedido chega em <strong>Encomendas</strong> e no sino, e só vale depois que você aceitar.{!menu.published && ' Falta colocar o cardápio no ar.'}</> : 'A cliente escolhe os produtos, o dia e a entrega no próprio cardápio, e o pedido chega pronto para você aceitar ou recusar. Hoje, o botão “Fazer encomenda” só abre o seu WhatsApp.'}</p>
           </div>
           <button className={`btn ${menu.take_orders ? 'small ghost' : 'primary'}`} disabled={readOnly} onClick={() => attempt(() => onPatch('menus', menu.id, { take_orders: !menu.take_orders }))}>{menu.take_orders ? 'Parar de receber pedidos pelo link' : 'Receber pedidos pelo link'}</button>
         </section>
@@ -116,7 +116,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
                 <div className="menu-thumb">{i.photo ? <img src={photoUrl(store.photoBase, i.photo)} alt="" loading="lazy" /> : <IconCake />}</div>
                 <div className="menu-list-text">
                   <strong>{i.name}</strong>
-                  <span className="muted small">{i.promo_cents ? <><s>{oldPrice(i, true)}</s> {priceLabel(i, true)} · em promoção</> : priceLabel(i, true)}{!i.visible && ' · escondido'}</span>
+                  <span className="muted small">{i.promo_cents ? <><s>{oldPrice(i, true)}</s> {priceLabel(i, true)} · em promoção</> : priceLabel(i, true)}{menu.take_orders && (i.min_days ?? null) !== null && ` · ${i.min_days ? `${i.min_days} ${i.min_days === 1 ? 'dia' : 'dias'} antes` : 'para o mesmo dia'}`}{!i.visible && ' · escondido'}</span>
                 </div>
                 <div className="inline">
                   <button className="icon-btn" aria-label={`Subir ${i.name}`} title="Subir" disabled={readOnly || n === 0} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, -1)))}>↑</button>
@@ -215,7 +215,10 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
     promo_price: typed(row.promo_cents),
     price_per: row.price_per || '',
     size: row.size || '',
+    lead: (row.min_days ?? null) === null ? 'geral' : row.min_days ? 'dias' : 'hoje',
+    days: row.min_days ? String(row.min_days) : '',
   }));
+  const general = menus[0]?.min_days ?? 0;
   const rich = !menu_items.length || 'photos' in menu_items[0]; // banco com a 017: mais fotos e tamanhos
   const [pics, setPics] = useState(() => itemPhotos(row).map((path) => ({ key: path, path }))); // foto nova tem { blob } e só é enviada ao salvar
   const [bySize, setBySize] = useState(!!row.sizes?.length);
@@ -248,7 +251,8 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
   async function save() {
     const list = bySize ? cleanSizes(sizes) : [];
     const price = bySize ? { price_cents: lowestPrice(list), promo_cents: null, price_per: '' } : { price_cents: priceCents(f.price), promo_cents: f.promo ? priceCents(f.promo_price) : null, price_per: f.price_per.trim() };
-    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), category: sameCategory(menu_items.filter((i) => i.id !== f.id), f.category), ...price, ...(sized && { size: bySize ? '' : f.size.trim() }), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
+    const min_days = readDays(f.lead, f.days);
+    const item = { id: f.id, name: f.name.trim(), description: f.description.trim(), category: sameCategory(menu_items.filter((i) => i.id !== f.id), f.category), ...price, ...(sized && { size: bySize ? '' : f.size.trim() }), ...(('min_days' in row || min_days !== null) && { min_days }), visible: row.visible ?? true, position: row.position ?? nextPosition(menu_items) };
     const problem = itemProblem({ ...item, promo: !bySize && f.promo }) || (bySize && sizesProblem(list));
     if (problem) throw new Error(problem);
     const sent = [];
@@ -304,6 +308,15 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
         <small>Escreva o nome que quiser. No cardápio, os produtos ficam separados por categoria.</small>
       </div>
       <label className="field"><span>Descrição</span><textarea rows={2} value={f.description} onChange={set('description')} maxLength={300} placeholder="Opcional. Ex.: massa de chocolate com recheio de ninho" /></label>
+      {menus[0]?.take_orders && (
+        <fieldset className="choices field">
+          <legend>Para quando a cliente pode pedir?</legend>
+          <Choice name="item-lead" checked={f.lead === 'geral'} onChange={() => patch({ lead: 'geral' })} title="No prazo geral do cardápio">{general ? `Agora: ${general} ${general === 1 ? 'dia' : 'dias'} de antecedência.` : 'Agora: para o mesmo dia.'} Muda em “Dados da confeitaria”.</Choice>
+          <Choice name="item-lead" checked={f.lead === 'hoje'} onChange={() => patch({ lead: 'hoje' })} title="Para o mesmo dia">Bom para o que você já tem pronto.</Choice>
+          <Choice name="item-lead" checked={f.lead === 'dias'} onChange={() => patch({ lead: 'dias', days: f.days || '2' })} title="Com antecedência">Você escreve quantos dias.</Choice>
+          {f.lead === 'dias' && <label className="field"><span>Quantos dias antes?</span><input inputMode="numeric" value={f.days} onChange={(e) => patch({ days: e.target.value.replace(/\D/g, '').slice(0, 2) })} /></label>}
+        </fieldset>
+      )}
       {rich && <label className="toggle"><input type="checkbox" checked={bySize} onChange={(e) => setBySize(e.target.checked)} /><span>Tem mais de um tamanho</span></label>}
       {bySize && (
         <fieldset className="field menu-size-rows">

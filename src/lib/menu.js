@@ -76,7 +76,7 @@ export function publicView(menu, items) {
   return {
     title, intro, whatsapp, show_prices, ...lookOf(menu), take_orders: !!menu.take_orders, min_days: menu.min_days ?? 0, fee: publicFee(menu),
     items: items.filter((i) => i.visible).sort(byPosition).map((i) => ({
-      id: i.id, name: i.name, description: i.description, photo: i.photo, photos: i.photos || [], category: i.category || '', size: i.size || '',
+      id: i.id, name: i.name, description: i.description, photo: i.photo, photos: i.photos || [], category: i.category || '', size: i.size || '', min_days: itemDays(i, menu),
       price_cents: show_prices ? i.price_cents : null,
       promo_cents: show_prices ? i.promo_cents ?? null : null,
       price_per: show_prices ? i.price_per : '',
@@ -104,6 +104,17 @@ export function priceLabel(item, showPrices) {
 
 /** Preço de um tamanho, na página do produto. */
 export const sizePrice = (size, showPrices) => (!showPrices ? '' : size.price_cents ? brl.format(size.price_cents / 100) : 'a combinar');
+
+/** Dias de antecedência de um produto; sem prazo próprio, vale o do cardápio. */
+export const itemDays = (item, menu) => item?.min_days ?? menu.min_days ?? 0;
+export const daysText = (n) => (n ? `Peça com ${n} ${n === 1 ? 'dia' : 'dias'} de antecedência` : 'Dá para pedir para o mesmo dia');
+/** A escolha do formulário no formato do banco: null = prazo geral. @param {'geral'|'hoje'|'dias'} kind */
+export function readDays(kind, text) {
+  if (kind !== 'dias') return kind === 'hoje' ? 0 : null;
+  const n = Number(String(text).trim() || NaN);
+  if (!Number.isInteger(n) || n < 1 || n > 60) throw new Error('Escreva com quantos dias de antecedência a cliente precisa pedir, de 1 a 60.');
+  return n;
+}
 
 export const MAX_PHOTOS = 5; // a principal e mais quatro
 export const MAX_SIZES = 8;

@@ -1,6 +1,7 @@
 // Pedidos que a cliente faz pelo link do cardápio (sem tela e sem banco). As mesmas regras estão no banco, nas migrações 022 e 023.
 import { addDays, isoDate, orderMessage, whatsappLink } from './crm.js';
 import { norm } from './match.js';
+import { itemDays } from './menu.js';
 
 export const NO_REQUEST = { lines: [], due_date: '', due_time: '', delivery: false, address: '', zone: '', notes: '', name: '', whatsapp: '' };
 export const OTHER_ZONE = 'outro'; // bairro que não está na lista: a taxa fica a combinar
@@ -27,15 +28,26 @@ export function requestTotal(lines, items) {
   return { cents, open };
 }
 
-export const firstDay = (menu, today = isoDate()) => addDays(today, menu.min_days ?? 0);
+/** Dias de antecedência do pedido: o maior prazo entre os produtos escolhidos. Produto sem prazo próprio segue o do cardápio. */
+export const leadDays = (menu, lines) => (lines.length ? Math.max(...lines.map((l) => itemDays(menu.items?.find((i) => i.id === l.id), menu))) : menu.min_days ?? 0);
+export const firstDay = (menu, lines, today = isoDate()) => addDays(today, leadDays(menu, lines));
+/** Por que o dia não pode ser antes: diz o produto que pede mais tempo. */
+export function leadNote(menu, lines) {
+  const days = leadDays(menu, lines);
+  if (!days) return 'Pode ser para hoje.';
+  const slow = lines.length > 1 && menu.items?.find((i) => lines.some((l) => l.id === i.id) && itemDays(i, menu) === days);
+  return `Pedidos com pelo menos ${days} ${days === 1 ? 'dia' : 'dias'} de antecedência${slow ? `, por causa de ${slow.name}` : ''}.`;
+}
 const br = (d) => d.split('-').reverse().join('/');
 
 /** O que falta em cada passo: 0 produtos, 1 data e entrega, 2 quem é. '' = pode seguir. */
-export function stepProblem(step, f, menu, today) {
+export function stepProblem(step, f, menu, today = isoDate(), now = new Date().toTimeString().slice(0, 5)) {
   if (step === 0) return f.lines.length ? '' : 'Escolha pelo menos um produto.';
   if (step === 1) {
     if (!f.due_date) return 'Escolha o dia.';
-    if (f.due_date < firstDay(menu, today)) return `O primeiro dia livre é ${br(firstDay(menu, today))}.`;
+    const first = firstDay(menu, f.lines, today);
+    if (f.due_date < first) return `O primeiro dia livre é ${br(first)}.`;
+    if (f.due_date === today && f.due_time && f.due_time < now) return 'Esse horário já passou. Escolha outro.';
     if (f.delivery && !f.address.trim()) return 'Escreva o endereço da entrega.';
     return f.delivery && menu.fee?.kind === 'bairro' && !f.zone ? 'Escolha o bairro.' : '';
   }
