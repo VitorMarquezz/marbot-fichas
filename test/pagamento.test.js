@@ -8,17 +8,19 @@ const ORG = '33333333-3333-4333-8333-333333333333';
 const USER = '44444444-4444-4444-8444-444444444444';
 const MP = 'https://api.mercadopago.com';
 const HERE = `${DB}/functions/v1/pagamento`;
-const link = 'https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1-a';
-const paid = { id: 987, status: 'approved', external_reference: PAY, collector_id: 555, currency_id: 'BRL', transaction_amount: 80.1, payment_type_id: 'credit_card', payment_method_id: 'master', installments: 2 };
+const ORD = 'ORD01J49MMW3SSBK5PSV3DFR32959';
+const link = `https://www.mercadopago.com.br/checkout/v1/redirect?order_id=${ORD}`;
+const paid = { id: ORD, status: 'processed', status_detail: 'accredited', external_reference: PAY, user_id: '555', currency: 'BRL', total_amount: '80.10', total_paid_amount: '84.00', transactions: { payments: [{ status: 'failed', payment_method: { id: 'visa', type: 'debit_card' } }, { status: 'processed', payment_method: { id: 'master', type: 'credit_card', installments: 2 } }] } };
 const far = () => new Date(Date.now() + 170 * 86_400_000).toISOString();
 
 /** Um mundo com banco e Mercado Pago de mentira. `w.row` é a linha de pay_settings. @param {object} o troca a resposta de cada um */
 async function world(o = {}) {
   const w = await run('pagamento', (url, body, init) => {
     const at = url.replace(`${DB}/rest/v1/`, '');
-    if (at === 'rpc/pay_start') return json({ status: 'ok', id: PAY, org: ORG, cents: 8010, until: '2026-12-27T15:00:00.000+00:00', url: '', shop: 'Doce A', slug: 'doce-a', ...o.start });
+    if (at === 'rpc/pay_start') return json({ status: 'ok', id: PAY, org: ORG, cents: 8010, until: new Date(Date.now() + 86_400_000 - 1000).toISOString(), url: '', shop: 'Doce A', slug: 'doce-a', ...o.start });
     if (at === 'rpc/pay_link') return new Response(null, { status: 204 });
     if (at === 'rpc/pay_info') return json(o.info === undefined ? { org: ORG, account: '555', live: true } : o.info);
+    if (at === 'rpc/pay_open') return json(o.open || [{ id: PAY, mp: ORD, status: 'aberto' }]);
     if (at === 'rpc/pay_done') return json('pago');
     if (at === 'rpc/owned_org') return json(o.org === undefined ? ORG : o.org);
     if (at.startsWith('pay_settings')) {
@@ -30,9 +32,8 @@ async function world(o = {}) {
     if (url === `${DB}/auth/v1/user`) return o.signedOut ? json({}, 401) : json({ id: USER });
     if (url === `${MP}/oauth/token`) return o.token || json({ access_token: 'APP-novo', refresh_token: 'TG-novo', expires_in: 15552000, user_id: 555 });
     if (url === `${MP}/users/me`) return json({ nickname: 'DOCEA', email: 'x@y.z' });
-    if (url === `${MP}/checkout/preferences`) return o.link || json({ id: '1-a', init_point: link });
-    if (url.startsWith(`${MP}/v1/payments/search`)) return json({ results: [{ ...paid, status: 'rejected', id: 986 }, paid] });
-    if (url.startsWith(`${MP}/v1/payments/`)) return o.payment || json({ ...paid, ...o.paid });
+    if (url === `${MP}/v1/orders`) return o.link || json({ id: ORD, status: 'created', checkout_url: link }, 201);
+    if (url.startsWith(`${MP}/v1/orders/`)) return o.payment || json({ ...paid, ...o.paid });
     return undefined;
   }, { MP_CLIENT_ID: '123', MP_CLIENT_SECRET: 'segredo-mp', MP_TOKEN_KEY: Buffer.alloc(32, 7).toString('base64'), ...o.env });
   w.row = null;
@@ -102,17 +103,20 @@ test('pagar: o valor vem do banco, a cobrança sai na conta da confeitaria, e o 
   const w = await connected();
   const r = await w.call({ action: 'start', id: ORDER, cents: 1, path: '/' });
   assert.deepEqual([r.status, r.body], [200, { url: link }]);
-  const sent = w.calls.find((c) => c.url.endsWith('/checkout/preferences'));
+  const sent = w.calls.find((c) => c.url === `${MP}/v1/orders`);
   assert.equal(sent.init.headers.Authorization, 'Bearer APP-novo');
+  assert.match(sent.init.headers['X-Idempotency-Key'], /^[0-9a-f-]{36}$/);
   assert.ok(!JSON.stringify(sent).includes('sb_secret')); // a chave do banco não vai para fora
   const back = `${SITE}/?cardapio=doce-a&pedido=${ORDER}`;
-  assert.deepEqual(sent.body, {
-    items: [{ id: 'encomenda', title: 'Encomenda Doce A', quantity: 1, unit_price: 80.1, currency_id: 'BRL' }],
-    external_reference: PAY, notification_url: `${HERE}?aviso=${PAY}&source_news=webhooks`,
-    back_urls: { success: back, pending: back, failure: back }, auto_return: 'approved',
-    payment_methods: { excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }] }, expires: true, expiration_date_to: '2026-12-27T12:00:00.000-03:00',
+  const minutes = Number(sent.body.expiration_time.match(/^PT(\d+)M$/)[1]);
+  assert.ok(minutes >= 1438 && minutes <= 1440);
+  assert.deepEqual({ ...sent.body, expiration_time: '' }, {
+    type: 'online', processing_mode: 'manual', total_amount: '80.10', external_reference: PAY, expiration_time: '',
+    items: [{ external_code: 'encomenda', title: 'Encomenda Doce A', quantity: 1, unit_price: '80.10' }],
+    config: { online: { success_url: back, pending_url: back, failure_url: back, auto_return: 'approved' }, payment_method: { not_allowed_types: ['ticket'] } },
   });
-  assert.deepEqual(names(w), ['pay_start', 'pay_settings', 'checkout/preferences', 'pay_link']);
+  assert.deepEqual(w.calls.at(-1).body, { p_id: PAY, p_url: link, p_mp: ORD });
+  assert.deepEqual(names(w), ['pay_start', 'pay_settings', 'v1/orders', 'pay_link']);
   const again = await world({ start: { url: link } }); // já tinha link: não cria outro
   assert.deepEqual([(await again.call({ action: 'start', id: ORDER })).body, names(again)], [{ url: link }, ['pay_start']]);
 });
@@ -120,9 +124,9 @@ test('pagar: o valor vem do banco, a cobrança sai na conta da confeitaria, e o 
 test('pagar: motivos de não abrir, e endereço estranho nunca é aberto', async () => {
   for (const status of ['paid', 'late', 'off']) assert.deepEqual((await (await world({ start: { status } })).call({ action: 'start', id: ORDER })).body, { error: status });
   assert.equal((await (await world()).call({ action: 'start', id: ORDER })).body.error, 'off'); // não conectou
-  for (const init_point of ['http://www.mercadopago.com.br/x', 'https://mercadopago.com.br.golpe.com/x', 'https://golpe.com/mercadopago.com', 'javascript:alert(1)', undefined]) {
-    const r = await (await connected({ link: json({ init_point }) })).call({ action: 'start', id: ORDER });
-    assert.deepEqual([r.status, r.body.error], [502, 'provider'], String(init_point));
+  for (const checkout_url of ['http://www.mercadopago.com.br/x', 'https://mercadopago.com.br.golpe.com/x', 'https://golpe.com/mercadopago.com', 'javascript:alert(1)', undefined]) {
+    const r = await (await connected({ link: json({ id: ORD, checkout_url }) })).call({ action: 'start', id: ORDER });
+    assert.deepEqual([r.status, r.body.error], [502, 'provider'], String(checkout_url));
   }
   const out = await connected({ link: json({}, 401) }); // ela tirou a autorização no Mercado Pago
   assert.equal((await out.call({ action: 'start', id: ORDER })).body.error, 'off');
@@ -152,20 +156,20 @@ test('acesso perto de vencer é renovado e guardado de novo; vencido sem renovar
   assert.equal((await other.call({ action: 'start', id: ORDER })).body.error, 'not-configured');
 });
 
-test('aviso e volta: pergunta ao Mercado Pago antes de registrar', async () => {
-  const notice = { type: 'payment', action: 'payment.updated', data: { id: '987' }, transaction_amount: 1 };
-  const hook = { origin: '', query: `?aviso=${PAY}&source_news=webhooks` };
+test('aviso e conferência: pergunta ao Mercado Pago antes de registrar', async () => {
+  const notice = { type: 'order', action: 'order.processed', data: { id: ORD, external_reference: PAY, status: 'processed', total_amount: '1' } };
+  const hook = { origin: '', query: `?aviso=1&data.id=${ORD}&type=order` };
   const w = await connected();
   assert.equal((await w.call(notice, hook)).status, 200);
-  assert.deepEqual(names(w), ['pay_info', 'pay_settings', 'v1/payments/987', 'pay_done']);
-  assert.deepEqual(w.calls.at(-1).body, { p_id: PAY, p_transaction: '987', p_cents: 8010, p_method: 'credit_card', p_installments: 2 });
-  assert.deepEqual((await w.call({ action: 'check', id: PAY, payment: '987' })).body, { paid: true });
-  assert.deepEqual((await w.call({ action: 'check', id: PAY, payment: '' })).body, { paid: true }); // sem o código: procura
-  assert.equal(w.calls.filter((c) => c.url.endsWith('pay_done')).length, 3);
-  // de outro pedido, de outra conta, não aprovado, outra moeda, valor estranho
-  for (const x of [{ external_reference: ORDER }, { collector_id: 1 }, { status: 'pending' }, { status: 'refunded' }, { currency_id: 'ARS' }, { transaction_amount: 0 }, { transaction_amount: 'x' }]) {
+  assert.deepEqual(names(w), ['pay_info', 'pay_settings', `v1/orders/${ORD}`, 'pay_done']);
+  assert.deepEqual(w.calls.at(-1).body, { p_id: PAY, p_transaction: ORD, p_cents: 8010, p_method: 'credit_card', p_installments: 2 }); // sem os juros do parcelado
+  assert.deepEqual((await w.call({ action: 'check', id: ORDER })).body, { paid: true });
+  assert.equal(w.calls.filter((c) => c.url.endsWith('pay_done')).length, 2);
+  // de outro pedido, de outra conta, não pago, devolvido, outra moeda, valor estranho
+  for (const x of [{ external_reference: ORDER }, { user_id: '1' }, { status: 'created', status_detail: 'created' }, { status: 'refunded', status_detail: 'refunded' }, { status_detail: 'partially_refunded' }, { currency: 'ARS' }, { total_amount: '0' }, { total_amount: 'x' }]) {
     const bad = await connected({ paid: x });
     assert.equal((await bad.call(notice, hook)).status, 200);
+    assert.deepEqual((await bad.call({ action: 'check', id: ORDER })).body, { paid: false });
     assert.ok(!names(bad).includes('pay_done'), JSON.stringify(x));
   }
   assert.equal((await (await connected({ payment: json({}, 500) })).call(notice, hook)).status, 502); // ele repete o aviso
@@ -174,11 +178,15 @@ test('aviso e volta: pergunta ao Mercado Pago antes de registrar', async () => {
   const gone = await connected({ info: { org: ORG, account: '1', live: false } }); // trocou de conta
   assert.equal((await gone.call(notice, hook)).status, 200);
   assert.deepEqual(names(gone), ['pay_info']);
+  const none = await world({ open: [] });
+  assert.deepEqual((await none.call({ action: 'check', id: ORDER })).body, { paid: false });
+  const had = await world({ open: [{ id: PAY, mp: ORD, status: 'pago' }] }); // o aviso chegou antes
+  assert.deepEqual([(await had.call({ action: 'check', id: ORDER })).body, names(had)], [{ paid: true }, ['pay_open']]);
   const w2 = await world();
-  assert.equal((await w2.call({ type: 'merchant_order', data: { id: '1' } }, hook)).status, 200);
-  assert.equal((await w2.call({ ...notice, data: { id: '../x' } }, hook)).status, 400);
-  assert.equal((await w2.call(notice, { origin: '', query: '?aviso=x' })).status, 400);
-  assert.equal((await w2.call({ action: 'check', id: PAY, payment: '1/../2' })).status, 400);
+  assert.equal((await w2.call({ type: 'payment', data: { id: '1' } }, hook)).status, 200);
+  assert.equal((await w2.call({ ...notice, data: { id: ORD, external_reference: 'ext_ref_manual_full_test' } }, hook)).status, 200); // o teste do painel
+  assert.equal((await w2.call({ ...notice, data: { ...notice.data, id: '../x' } }, hook)).status, 400);
+  assert.equal((await w2.call({ action: 'check', id: '1/../2' })).status, 400);
   assert.equal(w2.calls.length, 0);
 });
 

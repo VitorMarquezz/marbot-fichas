@@ -883,7 +883,10 @@ test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, 
   assert.deepEqual((await pay(o)).pay, { cents: 10015, total_cents: 10015, open: true }); // 90,15 + 10 de entrega
   const p = await start(o);
   assert.deepEqual([p.status, p.cents, p.org], ['ok', 10015, c.org_id]);
-  await server('select pay_link($1, $2)::text r', [p.id, 'https://pagar']);
+  assert.deepEqual(await server('select pay_open($1) r', [o]), []); // a página ainda não abriu
+  await server('select pay_link($1, $2, $3)::text r', [p.id, 'https://pagar', 'ORD1']);
+  assert.deepEqual(await server('select pay_open($1) r', [o]), [{ id: p.id, mp: 'ORD1', status: 'aberto' }]);
+  await assert.rejects(as(null, 'select pay_open($1)', [o]), /permission denied/);
   assert.deepEqual([(await start(o)).id, (await start(o)).url], [p.id, 'https://pagar']);
   assert.deepEqual(await server('select pay_info($1) r', [p.id]), { org: c.org_id, account: '555', live: true });
   await server('update pay_settings set broken = true returning part r');

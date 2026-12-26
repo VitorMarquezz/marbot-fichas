@@ -23,7 +23,7 @@ import { isOperator } from '../lib/team.js';
 import { kitchenItems, needUsage, usageRows } from '../lib/shopping.js';
 import { nextBills } from '../lib/finance/bills.js';
 import { siteUrl } from '../lib/account.js';
-import { charge, menuLinkOf, payUntil, paymentText } from '../lib/payments.js';
+import { charge, menuLinkOf, payUntil, paymentText, toCheck } from '../lib/payments.js';
 import { acceptedOrder } from '../lib/requests.js';
 import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, cleanOrder, isoDate, sameValue, savedNote, suggestRecipe, undoChanges } from '../lib/crm.js';
@@ -190,10 +190,16 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const charging = alone && !!data?.payments && data.orders.some((o) => o.pay_until && !o.balance_paid && o.status !== CANCELED.id);
   useEffect(() => {
     if (!charging) return undefined;
-    const t = setInterval(() => {
+    const look = async () => {
       if (document.visibilityState !== 'visible') return;
-      store.payments().then((list) => { if (list.some((p) => p.status === 'pago' && !paidIds.current?.has(p.id))) load(); }).catch(() => { /* fica para a próxima */ });
-    }, 60_000);
+      try {
+        const list = await store.payments();
+        const paid = await Promise.all(toCheck(list).map((id) => store.payCheck(id).then((r) => r.paid, () => false))); // o aviso do Mercado Pago pode atrasar
+        if (paid.some(Boolean) || list.some((p) => p.status === 'pago' && !paidIds.current?.has(p.id))) load();
+      } catch { /* fica para a próxima */ }
+    };
+    look();
+    const t = setInterval(look, 60_000);
     return () => clearInterval(t);
   }, [charging, store, load]);
   /** Resposta a um pedido do link: { status, answer, told_at }. Banco sem a 023 só conhece o status. */

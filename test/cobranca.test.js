@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { orderMessage } from '../src/lib/crm.js';
 import { notices } from '../src/lib/notices.js';
-import { backPayment, charge, connectFail, dueCents, paymentText, payUntil, recentPayments } from '../src/lib/payments.js';
+import { backPayment, charge, connectFail, dueCents, paymentText, payUntil, recentPayments, toCheck } from '../src/lib/payments.js';
 import { acceptedOrder, myRequests, requestState } from '../src/lib/requests.js';
 
 const now = Date.parse('2026-12-26T12:00:00Z');
@@ -62,13 +62,19 @@ test('a cliente vê quanto pagar, o prazo e o pagamento recebido', () => {
   assert.match(requestState({ status: 'aceito', step: 'orcamento', due_date: '2026-12-30' }, 'Doce A').text, /Falta só combinar/); // banco sem a 026
 });
 
-test('volta da página de pagamento, com ou sem o código', () => {
+test('volta da página de pagamento', () => {
   const id = '11111111-1111-4111-8111-111111111111';
-  const search = `?cardapio=doce-a&pedido=${id}&collection_id=987&payment_id=987&status=approved&external_reference=${id}`;
-  assert.deepEqual(backPayment(search), { id, payment: '987' });
-  assert.deepEqual(backPayment(search.replaceAll('987', 'null')), { id, payment: '' });
+  const search = `?cardapio=doce-a&pedido=${id}&payment_id=null&status=approved&external_reference=22222222-2222-4222-8222-222222222222&order_id=ORD1`;
+  assert.deepEqual(backPayment(search), { id });
+  assert.equal(backPayment(`?cardapio=doce-a&pedido=${id}`), null); // só abriu o link do pedido
   assert.equal(backPayment('?cardapio=doce-a'), null);
   assert.deepEqual(myRequests('doce-a', search, { getItem: () => null }), [id]);
+});
+
+test('só pergunta ao Mercado Pago sobre o que a cliente abriu e ainda pode ter caído', () => {
+  const p = { status: 'aberto', url: 'https://x', order_id: 'a', until: '2026-12-26T11:00:00Z' };
+  assert.deepEqual(toCheck([p, p, { ...p, order_id: 'b', url: '' }, { ...p, order_id: 'c', status: 'pago' }, { ...p, order_id: 'd', until: '2026-12-20T11:00:00Z' }, { ...p, order_id: null }], now), ['a']);
+  assert.deepEqual(toCheck(null, now), []);
 });
 
 test('avisos: quem pagou, o que conferir e quem passou do prazo', () => {

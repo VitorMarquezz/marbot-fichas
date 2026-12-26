@@ -5,6 +5,9 @@
 // O aviso poderia ser falso: por isso ele só diz qual pagamento olhar, e a resposta vem do próprio Mercado Pago, com o acesso da confeitaria.
 // Nada é escrito nos logs. O arquivo não usa tipos, para os testes rodarem o mesmo código (test/pagamento.test.js).
 //
+// Usa a API de Orders, com o Checkout Pro. O endereço que recebe os avisos fica cadastrado na aplicação (Webhooks, evento Order): esta função com ?aviso=1.
+// Se um aviso não chegar, a página da cliente e o app da confeitaria também pedem a conferência (`check`).
+//
 // Ao publicar, desligue "Verify JWT": quem chama é a cliente, sem conta, e o Mercado Pago.
 // Segredos (Edge Functions → Secrets):
 //   MP_CLIENT_ID, MP_CLIENT_SECRET   da sua aplicação no Mercado Pago Developers
@@ -16,6 +19,7 @@ const DESKTOP = 'app://marbot'; // de onde o app do Windows chama
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const DAY = 86_400_000;
 const isText = (v) => typeof v === 'string' && v.length > 0 && v.length < 4096;
+const isOrder = (v) => /^[A-Z0-9]{8,60}$/.test(String(v ?? '')); // código da order no Mercado Pago
 const isNumber = (v) => /^[0-9]{1,20}$/.test(String(v ?? ''));
 /** Caminho dentro do site, para a volta. */
 const pagePath = (v) => (typeof v === 'string' && /^\/[\w./-]{0,100}$/.test(v) && !v.includes('//') ? v : '/');
@@ -49,8 +53,8 @@ function payPage(link) {
   const at = isText(link) && URL.canParse(link) ? new URL(link) : null;
   return at?.protocol === 'https:' && /(^|\.)mercadopago\.com(\.br)?$/.test(at.hostname) && link.length <= 1000 ? link : '';
 }
-/** Data como o Mercado Pago pede, no horário de Brasília. */
-const mpDate = (iso) => new Date(Date.parse(iso) - 3 * 3_600_000).toISOString().replace('Z', '-03:00');
+/** Quanto falta até o prazo, no formato que o Mercado Pago pede. */
+const validFor = (iso) => `PT${Math.max(1, Math.floor((Date.parse(iso) - Date.now()) / 60_000))}M`;
 
 /**
  * @param {Request} req
@@ -62,7 +66,7 @@ export async function handle(req, env, fetch) {
   const origin = req.headers.get('origin') || '';
   const allowed = [DESKTOP, ...sites].includes(origin);
   const query = new URL(req.url).searchParams;
-  const notice = query.get('aviso'); // o Mercado Pago avisando sobre este pagamento
+  const notice = query.has('aviso'); // o Mercado Pago avisando
   const headers = {
     'Content-Type': 'application/json',
     'Cache-Control': 'no-store',
@@ -143,7 +147,7 @@ export async function handle(req, env, fetch) {
   async function ask(org, path, body) {
     const res = await fetch(`${API}${path}`, {
       ...(body && { method: 'POST', body: JSON.stringify(body) }),
-      headers: { Authorization: `Bearer ${await access(org)}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${await access(org)}`, 'Content-Type': 'application/json', ...(body && { 'X-Idempotency-Key': crypto.randomUUID() }) },
     });
     if (res.status === 401) { await change(row(org), { broken: true }); throw fail(409, 'off'); }
     return { status: res.status, data: res.ok ? await res.json().catch(() => null) : null };
@@ -152,25 +156,24 @@ export async function handle(req, env, fetch) {
   /**
    * Pergunta ao Mercado Pago se o dinheiro caiu, na conta certa e para este pagamento. Só depois disso o banco registra e confirma a encomenda.
    * @param {string} id nosso código do pagamento
-   * @param {string} [mp] código do pagamento no Mercado Pago; sem ele, procura
+   * @param {string} order código da order no Mercado Pago
    */
-  async function settle(id, mp) {
+  async function settle(id, order) {
     const info = await rpc('pay_info', { p_id: id });
     if (!info) throw fail(404, 'not-found');
-    if (!info.live) return { paid: false }; // a confeitaria trocou de conta ou desligou: não há como perguntar
-    const { status, data } = await ask(info.org, mp ? `/v1/payments/${mp}` : `/v1/payments/search?external_reference=${id}&status=approved`);
-    if (status === 404) return { paid: false };
-    if (!data) throw fail(502, 'provider');
-    let paid = false;
-    for (const p of mp ? [data] : data.results || []) {
-      const cents = Math.round(Number(p.transaction_amount) * 100); // o valor da venda, sem os juros que a cliente paga no parcelado
-      if (p.status !== 'approved' || p.external_reference !== id || String(p.collector_id ?? p.collector?.id) !== info.account || p.currency_id !== 'BRL' || !isNumber(p.id) || !Number.isSafeInteger(cents) || cents <= 0) continue;
-      const done = await rpc('pay_done', {
-        p_id: id, p_transaction: String(p.id), p_cents: cents, p_method: p.payment_method_id === 'pix' ? 'pix' : String(p.payment_type_id || ''), p_installments: Number.isSafeInteger(p.installments) ? p.installments : 1,
-      });
-      paid ||= done === 'pago';
-    }
-    return { paid };
+    if (!info.live) return false; // a confeitaria trocou de conta ou desligou: não há como perguntar
+    const { status, data: o } = await ask(info.org, `/v1/orders/${order}`);
+    if (status === 404) return false;
+    if (!o) throw fail(502, 'provider');
+    if (o.external_reference !== id || String(o.user_id) !== info.account || (o.currency ?? o.currency_id) !== 'BRL') return false;
+    if (o.status !== 'processed' || o.status_detail !== 'accredited') return false; // só pago e inteiro
+    const cents = Math.round(Number(o.total_amount) * 100); // o valor da venda, sem os juros que a cliente paga no parcelado
+    if (!Number.isSafeInteger(cents) || cents <= 0) return false;
+    const list = o.transactions?.payments || [];
+    const how = (list.find((p) => p.status === 'processed') || list[0])?.payment_method || {};
+    return await rpc('pay_done', {
+      p_id: id, p_transaction: order, p_cents: cents, p_method: how.id === 'pix' ? 'pix' : String(how.type || ''), p_installments: Number.isSafeInteger(how.installments) ? how.installments : 1,
+    }) === 'pago';
   }
 
   /** A confeiteira autorizou no Mercado Pago e o navegador dela voltou para cá. Guarda o acesso e leva de volta ao app. */
@@ -223,40 +226,46 @@ export async function handle(req, env, fetch) {
       if (p?.status !== 'ok') throw fail(409, ['paid', 'late'].includes(p?.status) ? p.status : 'off');
       if (p.url) return { url: p.url };
       const back = `${sites.includes(origin) ? origin : sites[0]}${pagePath(path)}?cardapio=${encodeURIComponent(p.slug)}&pedido=${id}`;
-      const { data } = await ask(p.org, '/checkout/preferences', {
-        items: [{ id: 'encomenda', title: `Encomenda ${p.shop}`.trim().slice(0, 100), quantity: 1, unit_price: p.cents / 100, currency_id: 'BRL' }],
+      const value = (p.cents / 100).toFixed(2);
+      const { data } = await ask(p.org, '/v1/orders', {
+        type: 'online',
+        processing_mode: 'manual',
+        total_amount: value,
         external_reference: p.id,
-        notification_url: `${here}?aviso=${p.id}&source_news=webhooks`,
-        back_urls: { success: back, pending: back, failure: back },
-        auto_return: 'approved',
-        payment_methods: { excluded_payment_types: [{ id: 'ticket' }, { id: 'atm' }] }, // boleto demora dias para cair
-        expires: true,
-        expiration_date_to: mpDate(p.until),
+        expiration_time: validFor(p.until),
+        items: [{ external_code: 'encomenda', title: `Encomenda ${p.shop}`.trim().slice(0, 100), quantity: 1, unit_price: value }],
+        config: {
+          online: { success_url: back, pending_url: back, failure_url: back, auto_return: 'approved' },
+          payment_method: { not_allowed_types: ['ticket'] }, // boleto demora dias para cair
+        },
       });
-      const url = payPage(data?.init_point);
-      if (!url) throw fail(502, 'provider');
-      await rpc('pay_link', { p_id: p.id, p_url: url });
+      const url = payPage(data?.checkout_url);
+      if (!url || !isOrder(data.id)) throw fail(502, 'provider');
+      await rpc('pay_link', { p_id: p.id, p_url: url, p_mp: data.id });
       return { url };
     },
-    /** A cliente voltou da página de pagamento: confere na hora, sem esperar o aviso. */
-    async check({ id, payment }) {
-      if (!UUID.test(id) || (payment && !isNumber(payment))) throw fail(400, 'bad-request');
-      return settle(id, payment);
+    /** Confere na hora os pagamentos abertos de uma encomenda, sem esperar o aviso. */
+    async check({ id }) {
+      if (!UUID.test(id)) throw fail(400, 'bad-request');
+      const list = await rpc('pay_open', { p_order: id }) || [];
+      let paid = list[0]?.status === 'pago'; // o mais novo já tinha sido registrado pelo aviso
+      for (const p of list) if (p.status === 'aberto') paid = await settle(p.id, p.mp) || paid;
+      return { paid };
     },
   };
 
   if (req.method === 'OPTIONS') return new Response(null, { status: allowed ? 204 : 403, headers });
   if (req.method === 'GET' && query.has('state')) return connected();
-  if (!allowed && notice === null) return reply(403, { error: 'origin' });
+  if (!allowed && !notice) return reply(403, { error: 'origin' });
   if (req.method !== 'POST') return reply(405, { error: 'method' });
   try {
     const body = await req.json().catch(() => null);
-    if (notice !== null) {
-      if ((body?.type || query.get('type') || query.get('topic')) !== 'payment') return reply(200, {}); // outro assunto
-      const mp = String(body?.data?.id ?? query.get('data.id') ?? '');
-      if (!UUID.test(notice) || !isNumber(mp)) throw fail(400, 'bad-request');
-      await settle(notice, mp);
-      return reply(200, {}); // ainda não aprovado também é resposta: quando mudar, ele avisa de novo. Com erro, ele repete o aviso
+    if (notice) {
+      const [id, order] = [body?.data?.external_reference, body?.data?.id];
+      if (body?.type !== 'order' || !UUID.test(id)) return reply(200, {}); // outro assunto, ou o teste do painel deles
+      if (!isOrder(order)) throw fail(400, 'bad-request');
+      await settle(id, order);
+      return reply(200, {}); // ainda não pago também é resposta: quando mudar, ele avisa de novo. Com erro, ele repete o aviso
     }
     if (!body || typeof body !== 'object' || !Object.hasOwn(actions, body.action)) throw fail(400, 'bad-request');
     return reply(200, await actions[body.action](body));

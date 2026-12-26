@@ -61,13 +61,16 @@ export function paymentText(p, who) {
 export const recentPayments = (payments, now = Date.now(), days = 3) => (payments || [])
   .filter((p) => p.status === 'pago' && Date.parse(p.paid_at) > now - days * 86_400_000).sort((a, b) => b.paid_at.localeCompare(a.paid_at));
 
+/** Encomendas com a página de pagamento já aberta pela cliente e ainda sem resposta: vale perguntar ao Mercado Pago. */
+export const toCheck = (payments, now = Date.now()) => [...new Set((payments || [])
+  .filter((p) => p.status === 'aberto' && p.url && p.order_id && Date.parse(p.until) > now - 86_400_000).map((p) => p.order_id))].slice(0, 10);
+
 // ---------- a cliente ----------
-/** Códigos que o Mercado Pago põe no endereço de volta. Sem o do pagamento, o servidor procura. */
+/** Voltou da página do Mercado Pago? Ele põe os códigos dele no endereço; o que interessa é qual pedido conferir. */
 export function backPayment(search) {
   const q = new URLSearchParams(search);
-  const id = q.get('external_reference') || '';
-  const payment = q.get('payment_id') || q.get('collection_id') || '';
-  return /^[0-9a-f-]{36}$/i.test(id) ? { id, payment: /^[0-9]+$/.test(payment) ? payment : '' } : null;
+  const id = q.get('pedido') || '';
+  return q.has('external_reference') && /^[0-9a-f-]{36}$/i.test(id) ? { id } : null;
 }
 const FAIL = {
   paid: 'Não há nada para pagar neste pedido.',

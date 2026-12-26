@@ -143,6 +143,8 @@ export class CrmStore {
   }
   /** @returns {Promise<{url:string}>} página do Mercado Pago em que ela entra e autoriza */
   payConnect() { return this.pay({ action: 'connect', path: window.location.pathname }); }
+  /** Pergunta agora ao Mercado Pago se o pagamento desta encomenda caiu. */
+  payCheck(id) { return this.pay({ action: 'check', id }); }
   payDisconnect() { return this.pay({ action: 'disconnect' }); }
   /** changes: { status, answer, told_at } */
   async answerRequest(id, changes) { assertOnline(); await this.run(this.db.from('order_requests').update(changes).eq('id', id)); }

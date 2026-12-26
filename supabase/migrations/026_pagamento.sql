@@ -63,6 +63,7 @@ create table if not exists public.payments (
   paid_at timestamptz,
   created_at timestamptz not null default now()
 );
+alter table public.payments add column if not exists mp_order text not null default ''; -- o código da cobrança no Mercado Pago (API de Orders)
 create unique index if not exists payments_transaction on public.payments (transaction_id); -- o mesmo pagamento não vale para dois pedidos
 create index if not exists payments_order on public.payments (order_id);
 create index if not exists payments_org on public.payments (org_id, created_at);
@@ -134,14 +135,22 @@ begin
   return jsonb_build_object('status', 'ok', 'id', p.id, 'org', p.org_id, 'cents', p.cents, 'until', p.until, 'url', p.url, 'shop', coalesce(m.title, ''), 'slug', coalesce(m.slug, ''));
 end $$;
 
-create or replace function public.pay_link(p_id uuid, p_url text) returns void
-language sql security definer set search_path = '' as $$ update public.payments set url = left(p_url, 1000) where id = p_id and status = 'aberto' $$;
+drop function if exists public.pay_link(uuid, text);
+create or replace function public.pay_link(p_id uuid, p_url text, p_mp text) returns void
+language sql security definer set search_path = '' as $$ update public.payments set url = left(p_url, 1000), mp_order = left(p_mp, 60) where id = p_id and status = 'aberto' $$;
 
 /* A conta em que o pagamento precisa ter caído, para a função conferir. live = a confeitaria ainda usa essa conta. */
 create or replace function public.pay_info(p_id uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('org', p.org_id, 'account', p.account, 'live', exists (select 1 from public.pay_settings s where s.org_id = p.org_id and s.account = p.account))
   from public.payments p where p.id = p_id
+$$;
+
+/* Os últimos pagamentos de uma encomenda que chegaram a abrir a página do Mercado Pago, para conferir sem esperar o aviso. */
+create or replace function public.pay_open(p_order uuid) returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'mp', p.mp_order, 'status', p.status) order by p.created_at desc), '[]'::jsonb)
+  from (select * from public.payments where order_id = p_order and mp_order <> '' and created_at > now() - interval '7 days' order by created_at desc limit 5) p
 $$;
 
 /* Pagamento já conferido no Mercado Pago: registra uma vez só, anota o dinheiro na encomenda e a confirma.
@@ -178,9 +187,9 @@ begin
   update public.payments set status = 'pago', paid_cents = p_cents, transaction_id = left(p_transaction, 200), method = left(coalesce(p_method, ''), 30), installments = greatest(1, coalesce(p_installments, 1)), note = v_note, paid_at = now() where id = p.id;
   return 'pago';
 end $$;
-revoke all on function public.order_cents(public.orders), public.due_cents(public.orders, text), public.pay_start(uuid), public.pay_link(uuid, text), public.pay_info(uuid),
+revoke all on function public.order_cents(public.orders), public.due_cents(public.orders, text), public.pay_start(uuid), public.pay_link(uuid, text, text), public.pay_open(uuid), public.pay_info(uuid),
   public.pay_done(uuid, text, bigint, text, integer) from public, anon, authenticated;
-grant execute on function public.pay_start(uuid), public.pay_link(uuid, text), public.pay_info(uuid), public.pay_done(uuid, text, bigint, text, integer) to service_role;
+grant execute on function public.pay_start(uuid), public.pay_link(uuid, text, text), public.pay_open(uuid), public.pay_info(uuid), public.pay_done(uuid, text, bigint, text, integer) to service_role;
 
 -- ---------- o que já existia ----------
 -- o prazo do pagamento também não é uma mudança para "Últimas mudanças"

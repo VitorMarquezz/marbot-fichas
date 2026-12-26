@@ -48,7 +48,13 @@ function MyRequests({ ids, shop, onDrop, turn }) {
     let closed = false;
     const look = () => {
       if (document.visibilityState !== 'visible') return;
-      list.split(',').forEach((id) => read('request_status', { p_id: id }).then((s) => { if (!closed) setFound((old) => ({ ...old, [id]: s })); }, () => { /* fica para a próxima */ }));
+      list.split(',').forEach(async (id) => {
+        const show = async () => { const s = await read('request_status', { p_id: id }); if (!closed) setFound((old) => ({ ...old, [id]: s })); return s; };
+        try {
+          const s = await show();
+          if (s?.pay && (await call('pagamento', { action: 'check', id })).paid) await show(); // pagou, e o aviso ainda não chegou
+        } catch { /* fica para a próxima */ }
+      });
     };
     look();
     const t = setInterval(look, 60_000);
