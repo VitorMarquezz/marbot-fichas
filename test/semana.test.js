@@ -1,0 +1,91 @@
+// Minha semana, respostas prontas e a pasta do Drive. O Drive daqui é de mentira, na memória.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { planWeek, proposedDays, reminders, weekDays } from '../src/lib/week.js';
+import { replies } from '../src/lib/replies.js';
+import { createDrive } from '../src/lib/drive.js';
+
+const items = [{ name: 'Bolo de festa', price_cents: 18000, promo_cents: null, size: '2 kg', price_per: '', visible: true, position: 1 }, { name: 'Escondido', price_cents: 1, visible: false, position: 2 }];
+const types = (plan, type) => plan.flatMap((d) => d.items).filter((i) => i.type === type);
+
+test('a semana tem 3 carrosséis, 1 Reels e story nos 7 dias', () => {
+  const plan = planWeek({ items, orders: [], today: '2026-12-30' }); // quarta; a semana começa na segunda 28
+  assert.deepEqual(weekDays('2026-12-30')[0], '2026-12-28');
+  assert.equal(plan.length, 7);
+  assert.equal(types(plan, 'carrossel').length, 3);
+  assert.equal(types(plan, 'reels').length, 1);
+  assert.equal(types(plan, 'story').length, 7);
+  assert.ok(types(plan, 'carrossel').every((i) => i.pedido.formato === 'carrossel'));
+  assert.deepEqual(plan.filter((d) => d.produz).map((d) => d.day), ['2026-12-29', '2027-01-01']); // sem histórico: terça e sexta
+  assert.equal(types(plan, 'gravar')[0].title, 'Gravar 3 stories');
+  assert.equal(planWeek({ items, orders: [], today: '2026-12-30', prefs: { story: 'diario', dias: [3] } }).filter((d) => d.produz).length, 1);
+});
+
+test('os dias de produção saem da véspera das entregas', () => {
+  const order = (due_date) => ({ due_date, status: 'entregue', items: [] });
+  assert.deepEqual(proposedDays([order('2026-12-19'), order('2026-12-12'), order('2026-12-17')], '2026-12-30'), [3, 5]); // sábado e quinta
+});
+
+test('avisos: só o que falta e ainda vai tocar', () => {
+  const plan = planWeek({ items, orders: [], today: '2026-12-28' });
+  const now = new Date(2026, 11, 28, 12, 0);
+  const all = reminders(plan, {}, {}, now);
+  assert.ok(all.every((r) => r.at > now));
+  assert.ok(!all.some((r) => r.key === '2026-12-28:carrossel')); // 11h já passou
+  assert.ok(all.some((r) => r.key === '2026-12-28:story') && all.some((r) => r.key === '2026-12-28:falta'));
+  const done = reminders(plan, {}, { '2026-12-28:carrossel': 'feito', '2026-12-28:story': 'feito' }, now);
+  assert.ok(!done.some((r) => r.key.startsWith('2026-12-28')));
+  assert.deepEqual(reminders(plan, { avisos: false }, {}, now), []);
+});
+
+test('respostas saem do cardápio e do cadastro, sem inventar', () => {
+  const list = replies({ prazo: '3 dias' }, items);
+  const by = Object.fromEntries(list.map((r) => [r.id, r]));
+  assert.match(by.preco.text, /Bolo de festa \(2 kg\): R\$\s180,00/);
+  assert.doesNotMatch(by.preco.text, /Escondido/);
+  assert.match(by.prazo.text, /3 dias/);
+  assert.equal(by.sinal.missing, true);
+  assert.equal(by.sinal.text, '');
+});
+
+function fakeDrive(files = []) {
+  let n = 0;
+  const calls = [];
+  const request = async (path, { method = 'GET', body } = {}) => {
+    calls.push([method, decodeURIComponent(path)]);
+    const url = new URL(`https://x/files${path}`);
+    const id = url.pathname.split('/')[2];
+    let out;
+    if (method === 'GET' && !id) {
+      const value = url.searchParams.get('q').match(/value='(\w+)'/)[1];
+      out = { files: files.filter((f) => f.appProperties?.forna === value && !f.trashed) };
+    } else if (method === 'GET') out = files.find((f) => f.id === id);
+    else if (method === 'POST') { const f = { id: `f${++n}`, ...body }; files.push(f); out = f; } else {
+      const f = files.find((x) => x.id === id);
+      if (body.trashed) f.trashed = true;
+      if (url.searchParams.get('addParents')) f.parents = [url.searchParams.get('addParents')];
+      out = f;
+    }
+    return { ok: true, status: 200, json: async () => out };
+  };
+  return { drive: createDrive(request), files, calls };
+}
+
+test('a pasta é criada uma vez só e a planilha entra nela', async () => {
+  const { drive, files } = fakeDrive([{ id: 'planilha', parents: ['root'] }]);
+  await Promise.all([drive.folders(), drive.folders()]);
+  assert.equal(files.length, 4);
+  assert.equal(await drive.moveSheet('planilha'), true);
+  assert.equal(await drive.moveSheet('planilha'), false);
+});
+
+test('a limpeza apaga só foto e post com mais de 30 dias', async () => {
+  const old = '2026-01-01T00:00:00Z';
+  const fresh = '2026-12-20T00:00:00Z';
+  const { drive, files } = fakeDrive([
+    { id: 'a', createdTime: old, appProperties: { forna: 'produto' } }, { id: 'b', createdTime: fresh, appProperties: { forna: 'editada' } },
+    { id: 'c', createdTime: old, appProperties: { forna: 'raiz' } }, { id: 'planilha', createdTime: old },
+  ]);
+  assert.equal(await drive.clean(Date.parse('2026-12-26T00:00:00Z')), 1);
+  assert.deepEqual(files.filter((f) => f.trashed).map((f) => f.id), ['a']);
+});

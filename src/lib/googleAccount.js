@@ -11,10 +11,11 @@ export const AT_LOGIN = ['sheet', 'calendar'];
 
 const APIS = {
   sheet: 'https://sheets.googleapis.com/v4/spreadsheets',
-  drive: 'https://www.googleapis.com/drive/v3/files', // só para achar a planilha do app
+  drive: 'https://www.googleapis.com/drive/v3/files', // achar a planilha e cuidar da pasta Forná
+  upload: 'https://www.googleapis.com/upload/drive/v3/files', // fotos para a pasta Forná
   calendar: 'https://www.googleapis.com/calendar/v3/calendars',
 };
-const PERMISSION = { sheet: 'sheet', drive: 'sheet', calendar: 'calendar' }; // o que precisa estar autorizado
+const PERMISSION = { sheet: 'sheet', drive: 'sheet', upload: 'sheet', calendar: 'calendar' }; // o que precisa estar autorizado
 const fail = (code, message, extra) => Object.assign(new Error(message), { code, ...extra });
 const RECONNECT = 'A ligação com o Google venceu ou foi retirada. Conecte de novo para continuar.';
 const SETUP = 'Falta um ajuste no login do Google. Avise quem cuida do app.';
@@ -93,7 +94,7 @@ export function createGoogleAccount({ server, authorize, cancel, memo, fetch, on
   }
 
   /** Pedido a uma API do Google, sem deixar o caminho sair do endereço dela. */
-  async function request(service, { path = '', method = 'GET', body } = {}) {
+  async function request(service, { path = '', method = 'GET', body, type = 'application/json', binary = false } = {}) {
     const root = new URL(APIS[service]);
     const url = new URL(APIS[service] + path);
     if (url.origin !== root.origin || (url.pathname !== root.pathname && !url.pathname.startsWith(`${root.pathname}/`))) throw new Error('Endereço não permitido.');
@@ -103,13 +104,13 @@ export function createGoogleAccount({ server, authorize, cancel, memo, fetch, on
       const bearer = await token();
       if (!allowed()) throw fail('reconnect', RECONNECT); // a renovação mostrou que a permissão foi retirada
       try {
-        return await fetch(url.href, { method, headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': 'application/json' }, body });
+        return await fetch(url.href, { method, headers: { Authorization: `Bearer ${bearer}`, 'Content-Type': type }, body });
       } catch { throw fail('offline', 'Sem conexão com o Google. Verifique a internet.'); }
     };
     let res = await send();
     if (res.status === 401) { access = null; res = await send(); } // venceu antes da hora: renova uma vez
     if (res.status === 401) { access = null; memo.clear(); throw fail('reconnect', RECONNECT); }
-    return { status: res.status, body: await res.text() };
+    return { status: res.status, body: binary && res.ok ? await res.blob() : await res.text() };
   }
 
   /**

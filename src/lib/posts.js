@@ -7,7 +7,7 @@ import { toNum } from './number.js';
 
 /** Criações por mês. Quem garante é a função (`LIMITS`); aqui é só para mostrar. */
 export const MONTHLY = 60;
-export const MONTHLY_PHOTOS = 30;
+export const MONTHLY_PHOTOS = 60;
 /** Os mesmos tamanhos da função: passando disto, ela recusa. */
 export const MAX = { produto: 100, ocasiao: 60, livre: 400, foto: 1_450_000 };
 

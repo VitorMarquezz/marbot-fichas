@@ -271,3 +271,18 @@ test('o pedido sai limpo, e a legenda vai com as hashtags', () => {
   assert.match(postProblem({ error: 'plan', mensagem: 'Faz parte do Pro.' }), /Pro/);
   assert.match(postProblem({}), /ocupada/);
 });
+
+test('roteiro conta uma criação e o radar pesquisa uma vez por semana', async () => {
+  assert.equal(fn.checkRadar('texto {"temas":[{"titulo":"A","porque":"B","formato":"reels"}],"fontes":[{"titulo":"F","url":"javascript:x"}]}'), null); // sem fonte de verdade não serve
+  assert.equal(fn.weekOf(new Date('2027-01-02T12:00:00Z')), '2026-12-28');
+  assert.throws(() => fn.readScript({ quem: 'eu', semana: '2026-12-28', dias: [] }));
+  const q = async (sql, params) => (await db.query(sql, params)).rows[0].r;
+  assert.equal(await q("select public.radar_reservar('2026-12-28') as r"), true);
+  assert.equal(await q("select public.radar_reservar('2026-12-28') as r"), false); // a segunda pessoa espera
+  await db.query("select public.radar_guardar('2026-12-28', '{\"temas\":[]}', 5)");
+  assert.deepEqual(await q("select public.radar_ler('2026-12-28') as r"), { temas: [] });
+  await as(DONO, "insert into semana_marcas (chave, marca) values ('2026-12-28:story', 'feito')");
+  assert.equal((await as(OUTRA, 'select * from semana_marcas')).length, 0);
+  await as(DONO, "insert into lembretes (chave, quando, titulo) values ('k', now(), 't')");
+  assert.equal((await as(OUTRA, 'select * from lembretes')).length, 0);
+});

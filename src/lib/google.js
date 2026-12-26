@@ -111,6 +111,18 @@ const calendar = googleReady ? {
 
 /** Pedido à API do Google Sheets. @param {string} path o que vem depois de /v4/spreadsheets */
 export const sheetsRequest = (path, opts) => apiRequest('sheet', path, opts);
+/** Arquivos da pasta Forná, para o drive.js. */
+export async function driveRequest(path, { method = 'GET', body, type, upload } = {}) {
+  if (!account) throw Object.assign(new Error('Conecte sua conta Google para continuar.'), { code: 'reconnect' });
+  const r = await account.request(upload ? 'upload' : 'drive', { path, method, type, body: upload || body == null ? body : JSON.stringify(body) });
+  return { ok: r.status >= 200 && r.status < 300, status: r.status, json: async () => JSON.parse(r.body) };
+}
+/** O conteúdo de uma foto da pasta. @returns {Promise<Blob>} */
+export async function driveDownload(id) {
+  const r = await account.request('drive', { path: `/${encodeURIComponent(id)}?alt=media`, binary: true });
+  if (r.status !== 200) throw new Error('Não consegui abrir a foto no Google Drive.');
+  return r.body;
+}
 /** Leitura do Google, para achar a planilha. @param {'drive'|'sheet'} service */
 export const readGoogle = (service, path) => apiRequest(service, path);
 
