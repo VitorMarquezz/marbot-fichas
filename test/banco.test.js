@@ -838,6 +838,24 @@ test('025: taxa de entrega: a regra é a do banco', async () => {
 
 });
 
+test('025: rodar por cima da versão antiga tira distância, pagamento e WhatsApp sozinho, sem perder o resto', async () => {
+  const as = await database();
+  await as.db.exec("drop table payments, pay_settings; drop function pay_start, pay_link, pay_info, pay_done, due_cents, order_cents, owned_org; alter table orders drop column pay_until"); // como era antes do 026 novo
+  const old = fs.readFileSync(new URL('./versao-antiga-025.sql', import.meta.url), 'utf8');
+  await as(A, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-a', 'Doce A', '31900000000', true, true)");
+  await as.db.exec(old);
+  await as.db.exec("update menus set delivery_kind = 'distancia', delivery_zones = '[{\"name\":\"Centro\",\"cents\":800}]'");
+  await assert.rejects(as.db.exec(FILES.at(-1)), /Rode antes o 025/); // fora de ordem, avisa e não estraga nada
+  await as.db.exec('rollback');
+  for (let i = 0; i < 2; i++) await as.db.exec(FILES.at(-2));
+  assert.deepEqual((await as(A, 'select delivery_kind k, delivery_zones z from menus'))[0], { k: 'combinar', z: [{ name: 'Centro', cents: 800 }] });
+  const left = await as.db.query("select relname n from pg_class where relname in ('payments', 'pay_settings', 'delivery_quotes', 'whatsapp_connections') union all select proname from pg_proc where proname in ('pay_start', 'pay_done', 'due_cents', 'order_cents', 'quote_open', 'valid_fees', 'whatsapp_answer') union all select attname from pg_attribute where attname in ('pay_until', 'km', 'delivery_origin') and not attisdropped");
+  assert.deepEqual(left.rows, []);
+  assert.equal((await as(null, "select request_status('44444444-4444-4444-8444-444444444444') s"))[0].s, null);
+  await as.db.exec(FILES.at(-1));
+  assert.equal((await as(A, 'select nickname from pay_settings')).length, 0);
+});
+
 test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, e só o dono troca a conta', async () => {
   const as = await database();
   const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
@@ -845,7 +863,7 @@ test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, 
   const order = async (x = {}) => (await as(A, `insert into orders (client_id, due_date, status, items, delivery, delivery_fee, pay_until) values ($1, '2030-01-10', $2, $3, true, 10, $4) returning id`,
     [c.id, x.status || 'orcamento', x.items || '[{"name":"Bolo","qty":1.5,"price":60.1},{"name":"Vela","qty":1,"price":0}]', x.until === undefined ? new Date(Date.now() + 86400000).toISOString() : x.until]))[0].id;
   const start = (id) => server('select pay_start($1) r', [id]);
-  const done = (id, nsu, cents) => server("select pay_done($1, $2, $3, 'pix', 1, 'https://recibo') r", [id, nsu, cents]);
+  const done = (id, nsu, cents) => server("select pay_done($1, $2, $3, 'pix', 1) r", [id, nsu, cents]);
   const look = async (id) => { const [o] = await as(A, 'select status, deposit, balance_paid, pay_until from orders where id = $1', [id]); return [o.status, Number(o.deposit), o.balance_paid, !!o.pay_until]; };
   const notes = async (id) => (await as(A, 'select status, note from payments where order_id = $1 order by created_at, paid_at', [id])).map((p) => `${p.status} ${p.note}`.trim());
   const pay = async (id) => (await as(null, 'select request_status($1) s', [id]))[0].s;
@@ -853,16 +871,26 @@ test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, 
   const o = await order();
   assert.equal((await start(o)).status, 'off'); // a confeitaria ainda não ligou
   assert.equal((await pay(o)).pay, null);
-  await assert.rejects(as(A, "insert into pay_settings (handle) values ('$a b')"), /check/);
-  await as(A, "insert into pay_settings (handle) values ('doce-a')");
+  await assert.rejects(as(A, "insert into pay_settings (org_id, account, access_token, expires_at) values ($1, '1', 'x', now())", [c.org_id]), /permission denied/); // só pela função
+  assert.equal(await server('select owned_org($1) r', [A]), c.org_id);
+  await assert.rejects(as(A, 'select owned_org($1)', [A]), /permission denied/);
+  await server("insert into pay_settings (org_id, account, nickname, access_token, refresh_token, expires_at) values ($1, '555', 'DOCEA', 'cifrado', 'cifrado', now() + interval '180 days') returning part r", [c.org_id]);
+  await assert.rejects(as(A, 'select access_token from pay_settings'), /permission denied/);
+  await assert.rejects(as(A, "update pay_settings set account = '1'"), /permission denied/);
   await assert.rejects(as(null, 'select pay_start($1)', [o]), /permission denied/);
-  await assert.rejects(as(A, 'select pay_done($1, $2, 1, $3, 1, $3)', [o, 'x', '']), /permission denied/);
+  await assert.rejects(as(A, 'select pay_done($1, $2, 1, $3, 1)', [o, 'x', '']), /permission denied/);
   await assert.rejects(as(A, "update payments set status = 'pago'"), /permission denied/);
   assert.deepEqual((await pay(o)).pay, { cents: 10015, total_cents: 10015, open: true }); // 90,15 + 10 de entrega
   const p = await start(o);
-  assert.deepEqual([p.status, p.cents, p.handle], ['ok', 10015, 'doce-a']);
+  assert.deepEqual([p.status, p.cents, p.org], ['ok', 10015, c.org_id]);
   await server('select pay_link($1, $2)::text r', [p.id, 'https://pagar']);
   assert.deepEqual([(await start(o)).id, (await start(o)).url], [p.id, 'https://pagar']);
+  assert.deepEqual(await server('select pay_info($1) r', [p.id]), { org: c.org_id, account: '555', live: true });
+  await server('update pay_settings set broken = true returning part r');
+  assert.deepEqual([(await start(o)).status, (await pay(o)).pay], ['off', null]); // a autorização caiu
+  await server('update pay_settings set broken = false returning part r');
+  await as(A, "update orders set pay_until = pay_until + interval '1 hour' where id = $1", [o]);
+  assert.equal((await start(o)).url, ''); // prazo novo: o link velho já não serve
   await as(A, "update orders set delivery_fee = 20 where id = $1", [o]); // mudou o valor: link novo
   const p2 = await start(o);
   assert.deepEqual([p2.id === p.id, p2.cents, p2.url], [false, 11015, '']);
@@ -870,7 +898,7 @@ test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, 
   assert.deepEqual(await look(o), ['confirmada', 0, true, false]);
   assert.equal(await done(p2.id, 't1', 11015), 'pago'); // o aviso chega mais de uma vez
   assert.equal(await done(p.id, 't2', 10015), 'pago'); // pagou também no link velho
-  assert.deepEqual((await notes(o)).sort(), ['pago', 'pago repetido']);
+  assert.deepEqual((await notes(o)).filter((n) => n !== 'aberto').sort(), ['pago', 'pago repetido']);
   assert.deepEqual(await look(o), ['confirmada', 0, true, false]);
   assert.equal((await start(o)).status, 'off');
   assert.equal((await pay(o)), null); // não veio do cardápio, e não há mais o que pagar
@@ -910,12 +938,18 @@ test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, 
   assert.equal(await done(s.id, '', 100), 'recusado');
 
   // cada confeitaria no seu; gerente vê, mas não troca a conta; produção não vê nada
-  assert.deepEqual([(await as(B, 'select * from payments')).length, (await as(B, 'select * from pay_settings')).length], [0, 0]);
+  assert.deepEqual([(await as(B, 'select * from payments')).length, (await as(B, 'select nickname from pay_settings')).length], [0, 0]);
   await as.db.query("insert into members (org_id, user_id, role) values ($1, $2, 'gerente')", [c.org_id, B]);
-  assert.equal((await as(B, 'select * from pay_settings')).length, 1);
-  assert.equal((await as(B, "update pay_settings set handle = 'golpe' returning org_id")).length, 0);
-  await assert.rejects(as(B, "insert into pay_settings (org_id, handle) values ($1, 'golpe')", [c.org_id]), /row-level|duplicate/);
+  assert.equal((await as(B, 'select nickname from pay_settings')).length, 1);
+  assert.equal((await as(B, "update pay_settings set part = 'total' returning org_id")).length, 0);
   await as.db.exec(`update members set role = 'operador' where user_id = '${B}'`);
-  assert.deepEqual([(await as(B, 'select * from payments')).length, (await as(B, 'select * from pay_settings')).length], [0, 0]);
+  assert.deepEqual([(await as(B, 'select * from payments')).length, (await as(B, 'select nickname from pay_settings')).length], [0, 0]);
   assert.ok((await as(B, 'select * from work_orders() as w')).every((r) => !('pay_until' in r.w)));
+
+  // rodar o 025 e o 026 de novo não mexe na conta conectada nem nos pagamentos
+  const count = async () => (await as.db.query('select (select count(*) from payments) p, (select nickname from pay_settings) n')).rows[0];
+  const was = await count();
+  for (const f of FILES.slice(-2)) await as.db.exec(f);
+  assert.deepEqual(await count(), was);
+  assert.ok((await pay(less)).pay.open);
 });

@@ -108,7 +108,7 @@ Não entram no preço: tempo de trabalho, impostos, entrega e taxa de aplicativo
 Mostra os produtos por um link. Primeiro, «Montar meu cardápio» com nome e WhatsApp. Depois, «Novo produto» com foto, nome e preço. Por fim, «Colocar no ar» e «Copiar link».
 «Receber pedidos pelo link» deixa a cliente montar o pedido no link. Ele chega em «Encomendas»: «Fazer o orçamento» ou «Não vou atender». A cliente vê a resposta no link do pedido, e o app cobra o aviso até «Já avisei». Desligado, abre o WhatsApp.
 «Mudar a taxa»: entrega a combinar, fixa ou por bairro.
-«Receber pagamento»: Pix ou cartão pelo link, total ou metade, na conta da InfinitePay. «Aceitar e avisar no WhatsApp» manda o link; pagou, a encomenda se confirma sozinha. Vale 24 horas.
+«Conectar Mercado Pago»: Pix ou cartão pelo link, total ou metade, direto na conta dela. «Aceitar e avisar no WhatsApp» manda o link; pagou, a encomenda se confirma sozinha. Vale 24 horas.
 «Esconder» tira um produto do link sem apagar. «Tirar do ar» fecha o cardápio.
 No produto, «Categoria» é texto livre; as setas ao lado do nome da categoria mudam a ordem. «Está na promoção» pede o «Preço da promoção», e o preço normal aparece riscado.
 Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um tamanho», preços por tamanho.

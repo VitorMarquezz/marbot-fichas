@@ -5,7 +5,7 @@ import { requestUrl } from './requests.js';
 import { toNum } from './number.js';
 
 const HOURS = 24;
-const MIN = 100; // a InfinitePay não aceita menos de R$ 1,00
+const MIN = 100; // menos de R$ 1,00 não vale uma cobrança
 const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
 /** O que a cliente paga agora, em centavos: a metade como sinal, se a confeitaria pede e nada entrou ainda; senão, tudo o que falta. */
@@ -16,6 +16,8 @@ export function dueCents(o, part) {
   return part === 'metade' && !had && [QUOTE.id, 'confirmada'].includes(o.status) ? Math.ceil(total / 2) : Math.max(0, total - had);
 }
 
+/** A conta está conectada, ligada e valendo. */
+export const receiving = (s) => !!s?.active && !s.broken;
 export const payUntil = (now = Date.now()) => new Date(now + HOURS * 3_600_000).toISOString();
 
 /**
@@ -25,7 +27,7 @@ export const payUntil = (now = Date.now()) => new Date(now + HOURS * 3_600_000).
  * @returns {{cents:number, half:boolean, state:''|'waiting'|'late', url:string}|null}
  */
 export function charge(o, settings, menuLink, now = Date.now()) {
-  if (!settings?.active || !menuLink || o.waiting) return null;
+  if (!receiving(settings) || !menuLink || o.waiting) return null;
   const cents = dueCents(o, settings.part);
   if (cents < MIN) return null;
   const until = o.pay_until ? Date.parse(o.pay_until) : 0;
@@ -33,9 +35,15 @@ export function charge(o, settings, menuLink, now = Date.now()) {
 }
 export const menuLinkOf = (menus, site) => (menus?.[0] ? menuUrl(site, menus[0].slug) : '');
 
-/** InfiniteTag digitada com $, @ ou o endereço inteiro. */
-export const cleanHandle = (text) => String(text).trim().replace(/^https?:\/\/[^/]+\//i, '').replace(/^[$@]+/, '').replace(/\/.*$/, '');
-export const settingsProblem = (s) => (/^[\w.-]{2,60}$/.test(s.handle) ? '' : 'Confira a sua InfiniteTag. É o nome que aparece no app da InfinitePay depois do $.');
+/** O que dizer quando ela volta do Mercado Pago ou toca em Conectar e não dá certo. */
+const CONNECT = {
+  nao: 'Você não autorizou no Mercado Pago. Nada mudou. Se quiser, tente de novo.',
+  venceu: 'Demorou um pouco demais, e o pedido de conexão venceu. Toque em Conectar de novo.',
+  'signed-out': 'Entre de novo na sua conta e tente outra vez.',
+  'not-owner': 'Só o dono da confeitaria pode conectar a conta que recebe.',
+  'not-configured': 'O Mercado Pago ainda não está pronto no Forná. Fale com quem cuida do app.',
+};
+export const connectFail = (code) => CONNECT[code] || 'Não consegui conectar ao Mercado Pago agora. Tente de novo.';
 
 const NOTE = {
   atrasado: 'O pagamento caiu depois do prazo. A encomenda foi confirmada: veja se ainda dá para fazer.',
@@ -43,7 +51,7 @@ const NOTE = {
   repetido: 'Foi pago a mais, e esse valor não entrou na encomenda. Combine a devolução.',
   menor: 'O valor foi menor que o combinado. A encomenda ainda espera a sua confirmação.',
 };
-const METHOD = { pix: 'Pix', credit_card: 'cartão' };
+const METHOD = { pix: 'Pix', credit_card: 'cartão', debit_card: 'cartão', prepaid_card: 'cartão', account_money: 'saldo do Mercado Pago' };
 /** Um pagamento em palavras. */
 export function paymentText(p, who) {
   const how = METHOD[p.method] ? ` por ${METHOD[p.method]}` : '';
@@ -54,12 +62,12 @@ export const recentPayments = (payments, now = Date.now(), days = 3) => (payment
   .filter((p) => p.status === 'pago' && Date.parse(p.paid_at) > now - days * 86_400_000).sort((a, b) => b.paid_at.localeCompare(a.paid_at));
 
 // ---------- a cliente ----------
-/** Endereço de volta da página de pagamento. A InfinitePay pode juntar os códigos dela com um segundo "?". */
-export const backSearch = (search) => (search.startsWith('?') ? `?${search.slice(1).replaceAll('?', '&')}` : search);
+/** Códigos que o Mercado Pago põe no endereço de volta. Sem o do pagamento, o servidor procura. */
 export function backPayment(search) {
-  const q = new URLSearchParams(backSearch(search));
-  const [order_nsu, transaction_nsu, slug] = ['order_nsu', 'transaction_nsu', 'slug'].map((k) => q.get(k) || '');
-  return order_nsu && transaction_nsu && slug ? { order_nsu, transaction_nsu, slug, receipt_url: q.get('receipt_url') || '' } : null;
+  const q = new URLSearchParams(search);
+  const id = q.get('external_reference') || '';
+  const payment = q.get('payment_id') || q.get('collection_id') || '';
+  return /^[0-9a-f-]{36}$/i.test(id) ? { id, payment: /^[0-9]+$/.test(payment) ? payment : '' } : null;
 }
 const FAIL = {
   paid: 'Não há nada para pagar neste pedido.',

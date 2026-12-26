@@ -12,7 +12,7 @@ import { MenuMoney } from './MenuMoney.jsx';
 import MenuShow from './MenuShow.jsx';
 
 /** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Se ligar, também recebe pedidos por ele. */
-export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store, pay_settings, team }) {
+export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store, pay_settings, team, onPay }) {
   const [preview, setPreview] = useState(false);
   const [note, setNote] = useState('');
   if (!menus || !menu_items) {
@@ -93,7 +93,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
         </section>
       )}
 
-      {menu.take_orders && hasFeeRule(menu) && <MenuMoney menu={menu} pay_settings={pay_settings} team={team} readOnly={readOnly} openDrawer={openDrawer} />}
+      {menu.take_orders && hasFeeRule(menu) && <MenuMoney menu={menu} pay_settings={pay_settings} team={team} store={store} readOnly={readOnly} openDrawer={openDrawer} onPay={onPay} />}
 
       {items.length === 0 && <section className="panel browser-empty"><p>Nenhum produto ainda. Comece pelo que você mais vende.</p></section>}
       {groups.map((g, at) => (

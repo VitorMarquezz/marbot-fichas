@@ -18,7 +18,7 @@ import { readIngredients } from './lib/localParser.js';
 import { buildQuestions, fillAnswers, openQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
 import { toNum } from './lib/number.js';
 import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
-import { nameSkipped, sendUse, sheetLink, supabase } from './lib/account.js';
+import { cameFromPay, nameSkipped, sendUse, sheetLink, supabase } from './lib/account.js';
 import { context, whyOff } from './lib/assistant.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { readDrafts } from './lib/drafts.js';
@@ -67,7 +67,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [publishError, setPublishError] = useState('');
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState(loadHistory);
-  const [view, setView] = useState(() => (account || settings.demo ? 'home' : 'sheet'));
+  const [view, setView] = useState(() => (account && cameFromPay() ? 'menu' : account || settings.demo ? 'home' : 'sheet'));
   const [menuOpen, setMenuOpen] = useState(false); // menu lateral no celular
   const [slim, setSlim] = useState(() => { try { return localStorage.getItem('marbot.menu') === 'slim'; } catch { return false; } }); // menu recolhido no computador
   const [newOrder, setNewOrder] = useState(false); // tocou em "Novo" na barra do celular

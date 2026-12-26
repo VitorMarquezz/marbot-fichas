@@ -13,7 +13,7 @@ import { IconPencil, IconPlus } from './Icons.jsx';
 const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft, order_requests, answerRequest, acceptRequest, menuLink, pay_settings, whatsapp }) {
+export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft, order_requests, answerRequest, acceptRequest, menuLink, pay_settings, menus }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -59,7 +59,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
           <button className="btn primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Novo orçamento</button>
         </div>
       </div>
-      <RequestsPanel order_requests={order_requests} orders={orders} readOnly={readOnly} onAccept={(r) => openOrder(requestToOrder(r, clients))} onAnswer={answerRequest} clients={clients} onDirect={acceptRequest} settings={pay_settings} auto={!!whatsapp} menuLink={menuLink} />
+      <RequestsPanel order_requests={order_requests} orders={orders} readOnly={readOnly} onAccept={(r) => openOrder(requestToOrder(r, clients))} onAnswer={answerRequest} clients={clients} onDirect={acceptRequest} showsPrices={!!menus?.[0]?.show_prices} settings={pay_settings} menuLink={menuLink} />
       <div className="segmented stage-tabs" role="radiogroup" aria-label="Etapa">
         {COLUMNS.map((s) => (
           <button key={s.id} role="radio" aria-checked={stage === s.id} className={stage === s.id ? 'on' : ''} onClick={() => setStage(s.id)}><b>{column(s.id).length}</b>{s.plural}</button>

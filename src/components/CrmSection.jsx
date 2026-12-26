@@ -214,14 +214,15 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     return r;
   };
 
-  /** Aceitar direto, quando os preços e a taxa já são conhecidos: vira orçamento esperando o pagamento. */
+  /** Aceitar direto, quando os preços e a taxa já são conhecidos: vira orçamento esperando o pagamento ou, sem o pagamento pelo link, encomenda confirmada. */
   const acceptRequest = (r) => attempt(async () => {
-    const o = acceptedOrder(r, data.clients);
+    const ask = !!charge(cleanOrder(acceptedOrder(r, data.clients, true)), data.pay_settings, menuLink);
+    const o = acceptedOrder(r, data.clients, ask);
     const recipes = await Promise.resolve(loadRecipes?.()).catch(() => null) || [];
     o.items = o.items.map((i) => { const recipe = suggestRecipe(i.name, data.orders, recipes); return recipe ? { ...i, recipe } : i; });
     const client_id = o.client_id || (await save('clients', { id: crypto.randomUUID(), name: r.name, whatsapp: r.whatsapp, address: r.delivery ? o.address : '', birth_day: null, birth_month: null, allergies: '', preferences: '' })).id;
-    await save('orders', { ...cleanOrder(o), client_id, pay_until: payUntil() });
-    setDone({ text: `Pedido de ${r.name} aceito. Está em Orçamentos, esperando o pagamento.` });
+    await save('orders', { ...cleanOrder(o), client_id, ...(ask && { pay_until: payUntil() }) });
+    setDone({ text: `Pedido de ${r.name} aceito. Está em ${ask ? 'Orçamentos, esperando o pagamento' : 'Confirmadas'}.` });
     await answerRequest(r.id, { status: 'aceito' });
   });
 
@@ -240,6 +241,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const openCancel = (row) => setDrawer({ kind: 'cancel', row });
   const openClient = (row = {}) => setDrawer({ kind: 'client', row });
   const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
+  const setPay = (pay_settings) => { writes.current++; setData((d) => ({ ...d, pay_settings })); };
   const openDrawer = (kind, row) => setDrawer({ kind, row });
   const seen = data ? { ...data, ...withDrafts(data, drafts, refused) } : {};
   const shared = { ...seen, dropDraft: dropOne, store, readOnly, openOrder, openCancel, openClient, patchOrder };
@@ -263,7 +265,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'agenda' && <AgendaView {...shared} startDay={startDay} menuLink={menuLink} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} acceptRequest={acceptRequest} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
-          {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
+          {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} onPay={setPay} />}
           {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
@@ -284,7 +286,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {drawer?.kind === 'bill_note' && <NoteForm {...form} />}
           {drawer?.kind === 'menu' && <MenuForm {...form} />}
           {drawer?.kind === 'menu_fee' && <DeliveryFeeForm {...form} />}
-          {drawer?.kind === 'menu_pay' && <PaySettingsForm {...form} onSaved={(pay_settings) => { writes.current++; setData((d) => ({ ...d, pay_settings })); }} />}
+          {drawer?.kind === 'menu_pay' && <PaySettingsForm {...form} onSaved={setPay} />}
           {drawer?.kind === 'menu_look' && <MenuLookForm {...form} />}
           {drawer?.kind === 'menu_item' && <MenuItemForm {...form} />}
           {drawer?.kind === 'setup' && <SetupForm {...form} />}

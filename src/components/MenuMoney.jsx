@@ -1,13 +1,43 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { takePayBack } from '../lib/account.js';
 import { FEE_KINDS, feeForm, feeSummary, readFee } from '../lib/deliveryFee.js';
-import { cleanHandle, settingsProblem } from '../lib/payments.js';
+import { connectFail, receiving } from '../lib/payments.js';
 import FormDrawer from './FormDrawer.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
 /** Regras dos pedidos pelo link que envolvem dinheiro: quanto custa a entrega e se a cliente paga pelo link. */
-export function MenuMoney({ menu, pay_settings, team, readOnly, openDrawer }) {
+export function MenuMoney({ menu, pay_settings: pay, team, store, readOnly, openDrawer, onPay }) {
   const owner = !team || team.role === 'dono';
-  const on = !!pay_settings?.active;
+  const on = receiving(pay);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [away, setAway] = useState(false); // app do Windows: ela está autorizando no navegador
+  useEffect(() => { // voltou do Mercado Pago
+    const result = takePayBack();
+    if (result === 'ok' && pay) openDrawer('menu_pay', { ...pay, fresh: true });
+    else if (result) setNote(connectFail(result));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!away) return undefined;
+    const look = () => store.paySettings().then((s) => { if (s && !s.broken) { setAway(false); setNote(''); onPay(s); openDrawer('menu_pay', { ...s, fresh: true }); } }).catch(() => { /* tenta quando ela voltar de novo */ });
+    window.addEventListener('focus', look);
+    return () => window.removeEventListener('focus', look);
+  }, [away, store]); // eslint-disable-line react-hooks/exhaustive-deps
+  async function connect() {
+    setBusy(true); setNote('');
+    try {
+      const { url, settings } = await store.payConnect();
+      if (settings) { onPay(settings); openDrawer('menu_pay', { ...settings, fresh: true }); } else {
+        window.location.assign(url); // no Windows, abre no navegador e o app continua aqui
+        setAway(true); setNote('Continue na página do Mercado Pago. Depois, volte para cá.');
+      }
+    } catch (e) { setNote(e.message); }
+    setBusy(false);
+  }
+  const about = !pay ? 'A cliente paga por Pix ou cartão, o dinheiro vai direto para a sua conta do Mercado Pago, e a encomenda se confirma sozinha.'
+    : pay.broken ? 'A autorização no Mercado Pago deixou de valer. Conecte de novo para voltar a receber.'
+      : !pay.active ? 'Desligado. A conta continua conectada.'
+        : `Ligado. A cliente paga ${pay.part === 'metade' ? 'metade como sinal' : 'o total'} por Pix ou cartão.`;
   return (
     <section className="panel" aria-labelledby="menu-money-title">
       <h2 className="section-title" id="menu-money-title">Entrega e pagamento dos pedidos</h2>
@@ -16,16 +46,19 @@ export function MenuMoney({ menu, pay_settings, team, readOnly, openDrawer }) {
           <span><strong>Taxa de entrega</strong><small className="muted">{feeSummary(menu)}</small></span>
           <button className="btn small" disabled={readOnly} onClick={() => openDrawer('menu_fee', menu)}>Mudar a taxa</button>
         </li>
-        {pay_settings !== undefined && team?.role !== 'operador' && (
+        {pay !== undefined && team?.role !== 'operador' && (
           <li>
             <span>
               <strong>Pagamento pelo link</strong>
-              <small className="muted">{on ? `Ligado. A cliente paga ${pay_settings.part === 'metade' ? 'metade como sinal' : 'o total'} por Pix ou cartão, na conta $${pay_settings.handle}.` : 'Desligado. Ligue para a cliente pagar por Pix ou cartão e a encomenda se confirmar sozinha.'}{!owner && ' Só o dono pode mudar.'}</small>
+              <small className="muted">{about}{!owner && ' Só o dono pode mudar.'}</small>
             </span>
-            {owner && <button className={`btn small ${on ? '' : 'primary'}`} disabled={readOnly} onClick={() => openDrawer('menu_pay', pay_settings || {})}>{on ? 'Mudar o pagamento' : 'Receber pagamento'}</button>}
+            {owner && (pay && !pay.broken
+              ? <button className="btn small" disabled={readOnly} onClick={() => openDrawer('menu_pay', pay)}>{on ? 'Mudar o pagamento' : 'Ligar o pagamento'}</button>
+              : <button className="btn small primary" disabled={readOnly || busy} onClick={connect}>{busy ? 'Abrindo…' : 'Conectar Mercado Pago'}</button>)}
           </li>
         )}
       </ul>
+      {note && <p className="limit-note small" role="status">{note}</p>}
     </section>
   );
 }
@@ -70,28 +103,20 @@ export function DeliveryFeeForm({ row, onSave, onClose }) {
   );
 }
 
+/** `row.fresh`: acabou de conectar; falta só escolher quanto a cliente paga. */
 export function PaySettingsForm({ row, store, onSaved, onClose }) {
-  const [f, setF] = useState(() => ({ handle: row.handle || '', part: row.part || 'total', active: row.active ?? true }));
-  const patch = (x) => setF((old) => ({ ...old, ...x }));
-  async function save() {
-    const next = { ...f, handle: cleanHandle(f.handle) };
-    const problem = settingsProblem(next);
-    if (problem) throw new Error(problem);
-    onSaved(await store.savePaySettings(next));
-  }
+  const [part, setPart] = useState(row.part || 'total');
+  const [active, setActive] = useState(row.fresh || (row.active ?? true));
   return (
-    <FormDrawer title="Pagamento pelo link" onSave={save} onClose={onClose}>
-      <p className="muted small">A cliente paga por Pix ou cartão numa página da InfinitePay. O dinheiro vai direto para a sua conta de lá, e a encomenda se confirma sozinha. A taxa do cartão é descontada pela InfinitePay.</p>
-      <label className="field"><span>Qual é a sua InfiniteTag?</span><input value={f.handle} maxLength={100} onChange={(e) => patch({ handle: e.target.value })} placeholder="Ex.: $docesdaana" autoComplete="off" autoCapitalize="none" spellCheck={false} /><small>É o seu nome no app da InfinitePay, depois do $. Confira bem: é para essa conta que o dinheiro vai.</small></label>
+    <FormDrawer title={row.fresh ? 'Mercado Pago conectado' : 'Pagamento pelo link'} onSave={async () => onSaved(await store.savePaySettings({ part, active }))} onClose={onClose}
+      onRemove={row.fresh ? undefined : async () => { await store.payDisconnect(); onSaved(null); }} removeLabel="Desconectar" removeText="Desconectar o Mercado Pago? Os links que você já enviou deixam de confirmar a encomenda sozinhos.">
+      <p className="muted small">{row.nickname ? `O dinheiro vai direto para a sua conta ${row.nickname}, no Mercado Pago.` : 'O dinheiro vai direto para a sua conta do Mercado Pago.'} Ele desconta a taxa dele de cada pagamento, e você escolhe lá em quantos dias quer receber.</p>
       <fieldset className="choices">
         <legend>Quanto a cliente paga para confirmar?</legend>
-        <Choice name="pay-part" checked={f.part === 'total'} onChange={() => patch({ part: 'total' })} title="O total" />
-        <Choice name="pay-part" checked={f.part === 'metade'} onChange={() => patch({ part: 'metade' })} title="Metade, como sinal">O resto você cobra depois, pelo link ou na entrega.</Choice>
+        <Choice name="pay-part" checked={part === 'total'} onChange={() => setPart('total')} title="O total" />
+        <Choice name="pay-part" checked={part === 'metade'} onChange={() => setPart('metade')} title="Metade, como sinal">O resto você cobra depois, pelo link ou na entrega.</Choice>
       </fieldset>
-      <div className="limit-note small">
-        <strong>Antes do primeiro pedido,</strong> ligue o Checkout Integrado no app da InfinitePay: Vendas, Seu negócio, Checkout, Configurações. Sem isso, a página de pagamento não abre.
-      </div>
-      <label className="toggle"><input type="checkbox" checked={f.active} onChange={(e) => patch({ active: e.target.checked })} /><span>Receber pagamento pelo link</span></label>
+      {!row.fresh && <label className="toggle"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /><span>Receber pagamento pelo link</span></label>}
     </FormDrawer>
   );
 }

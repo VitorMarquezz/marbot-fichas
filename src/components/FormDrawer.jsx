@@ -12,7 +12,7 @@ let opener = null; // botão que abriu o painel; continua o mesmo quando um pain
  * `keep={false}` fecha direto (painel que só confirma algo). onSave pode devolver false para continuar aberto.
  * `question` troca o rodapé por uma pergunta: ({ run, busy }) => elemento.
  */
-export default function FormDrawer({ title, children, onSave, onRemove, removeText, onClose, saveText = 'Salvar', closeText = 'Cancelar', saveDisabled = false, dirty, keep = true, question = null }) {
+export default function FormDrawer({ title, children, onSave, onRemove, removeText, removeLabel = 'Excluir', onClose, saveText = 'Salvar', closeText = 'Cancelar', saveDisabled = false, dirty, keep = true, question = null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(false);
@@ -82,12 +82,12 @@ export default function FormDrawer({ title, children, onSave, onRemove, removeTe
           onKeyDown={(e) => { if (e.key === 'Enter' && e.target.getAttribute('aria-expanded') === 'true') edited(); }}
         >
           {children}
-          {onRemove && !confirm && <button type="button" className="btn text danger-text" onClick={() => setConfirm(true)}>Excluir</button>}
+          {onRemove && !confirm && <button type="button" className="btn text danger-text" onClick={() => setConfirm(true)}>{removeLabel}</button>}
           {onRemove && confirm && (
             <div className="confirm-del" ref={intoView} role="group" aria-label="Confirmar exclusão">
               <span className="small">{removeText}</span>
               <button type="button" className="btn small ghost" onClick={() => setConfirm(false)} disabled={busy} autoFocus>Não</button>
-              <button type="button" className="btn small danger" onClick={() => run(onRemove)} disabled={busy}>Excluir</button>
+              <button type="button" className="btn small danger" onClick={() => run(onRemove)} disabled={busy}>{removeLabel}</button>
             </div>
           )}
         </div>

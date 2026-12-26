@@ -13,6 +13,13 @@ const OWNER = 'marbot.account'; // de quem são os dados guardados neste aparelh
 const hash = new URLSearchParams(typeof window !== 'undefined' ? window.location.hash.slice(1) : '');
 export const linkError = hash.get('error_code') ? 'Este link venceu ou já foi usado.' : '';
 
+// volta da página em que a pessoa autoriza o Mercado Pago (função pagamento): ok, nao, venceu ou erro
+let payBack = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('mercadopago') || '';
+if (payBack) window.history.replaceState(null, '', window.location.pathname);
+export const cameFromPay = () => !!payBack;
+/** O resultado, uma vez só. */
+export const takePayBack = () => { const r = payBack; payBack = ''; return r; };
+
 export const accountsOn = !!(url && key);
 export const supabase = accountsOn
   ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: SESSION } })

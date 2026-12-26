@@ -2,12 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { orderMessage } from '../src/lib/crm.js';
 import { notices } from '../src/lib/notices.js';
-import { backPayment, backSearch, charge, cleanHandle, dueCents, paymentText, payUntil, recentPayments, settingsProblem } from '../src/lib/payments.js';
+import { backPayment, charge, connectFail, dueCents, paymentText, payUntil, recentPayments } from '../src/lib/payments.js';
 import { acceptedOrder, myRequests, requestState } from '../src/lib/requests.js';
 
 const now = Date.parse('2026-12-26T12:00:00Z');
 const base = { id: 'o', status: 'orcamento', due_date: '2026-12-30', due_time: null, items: [{ name: 'Bolo', qty: 1.5, price: 60.1 }], delivery: true, delivery_fee: 10, deposit: 0, balance_paid: false };
-const total = { active: true, part: 'total', handle: 'doce-a' };
+const total = { active: true, part: 'total', broken: false };
 const link = 'https://site/?cardapio=doce-a';
 
 test('quanto cobrar: o mesmo que o banco calcula (test 026)', () => {
@@ -23,6 +23,7 @@ test('quanto cobrar: o mesmo que o banco calcula (test 026)', () => {
 test('cobrança: só com tudo ligado, e sabe se o prazo passou', () => {
   assert.equal(charge(base, null, link, now), null);
   assert.equal(charge(base, { ...total, active: false }, link, now), null);
+  assert.equal(charge(base, { ...total, broken: true }, link, now), null); // a autorização caiu
   assert.equal(charge(base, total, '', now), null);
   assert.equal(charge({ ...base, items: [{ name: 'Bala', qty: 1, price: 0.5 }], delivery: false }, total, link, now), null); // menos de R$ 1
   assert.deepEqual(charge(base, total, link, now), { cents: 10015, half: false, state: '', url: `${link}&pedido=o` });
@@ -43,11 +44,10 @@ test('mensagem com o link para pagar; sem cobrança, continua como era', () => {
   assert.match(orderMessage({ ...base, status: 'pronta' }, 'Ana', { ...pay, half: false }).text, /Falta pagar R\$ 50,08\. Pode ser por Pix/);
 });
 
-test('InfiniteTag: aceita com $, @ ou o endereço inteiro', () => {
-  for (const t of ['$doce-a', ' @doce-a ', 'https://infinitepay.io/doce-a', 'doce-a']) assert.equal(cleanHandle(t), 'doce-a', t);
-  assert.equal(settingsProblem({ handle: 'doce-a' }), '');
-  assert.match(settingsProblem({ handle: 'doce a' }), /InfiniteTag/);
-  assert.match(settingsProblem({ handle: '' }), /InfiniteTag/);
+test('conectar que não deu certo tem um motivo em palavras', () => {
+  assert.match(connectFail('nao'), /não autorizou/);
+  assert.match(connectFail('not-owner'), /Só o dono/);
+  assert.match(connectFail('qualquer'), /Tente de novo/);
 });
 
 test('a cliente vê quanto pagar, o prazo e o pagamento recebido', () => {
@@ -62,12 +62,13 @@ test('a cliente vê quanto pagar, o prazo e o pagamento recebido', () => {
   assert.match(requestState({ status: 'aceito', step: 'orcamento', due_date: '2026-12-30' }, 'Doce A').text, /Falta só combinar/); // banco sem a 026
 });
 
-test('volta da página de pagamento, mesmo com um segundo "?" no endereço', () => {
+test('volta da página de pagamento, com ou sem o código', () => {
   const id = '11111111-1111-4111-8111-111111111111';
-  const search = `?cardapio=doce-a&pedido=${id}?receipt_url=https%3A%2F%2Fr&order_nsu=${id}&slug=abc&capture_method=pix&transaction_nsu=t1`;
-  assert.deepEqual(backPayment(search), { order_nsu: id, transaction_nsu: 't1', slug: 'abc', receipt_url: 'https://r' });
+  const search = `?cardapio=doce-a&pedido=${id}&collection_id=987&payment_id=987&status=approved&external_reference=${id}`;
+  assert.deepEqual(backPayment(search), { id, payment: '987' });
+  assert.deepEqual(backPayment(search.replaceAll('987', 'null')), { id, payment: '' });
   assert.equal(backPayment('?cardapio=doce-a'), null);
-  assert.deepEqual(myRequests('doce-a', backSearch(search), { getItem: () => null }), [id]);
+  assert.deepEqual(myRequests('doce-a', search, { getItem: () => null }), [id]);
 });
 
 test('avisos: quem pagou, o que conferir e quem passou do prazo', () => {
@@ -80,9 +81,9 @@ test('avisos: quem pagou, o que conferir e quem passou do prazo', () => {
   assert.deepEqual(list.map((n) => [n.kind, n.text.split('.')[0]]), [['pagamentos', 'Ana pagou R$\u00a050,08 por Pix'], ['pagamentos', 'Ana não pagou no prazo']]);
 });
 
-test('aceitar direto: vira orçamento com o código do pedido', () => {
+test('aceitar direto, cobrando pelo link: vira orçamento com o código do pedido', () => {
   const r = { id: 'r', name: 'Ana', whatsapp: '31900000001', due_date: '2026-12-30', due_time: '15:00:00', delivery: false, address: '', zone: '', fee_cents: null, notes: 'x', items: [{ name: 'Bolo', size: 'P', qty: 1, price_cents: 8000, price_per: '' }] };
-  const o = acceptedOrder(r, []);
+  const o = acceptedOrder(r, [], true);
   assert.deepEqual([o.id, o.status, o.channel, o.items], ['r', 'orcamento', 'cardapio', [{ name: 'Bolo (P)', qty: 1, price: 80 }]]);
   assert.ok(!('guest' in o) && !('request' in o) && !('new_id' in o));
 });

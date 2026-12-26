@@ -1,15 +1,27 @@
--- Fornada 026: pagamento pelo link do pedido (Pix ou cartão, pela InfinitePay) e confirmação automática da encomenda.
+-- Fornada 026: pagamento pelo link do pedido (Pix ou cartão, pelo Mercado Pago) e confirmação automática da encomenda.
 -- Rode depois do 025: cole tudo no SQL Editor do Supabase e clique em Run. Pode rodar de novo sem perder dados.
 -- O dinheiro vai direto para a conta da confeitaria: aqui ficam só o valor, a situação e o código do pagamento, nunca dados de cartão.
--- Quem conversa com a InfinitePay é a função `pagamento`. Se rodar o 016, o 022, o 023 ou o 024 de novo, rode este logo depois.
+-- Quem conversa com o Mercado Pago é a função `pagamento`. Se rodar o 016, o 022, o 023 ou o 024 de novo, rode este logo depois.
 begin;
 
+do $$ begin
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'pay_settings' and column_name = 'handle') then
+    raise exception 'Rode antes o 025_taxa_de_entrega.sql novo: ele tira a versão antiga do pagamento.';
+  end if;
+end $$;
+
 -- ---------- quem recebe ----------
+-- a linha só existe depois que o dono conecta a conta; quem cria e apaga é a função
 create table if not exists public.pay_settings (
-  org_id uuid primary key default public.default_org() references public.organizations (id) on delete cascade,
-  handle text not null check (handle ~ '^[A-Za-z0-9._-]{2,60}$'), -- a InfiniteTag, sem o $
+  org_id uuid primary key references public.organizations (id) on delete cascade,
   part text not null default 'total' check (part in ('total', 'metade')),
   active boolean not null default true,
+  account text not null check (account ~ '^[0-9]{1,20}$'), -- número da conta no Mercado Pago
+  nickname text not null default '',
+  access_token text not null, -- cifrado pela função; nunca sai para o app
+  refresh_token text not null default '', -- idem
+  expires_at timestamptz not null,
+  broken boolean not null default false, -- a autorização caiu: precisa conectar de novo
   updated_at timestamptz not null default now()
 );
 alter table public.pay_settings enable row level security;
@@ -17,35 +29,41 @@ drop trigger if exists touch on public.pay_settings;
 create trigger touch before update on public.pay_settings for each row execute function public.touch();
 drop policy if exists "ver" on public.pay_settings;
 create policy "ver" on public.pay_settings for select to authenticated using (org_id in (select public.my_orgs(array['dono', 'gerente', 'financeiro'])));
--- trocar a conta muda para onde vai o dinheiro: só o dono
-drop policy if exists "criar" on public.pay_settings;
-create policy "criar" on public.pay_settings for insert to authenticated with check (org_id in (select public.my_orgs(array['dono'])));
 drop policy if exists "mudar" on public.pay_settings;
 create policy "mudar" on public.pay_settings for update to authenticated using (org_id in (select public.my_orgs(array['dono']))) with check (org_id in (select public.my_orgs(array['dono'])));
-revoke all on public.pay_settings from public, anon, authenticated;
-grant select, insert, update on public.pay_settings to authenticated;
+revoke all on public.pay_settings from public, anon, authenticated, service_role;
+grant select (org_id, part, active, nickname, broken), update (part, active) on public.pay_settings to authenticated; -- o app não alcança os acessos
+grant select, insert, update, delete on public.pay_settings to service_role;
+
+/* Confeitaria de que a pessoa é dona, para a função conferir quem está conectando. */
+create or replace function public.owned_org(p_user uuid) returns uuid
+language sql stable security definer set search_path = '' as $$
+  select org_id from public.members where user_id = p_user and role = 'dono' order by created_at, org_id limit 1
+$$;
+revoke all on function public.owned_org(uuid) from public, anon, authenticated;
+grant execute on function public.owned_org(uuid) to service_role;
 
 -- até quando a cliente pode pagar pelo link; vazio = não foi pedido pagamento
 alter table public.orders add column if not exists pay_until timestamptz;
 
 create table if not exists public.payments (
-  id uuid primary key default gen_random_uuid(), -- vai para a InfinitePay como order_nsu
+  id uuid primary key default gen_random_uuid(), -- vai para o Mercado Pago como external_reference
   org_id uuid not null references public.organizations (id) on delete cascade,
   order_id uuid references public.orders (id) on delete set null,
   cents bigint not null check (cents between 100 and 99999999),
-  handle text not null, -- a conta que valia quando o link nasceu
+  account text not null, -- a conta que valia quando o link nasceu
+  until timestamptz not null, -- até quando o link vale
   status text not null default 'aberto' check (status in ('aberto', 'pago')),
   url text not null default '',
   paid_cents bigint,
-  transaction_nsu text,
-  method text not null default '', -- pix ou credit_card
+  transaction_id text, -- o código do pagamento no Mercado Pago
+  method text not null default '', -- pix, credit_card, debit_card, account_money…
   installments integer not null default 1,
-  receipt_url text not null default '',
   note text not null default '' check (note in ('', 'atrasado', 'cancelada', 'repetido', 'menor')), -- o que a confeiteira precisa conferir
   paid_at timestamptz,
   created_at timestamptz not null default now()
 );
-create unique index if not exists payments_transaction on public.payments (transaction_nsu); -- o mesmo pagamento não vale para dois pedidos
+create unique index if not exists payments_transaction on public.payments (transaction_id); -- o mesmo pagamento não vale para dois pedidos
 create index if not exists payments_order on public.payments (order_id);
 create index if not exists payments_org on public.payments (org_id, created_at);
 alter table public.payments enable row level security;
@@ -82,7 +100,7 @@ language sql stable security definer set search_path = '' as $$
     'answer', case when r.status = 'recusado' then r.answer else '' end,
     'due_date', coalesce(o.due_date, r.due_date),
     'step', coalesce(o.status, ''),
-    'pay', case when o.pay_until is not null and s.active and public.due_cents(o, s.part) >= 100 then jsonb_build_object(
+    'pay', case when o.pay_until is not null and s.active and not s.broken and public.due_cents(o, s.part) >= 100 then jsonb_build_object(
       'cents', public.due_cents(o, s.part), 'total_cents', public.order_cents(o), 'open', o.pay_until > now()) end,
     'paid', exists (select 1 from public.payments p where p.order_id = o.id and p.status = 'pago')
   )
@@ -96,36 +114,39 @@ revoke all on function public.request_status(uuid) from public, anon, authentica
 grant execute on function public.request_status(uuid) to anon, authenticated;
 
 -- ---------- só a função `pagamento` ----------
-/* A cliente tocou em Pagar. O valor é calculado agora, no banco. Mesmo valor e mesma conta: usa o link que já existe. */
+/* A cliente tocou em Pagar. O valor é calculado agora, no banco. Mesmo valor, prazo e conta: usa o link que já existe. */
 create or replace function public.pay_start(p_order uuid) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare o public.orders; s public.pay_settings; m public.menus; p public.payments; v_cents bigint;
 begin
   select * into o from public.orders where id = p_order and deleted_at is null and pay_until is not null for update;
-  select * into s from public.pay_settings where org_id = o.org_id and active;
+  select * into s from public.pay_settings where org_id = o.org_id and active and not broken;
   if o.id is null or s.org_id is null then return jsonb_build_object('status', 'off'); end if;
   v_cents := public.due_cents(o, s.part);
   if v_cents < 100 then return jsonb_build_object('status', 'paid'); end if;
   if o.pay_until <= now() then return jsonb_build_object('status', 'late'); end if;
   select * into m from public.menus where org_id = o.org_id order by created_at limit 1;
-  select * into p from public.payments where order_id = o.id and status = 'aberto' and cents = v_cents and handle = s.handle order by created_at desc limit 1;
+  select * into p from public.payments where order_id = o.id and status = 'aberto' and cents = v_cents and account = s.account and until = o.pay_until order by created_at desc limit 1;
   if p.id is null then
     if (select count(*) from public.payments where order_id = o.id) >= 30 then return jsonb_build_object('status', 'off'); end if;
-    insert into public.payments (org_id, order_id, cents, handle) values (o.org_id, o.id, v_cents, s.handle) returning * into p;
+    insert into public.payments (org_id, order_id, cents, account, until) values (o.org_id, o.id, v_cents, s.account, o.pay_until) returning * into p;
   end if;
-  return jsonb_build_object('status', 'ok', 'id', p.id, 'cents', p.cents, 'handle', p.handle, 'url', p.url, 'shop', coalesce(m.title, ''), 'slug', coalesce(m.slug, ''));
+  return jsonb_build_object('status', 'ok', 'id', p.id, 'org', p.org_id, 'cents', p.cents, 'until', p.until, 'url', p.url, 'shop', coalesce(m.title, ''), 'slug', coalesce(m.slug, ''));
 end $$;
 
 create or replace function public.pay_link(p_id uuid, p_url text) returns void
 language sql security definer set search_path = '' as $$ update public.payments set url = left(p_url, 1000) where id = p_id and status = 'aberto' $$;
 
-/* A conta em que o pagamento precisa ter caído, para a função conferir. */
+/* A conta em que o pagamento precisa ter caído, para a função conferir. live = a confeitaria ainda usa essa conta. */
 create or replace function public.pay_info(p_id uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$ select jsonb_build_object('handle', handle, 'cents', cents, 'order', order_id) from public.payments where id = p_id $$;
+language sql stable security definer set search_path = '' as $$
+  select jsonb_build_object('org', p.org_id, 'account', p.account, 'live', exists (select 1 from public.pay_settings s where s.org_id = p.org_id and s.account = p.account))
+  from public.payments p where p.id = p_id
+$$;
 
-/* Pagamento já conferido na InfinitePay: registra uma vez só, anota o dinheiro na encomenda e a confirma.
+/* Pagamento já conferido no Mercado Pago: registra uma vez só, anota o dinheiro na encomenda e a confirma.
    Dinheiro que entrou nunca é ignorado: se algo não bate, fica registrado com o motivo, para a confeiteira ver. */
-create or replace function public.pay_done(p_id uuid, p_transaction text, p_cents bigint, p_method text, p_installments integer, p_receipt text) returns text
+create or replace function public.pay_done(p_id uuid, p_transaction text, p_cents bigint, p_method text, p_installments integer) returns text
 language plpgsql security definer set search_path = '' as $$
 declare p public.payments; o public.orders; v_total bigint; v_had bigint; v_note text := ''; v_today date := (now() at time zone 'America/Sao_Paulo')::date;
 begin
@@ -133,9 +154,9 @@ begin
   select * into o from public.orders where id = (select order_id from public.payments where id = p_id) for update; -- a mesma ordem de pay_start, para um não travar o outro
   select * into p from public.payments where id = p_id for update;
   if p.id is null then return 'recusado'; end if;
-  if exists (select 1 from public.payments where transaction_nsu = p_transaction) then return 'pago'; end if; -- o mesmo aviso de novo
+  if exists (select 1 from public.payments where transaction_id = p_transaction) then return 'pago'; end if; -- o mesmo aviso de novo
   if p.status = 'pago' then -- pagou duas vezes no mesmo link
-    insert into public.payments (org_id, order_id, cents, handle) values (p.org_id, p.order_id, p.cents, p.handle) returning * into p;
+    insert into public.payments (org_id, order_id, cents, account, until) values (p.org_id, p.order_id, p.cents, p.account, p.until) returning * into p;
   end if;
   if o.id is not null then
     v_total := coalesce(public.order_cents(o), 0);
@@ -154,13 +175,12 @@ begin
     end if;
   else v_note := 'cancelada';
   end if;
-  update public.payments set status = 'pago', paid_cents = p_cents, transaction_nsu = left(p_transaction, 200), method = left(coalesce(p_method, ''), 30), installments = greatest(1, coalesce(p_installments, 1)),
-    receipt_url = case when p_receipt like 'https://%' then left(p_receipt, 500) else '' end, note = v_note, paid_at = now() where id = p.id;
+  update public.payments set status = 'pago', paid_cents = p_cents, transaction_id = left(p_transaction, 200), method = left(coalesce(p_method, ''), 30), installments = greatest(1, coalesce(p_installments, 1)), note = v_note, paid_at = now() where id = p.id;
   return 'pago';
 end $$;
 revoke all on function public.order_cents(public.orders), public.due_cents(public.orders, text), public.pay_start(uuid), public.pay_link(uuid, text), public.pay_info(uuid),
-  public.pay_done(uuid, text, bigint, text, integer, text) from public, anon, authenticated;
-grant execute on function public.pay_start(uuid), public.pay_link(uuid, text), public.pay_info(uuid), public.pay_done(uuid, text, bigint, text, integer, text) to service_role;
+  public.pay_done(uuid, text, bigint, text, integer) from public, anon, authenticated;
+grant execute on function public.pay_start(uuid), public.pay_link(uuid, text), public.pay_info(uuid), public.pay_done(uuid, text, bigint, text, integer) to service_role;
 
 -- ---------- o que já existia ----------
 -- o prazo do pagamento também não é uma mudança para "Últimas mudanças"

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { menuUrl, requestedMenu } from '../lib/menu.js';
 import { lookOf, menuColors } from '../lib/menuLook.js';
-import { backPayment, backSearch, payFail } from '../lib/payments.js';
+import { backPayment, payFail } from '../lib/payments.js';
 import { dropRequest, keepRequest, myRequests, requestState, requestUrl } from '../lib/requests.js';
 import { IconX } from './Icons.jsx';
 import MenuShow from './MenuShow.jsx';
@@ -67,7 +67,7 @@ function MyRequests({ ids, shop, onDrop, turn }) {
           <div key={id} className={s.good ? 'good' : ''}>
             <div><small>Seu pedido</small><strong>{s.title}</strong><p>{s.text}</p>
               {s.pay && <button type="button" className="menu-cta" disabled={!!paying.id} onClick={() => pay(id)}>{paying.id === id ? 'Abrindo…' : `Pagar ${(s.pay / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`}</button>}
-              {s.pay && <small>Você paga numa página da InfinitePay. O Forná não vê os dados do seu cartão.</small>}
+              {s.pay && <small>Você paga na página do Mercado Pago. O Forná não vê os dados do seu cartão.</small>}
               {paying.of === id && <p role="alert">{paying.error}</p>}
             </div>
             {s.over && <button type="button" onClick={() => onDrop(id)} aria-label="Fechar este aviso"><IconX width={18} height={18} /></button>}
@@ -83,8 +83,8 @@ export default function MenuPage() {
   const [menu, setMenu] = useState(undefined); // undefined = carregando; null = fora do ar
   const [failed, setFailed] = useState(false);
   const [turn, setTurn] = useState(0);
-  const [slug] = useState(() => requestedMenu(backSearch(window.location.search)));
-  const [mine, setMine] = useState(() => myRequests(slug, backSearch(window.location.search)));
+  const [slug] = useState(() => requestedMenu(window.location.search));
+  const [mine, setMine] = useState(() => myRequests(slug, window.location.search));
   const [back] = useState(() => backPayment(window.location.search)); // voltou da página de pagamento
   const [paid, setPaid] = useState(back ? 'wait' : '');
 
@@ -100,7 +100,7 @@ export default function MenuPage() {
 
   useEffect(() => {
     if (!back) return;
-    const q = new URLSearchParams(backSearch(window.location.search));
+    const q = new URLSearchParams(window.location.search);
     window.history.replaceState(null, '', `${window.location.pathname}?cardapio=${encodeURIComponent(slug)}${q.get('pedido') ? `&pedido=${encodeURIComponent(q.get('pedido'))}` : ''}`); // os códigos do pagamento não ficam no endereço
     call('pagamento', { action: 'check', ...back }).then((r) => setPaid(r.paid ? 'yes' : 'later'), () => setPaid('later'));
   }, [back, slug]);
@@ -126,7 +126,7 @@ export default function MenuPage() {
       <MyRequests ids={mine} shop={menu?.title || 'a confeitaria'} onDrop={drop} turn={paid} />
     </>
   );
-  if (menu) return <main><MenuShow menu={menu} photoBase={url} page notice={notice} onSend={send} onQuote={(address) => quote(slug, address)} /></main>;
+  if (menu) return <main><MenuShow menu={menu} photoBase={url} page notice={notice} onSend={send} /></main>;
   return (
     <main className="login-page">
       {failed && <div className="menu-page-note"><p>Não consegui abrir o cardápio. Confira a internet.</p><button className="btn" onClick={() => setTurn(turn + 1)}>Tentar de novo</button></div>}

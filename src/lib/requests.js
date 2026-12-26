@@ -104,17 +104,16 @@ export function requestToOrder(r, clients) {
     items: r.items.map((i) => ({ name: requestItemName(i), qty: i.qty, price: i.price_cents ? i.price_cents / 100 : null })),
   };
 }
-/** Todos os preços e a taxa já são conhecidos: dá para aceitar e cobrar direto, sem abrir o orçamento. */
+/** Todos os preços e a taxa já são conhecidos: dá para aceitar direto, sem abrir o orçamento. */
 export const allPriced = (r) => r.items.every((i) => i.price_cents > 0) && (!r.delivery || (r.fee_cents ?? null) !== null);
 export const requestCents = (r) => r.items.reduce((a, i) => a + (i.price_cents || 0) * i.qty, 0) + (r.fee_cents || 0);
-/** A encomenda como vai ficar ao aceitar, no formato do formulário. */
-export const acceptedOrder = (r, clients) => { const { new_id, request, guest, ...o } = requestToOrder(r, clients); return { ...o, id: r.id, status: 'orcamento', deposit: '', balance_paid: false }; };
+/** A encomenda como vai ficar ao aceitar, no formato do formulário. Cobrando pelo link, ela só se confirma quando o pagamento cai. */
+export const acceptedOrder = (r, clients, charging = false) => { const { new_id, request, guest, ...o } = requestToOrder(r, clients); return { ...o, id: r.id, status: charging ? 'orcamento' : 'confirmada', deposit: '', balance_paid: false }; };
 export const refuseText = (r) => `Olá, ${r.name}! Recebi o seu pedido para ${br(r.due_date)}, mas infelizmente não vou conseguir atender desta vez. Quer combinar outra data?`;
 
 /** Já respondidos, mas a cliente ainda não foi avisada. Ficam na tela até a confeiteira dizer que avisou. */
 export const untoldRequests = (requests, orders) => (requests || []).filter((r) => r.told_at === null && (r.status !== 'novo' || orders.some((o) => o.id === r.id))).sort((a, b) => a.created_at.localeCompare(b.created_at));
-/** Mensagem para a cliente: a recusa que a confeiteira escreveu ou a encomenda como está agora. */
-/** `pay` = cobrança pedida (veja charge, em payments.js). */
+/** Mensagem para a cliente: a recusa que a confeiteira escreveu ou a encomenda como está agora. `pay` = cobrança pedida (veja charge, em payments.js). */
 export function answerText(r, orders, pay = null) {
   if (r.status === 'recusado') return r.answer || refuseText(r);
   const o = orders.find((x) => x.id === r.id);
