@@ -4,8 +4,13 @@ import { cancelGoogle, isDesktop } from '../lib/google.js';
 import logo from '../assets/logo.svg';
 import { IconAlert, IconGoogle } from './Icons.jsx';
 
-/** Entrada: uma opção só, que entra na conta ou cria uma no primeiro acesso. */
-export default function LoginPage({ notice, onEnter, onEntered, onDemo }) {
+/** Entrada sozinha na tela: no app instalado, no Windows e sem internet. No site, o cartão fica na página de apresentação (Landing.jsx). */
+export default function LoginPage(props) {
+  return <main className="login-page"><LoginCard {...props} /></main>;
+}
+
+/** Uma opção só, que entra na conta ou cria uma no primeiro acesso. */
+export function LoginCard({ title = 'Entre no Forná', notice, onEnter, onEntered, onDemo }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(notice || linkError);
 
@@ -23,32 +28,30 @@ export default function LoginPage({ notice, onEnter, onEntered, onDemo }) {
   }
 
   return (
-    <main className="login-page">
-      <section className="panel login-card">
-        <div className="login-brand"><img src={logo} alt="" /><span>Forná</span></div>
-        {loginReady ? (
-          <>
-            <h1 className="display">Entre no Forná</h1>
-            <p className="muted">Seus clientes, encomendas, agenda e receitas, no computador e no celular.</p>
-            {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
-            {busy && isDesktop ? (
-              <div className="login-wait" role="status">
-                <p><span className="spinner" aria-hidden="true" /> Continue no navegador. Depois, volte para cá.</p>
-                <button className="btn ghost" onClick={cancelGoogle}>Cancelar</button>
-              </div>
-            ) : (
-              <button className="btn login-google" disabled={busy} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
-            )}
-            <p className="muted small">Primeira vez aqui? A sua conta é criada na hora. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
-          </>
-        ) : (
-          <>
-            <h1 className="display">Falta ligar o login</h1>
-            <p className="muted">O passo a passo está no LEIAME, em “Contas, clientes e encomendas”. Enquanto isso, dá para ver o app com dados de exemplo.</p>
-          </>
-        )}
-        <button className="btn text login-demo" disabled={busy} onClick={onDemo}>Só quero ver um exemplo, sem conta</button>
-      </section>
-    </main>
+    <section className="panel login-card">
+      <div className="login-brand"><img src={logo} alt="" /><span>Forná</span></div>
+      {loginReady ? (
+        <>
+          <h1 className="display">{title}</h1>
+          <p className="muted">Seus clientes, encomendas, agenda e receitas, no computador e no celular.</p>
+          {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
+          {busy && isDesktop ? (
+            <div className="login-wait" role="status">
+              <p><span className="spinner" aria-hidden="true" /> Continue no navegador. Depois, volte para cá.</p>
+              <button className="btn ghost" onClick={cancelGoogle}>Cancelar</button>
+            </div>
+          ) : (
+            <button className="btn login-google" disabled={busy} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
+          )}
+          <p className="muted small">Primeira vez aqui? A sua conta é criada na hora. Já tem conta? O botão é o mesmo. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
+        </>
+      ) : (
+        <>
+          <h1 className="display">Falta ligar o login</h1>
+          <p className="muted">O passo a passo está no LEIAME, em “Contas, clientes e encomendas”. Enquanto isso, dá para ver o app com dados de exemplo.</p>
+        </>
+      )}
+      <button className="btn text login-demo" disabled={busy} onClick={onDemo}>Só quero ver um exemplo, sem conta</button>
+    </section>
   );
 }

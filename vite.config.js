@@ -18,19 +18,24 @@ function googleClient(mode) {
   };
 }
 
-/** Páginas públicas da pasta site/ (apresentação, privacidade e termos), publicadas junto com o site, no mesmo endereço. */
+/** Páginas públicas da pasta site/ (apresentação, privacidade e termos), publicadas junto com o site, no mesmo endereço. A apresentação é a mesma da entrada (src/components/Landing.jsx). */
 function publicPages() {
   const wrap = (html) => `<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="UTF-8" />\n<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n<title>${html.match(/<h1[^>]*>(.*?)<\/h1>/)[1]} | Forná</title>\n<link rel="icon" type="image/png" href="./favicon.png" />\n</head>\n<body style="margin:0;background:#fff">\n${html}</body>\n</html>\n`;
+  const part = (name) => readFileSync(`site/landing/${name}`, 'utf8');
+  const landing = () => `<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="UTF-8" />\n<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n<title>Forná: gestão para confeitarias</title>\n<meta name="description" content="Saiba quanto sobra em cada doce que você vende. O Forná calcula o preço, acompanha a encomenda até o pagamento e fecha a conta do mês da sua confeitaria." />\n<meta name="theme-color" content="#0b2a35" />\n<link rel="icon" type="image/png" href="./favicon.png" />\n<link rel="preconnect" href="https://fonts.googleapis.com" />\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />\n<link rel="stylesheet" href="./landing/inicio.css" />\n</head>\n<body style="margin:0">\n<div class="lp" id="pagina">\n${part('topo.html')}${part('final.html')}${part('rodape.html')}</div>\n<script type="module" src="./landing/inicio.js"></script>\n</body>\n</html>\n`;
   return {
     name: 'public-pages',
     apply: 'build',
     generateBundle() {
-      for (const fileName of ['inicio.html', 'politica.html', 'termos.html']) {
+      for (const fileName of ['politica.html', 'termos.html']) {
         const html = readFileSync(`site/${fileName}`, 'utf8')
           .replaceAll('https://sites.google.com/view/marbot-fichas/politica-de-privacidade', './politica')
           .replaceAll('https://sites.google.com/view/marbot-fichas/termos-de-servico', './termos');
         this.emitFile({ type: 'asset', fileName, source: wrap(html) });
       }
+      this.emitFile({ type: 'asset', fileName: 'inicio.html', source: landing() });
+      this.emitFile({ type: 'asset', fileName: 'landing/inicio.css', source: part('landing.css') });
+      this.emitFile({ type: 'asset', fileName: 'landing/inicio.js', source: `${part('landing.js')}\nstartLanding(document.getElementById('pagina'));\n` });
     },
   };
 }
