@@ -555,3 +555,15 @@
 .login-card { text-align: center; justify-items: stretch; gap: 16px; }
 .login-brand { flex-direction: column; font-size: 24px; }
 .login-brand img { width: 88px; height: 88px; }
+
+/* ---------- separação das áreas: onde cada bloco começa, onde acaba e o que se toca ---------- */
+.panel, .kpi { border-color: var(--line); }
+.btn:not(.primary):not(.danger):not(.text):not(:disabled), .chip:not(.on) { border-color: var(--control); }
+.btn:not(.primary):not(.danger):not(.text):not(:disabled):hover { border-color: var(--brand); background: var(--brand-soft); }
+.field input, .field select, textarea, .search input { border-color: var(--control); }
+.panel .section-head { padding-bottom: 10px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.mini-table th { background: var(--bg); border-bottom: 1px solid var(--control); }
+.mini-table td { border-bottom-color: var(--line); }
+.segmented { border: 1px solid var(--line); }
+.cal-day:not(.out):not(.on):not(.selected) { background: var(--card); border-color: var(--line); }
+.cal-day.out { background: var(--bg); }
