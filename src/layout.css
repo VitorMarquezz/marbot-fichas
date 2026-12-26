@@ -306,7 +306,7 @@
   .money-side { order: -1; }
 }
 @container money (max-width: 500px) {
-  .money .fin-month { flex: 1; }
+  .money .fin-month { flex: 1 0 100%; }
   .money .fin-month h2 { flex: 1; min-width: 0; }
 }
 /* aviso de que o "Sobrou" ainda depende de respostas: leva à pergunta */

@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { MAX, RECIPES_A_DAY, SCREENS, backAt, context, contextLabel, helpBody, problemText, recipeBody, scrub, whyOff } from '../src/lib/assistant.js';
+import { FAQ } from '../src/lib/faq.js';
+import { TOPICS, plainAnswer, screenIn, topicFaq, topicOf } from '../src/lib/helpTopics.js';
 import { greeting, hello, shopName } from '../src/lib/shop.js';
 import { splitRecipe } from '../src/lib/recipeText.js';
 
@@ -214,4 +216,24 @@ test('falha do serviço devolve o pedido do dia; resposta ruim ou fora do assunt
   for (const ai of [() => says('FORA'), () => says('Pela metade', 'length')]) assert.deepEqual(back(await call(recipe, { ai })), []);
   assert.deepEqual(back(await call(help('oi'))), []);
   assert.deepEqual(back(await call(help('oi'), { count: 'mine' })), []); // nem chegou a contar
+});
+
+test('assuntos da ajuda: toda dúvida aparece em algum, inclusive uma nova, e toda tela citada existe', () => {
+  for (const t of TOPICS) {
+    for (const a of t.asks) assert.equal(FAQ.filter(([q]) => q.startsWith(a)).length, 1, a);
+    for (const s of t.screens) assert.ok(SCREENS[s], s);
+    assert.ok(topicFaq(t.id).length > 1, t.id);
+  }
+  const extra = [...FAQ, ['Dúvida nova?', 'Resposta.']];
+  const shown = new Set(TOPICS.flatMap((t) => topicFaq(t.id, extra)));
+  assert.deepEqual(extra.filter((f) => !shown.has(f)), []);
+  assert.deepEqual([topicOf('new'), topicOf('home'), topicOf(undefined), topicFaq('x')], ['recipes', '', '', []]);
+});
+
+test('a resposta oferece abrir a tela que ela cita, e o Início só quando é a única', () => {
+  assert.equal(screenIn('Toque em «Novo orçamento», na tela «Início» ou «Encomendas».'), 'orders');
+  assert.equal(screenIn('Abra “Meus dados”, no menu.'), 'data');
+  assert.equal(screenIn('Na tela "Início", toque em "Mudar nome".'), 'home');
+  assert.equal(screenIn('As encomendas ficam no menu.'), '');
+  assert.equal(plainAnswer('Toque em «Paguei».'), 'Toque em “Paguei”.');
 });

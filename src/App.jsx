@@ -384,6 +384,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
 
   const toggleSlim = () => { setSlim(!slim); try { localStorage.setItem('marbot.menu', slim ? 'open' : 'slim'); } catch { /* só não lembra da escolha */ } };
 
+  /** A Ajuda só oferece abrir as telas que esta pessoa tem no menu. */
+  const canOpen = (k) => (operator ? OPERATOR_VIEWS.includes(k) : !!crm || ['sheet', 'ingredients', 'params', 'new'].includes(k));
+
   /** Abre Minhas receitas na receita que acabou de ser guardada. */
   function seeRecipe(edit) {
     try { localStorage.setItem('marbot.tab', result.tab); } catch { /* ignore */ }
@@ -589,7 +592,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       </>)}
       </div>
       <BottomNav view={view} crm={!!crm} operator={operator} onGo={go} onNew={() => { if (!isCrm) go('orders'); setNewOrder(true); }} onMenu={() => setMenuOpen(true)} />
-      {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} canOpen={canOpen} onGo={go} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }
