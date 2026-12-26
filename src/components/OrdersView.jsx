@@ -4,7 +4,6 @@ import { CANCELED, QUOTE, STATUS, byDue, dateBr, deliverChanges, dueGroups, isLi
 import { norm } from '../lib/match.js';
 import { mapLink } from '../lib/delivery.js';
 import { channelName } from '../lib/channels.js';
-import { charge, payUntil } from '../lib/payments.js';
 import { requestToOrder } from '../lib/requests.js';
 import RequestsPanel from './RequestsPanel.jsx';
 import { PhotoButton } from './OrderPhoto.jsx';
@@ -13,7 +12,7 @@ import { IconPencil, IconPlus } from './Icons.jsx';
 const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft, order_requests, answerRequest, acceptRequest, menuLink, pay_settings, whatsapp }) {
+export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft, order_requests, answerRequest, acceptRequest, menus }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -45,7 +44,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
       </div>
     );
   };
-  const card = (o, dated = true) => <OrderCard key={o.id} o={o} dated={dated} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} dropDraft={dropDraft} pay={charge(o, pay_settings, menuLink)} />;
+  const card = (o, dated = true) => <OrderCard key={o.id} o={o} dated={dated} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} dropDraft={dropDraft} />;
 
   return (
     <div className="browser wide-view orders-view">
@@ -59,7 +58,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
           <button className="btn primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Novo orçamento</button>
         </div>
       </div>
-      <RequestsPanel order_requests={order_requests} orders={orders} readOnly={readOnly} onAccept={(r) => openOrder(requestToOrder(r, clients))} onAnswer={answerRequest} clients={clients} onDirect={acceptRequest} settings={pay_settings} auto={!!whatsapp} menuLink={menuLink} />
+      <RequestsPanel order_requests={order_requests} orders={orders} readOnly={readOnly} onAccept={(r) => openOrder(requestToOrder(r, clients))} onAnswer={answerRequest} clients={clients} onDirect={acceptRequest} showsPrices={!!menus?.[0]?.show_prices} />
       <div className="segmented stage-tabs" role="radiogroup" aria-label="Etapa">
         {COLUMNS.map((s) => (
           <button key={s.id} role="radio" aria-checked={stage === s.id} className={stage === s.id ? 'on' : ''} onClick={() => setStage(s.id)}><b>{column(s.id).length}</b>{s.plural}</button>
@@ -94,13 +93,12 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
   );
 }
 
-const untilText = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', ' às');
 
 /** No celular, os botões da pergunta podiam ficar atrás da barra de baixo. */
 const showAsk = (el) => el?.scrollIntoView({ block: 'center' });
 
 /** Uma encomenda. `dated` mostra a data (fora da lista de um dia só); `showStage`, a etapa (fora do quadro por etapas). */
-export function OrderCard({ o, dated = true, showStage = false, client, store, readOnly, openOrder, openCancel, openClient, patchOrder, dropDraft, pay = null }) {
+export function OrderCard({ o, dated = true, showStage = false, client, store, readOnly, openOrder, openCancel, openClient, patchOrder, dropDraft }) {
   const [dropping, setDropping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false); // entregou: o cliente pagou o que faltava?
@@ -110,7 +108,7 @@ export function OrderCard({ o, dated = true, showStage = false, client, store, r
   const next = nextStatus(o.status);
   const balance = orderBalance(o);
   const late = isLive(o) && o.status !== 'entregue' && o.due_date < isoDate();
-  const message = orderMessage(o, client?.name, pay?.state === 'waiting' ? pay : null);
+  const message = orderMessage(o, client?.name);
   const wa = whatsappLink(client?.whatsapp, message.text);
   const change = async (x) => { setBusy(true); await patchOrder(o.id, x); setBusy(false); setAsking(false); };
   if (o.waiting) { // anotado sem internet: só dá para ver ou tirar
@@ -138,7 +136,6 @@ export function OrderCard({ o, dated = true, showStage = false, client, store, r
       <header>
         <strong>{client?.name || 'Cliente'}</strong>
         {showStage && <span className={`pill s-${o.status}`}>{status.label}</span>}
-        {quote && pay?.state && <span className={`pill ${pay.state === 'late' ? 'late' : ''}`}>{pay.state === 'late' ? 'Prazo passou' : 'Esperando pagamento'}</span>}
         {late && <span className="pill late">Atrasada</span>}
         <button className="icon-btn" aria-label={`${canceled ? 'Abrir' : 'Editar'} ${quote ? 'orçamento' : 'encomenda'} de ${client?.name || 'cliente'}`} onClick={() => openOrder(o)} disabled={readOnly}><IconPencil width={15} height={15} /></button>
       </header>
@@ -156,7 +153,6 @@ export function OrderCard({ o, dated = true, showStage = false, client, store, r
           {!asking && <button className="btn text small" disabled={busy || readOnly} onClick={() => change({ balance_paid: true, balance_on: isoDate() })}>Recebi o saldo</button>}
         </> : <span className="paid">Pago, {totalLabel(o)}</span>)}
       </p>
-      {pay?.state && <p className={pay.state === 'late' ? 'limit-note small' : 'muted small'}>{pay.state === 'late' ? `O prazo para pagar ${money(pay.cents / 100)} pelo link passou.` : `Pode pagar ${money(pay.cents / 100)} pelo link até ${untilText(o.pay_until)}.`}</p>}
       {asking ? (
         <div className="order-ask" ref={showAsk} role="group" aria-label="Recebeu o que faltava?">
           <p><strong>Recebeu os {money(balance)}?</strong></p>
@@ -171,7 +167,6 @@ export function OrderCard({ o, dated = true, showStage = false, client, store, r
         {quote && <button className={`btn small ${noPrice ? '' : 'soft'}`} disabled={readOnly} onClick={() => openOrder({ ...o, status: 'confirmada', approved: true })}>{status.next}</button>}
         {next && <button className="btn small soft" disabled={busy || readOnly} onClick={() => (next === 'entregue' && balance > 0 ? setAsking(true) : change({ status: next }))}>{status.next}</button>}
         {(o.status === 'entregue' || canceled) && <button className="btn small soft" disabled={readOnly} onClick={() => openOrder(repeatOrder(o))}>Pedir de novo</button>}
-        {pay && pay.state !== 'waiting' && <button className="btn small" disabled={busy || readOnly} onClick={() => change({ pay_until: payUntil() })}>{pay.state === 'late' ? 'Pedir pagamento de novo' : 'Cobrar pelo link'}</button>}
         {wa && <a className="btn small" href={wa} target="_blank" rel="noreferrer" title={message.text ? 'Abre o WhatsApp com a mensagem pronta. Você confere e envia.' : undefined}>{message.label}</a>}
         {!wa && client && !canceled && <button className="btn small" disabled={readOnly} onClick={() => openClient({ ...client, focus: 'whatsapp' })}>{client.whatsapp?.trim() ? 'Corrigir WhatsApp' : 'Adicionar WhatsApp'}</button>}
         {(quote || next) && <button className="btn small text quiet" disabled={busy || readOnly} onClick={() => openCancel(o)}>{quote ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}

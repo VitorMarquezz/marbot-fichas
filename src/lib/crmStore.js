@@ -44,14 +44,13 @@ export class CrmStore {
     try {
       const older = (e) => { if (e.outdated) return null; throw e; };
       const [team, invites] = await Promise.all([this.run(this.db.rpc('team')).catch(older), this.run(this.db.rpc('my_invites')).catch(older)]);
-      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings] = await Promise.all([
+      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests] = await Promise.all([
         this.all('clients'),
         isOperator(team) ? this.run(this.db.rpc('work_orders')) : this.all('orders'), // a produção recebe as encomendas sem os valores
         this.run(this.db.from('crm_settings').select('*').maybeSingle()),
-        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills', 'order_requests', 'payments'].map(newer),
-        this.run(this.db.from('pay_settings').select('*').maybeSingle()).catch((e) => { if (e.outdated) return undefined; throw e; }), // null = ainda não ligou; undefined = banco sem a 026
+        ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills', 'order_requests'].map(newer),
       ]);
-      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
+      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
       cacheSet(this.cacheKey, data);
       return data;
     } catch (e) {
@@ -122,15 +121,6 @@ export class CrmStore {
 
   /** Pedidos do cardápio (migração 022): só a lista, para conferir de tempos em tempos sem ler a conta toda. */
   requests() { return this.all('order_requests'); }
-  /** Pagamentos pelo link (migração 026). Quem grava é o servidor. */
-  payments() { return this.all('payments'); }
-  /** Conta que recebe: { handle, part, active }. Só o dono consegue. */
-  async savePaySettings(row) {
-    assertOnline();
-    const { data, error } = await this.db.from('pay_settings').upsert(row, { onConflict: 'org_id' }).select().single();
-    if (error?.code === '42501' || error?.code === 'PGRST116') throw new Error('Só o dono da confeitaria pode mudar a conta que recebe.');
-    return error ? this.run({ error }) : data;
-  }
   /** changes: { status, answer, told_at } */
   async answerRequest(id, changes) { assertOnline(); await this.run(this.db.from('order_requests').update(changes).eq('id', id)); }
 
@@ -248,8 +238,6 @@ export class DemoCrmStore {
         .map(([kind, description, category, n, amount_cents, x], i) => ({ id: `bl${i}`, kind, description, supplier: '', category, amount_cents, due_date: isoDate(day(n)), estimated: false, paid_on: null, paid_cents: null, cash: false, line_id: null, series_id: null, series_no: 1, series_of: null, repeat: '', note: '', photo: '', nfe_key: '', items: [], deleted_at: null, ...x })),
       order_requests: [{ id: crypto.randomUUID(), status: 'novo', answer: '', told_at: null, name: 'Duda Exemplo', whatsapp: '31900000009', due_date: addDays(isoDate(), 9), due_time: '16:00', delivery: true, address: 'Rua das Flores, 20', fee_cents: 1200, zone: 'Jardim das Flores', km: null, notes: 'É para 15 pessoas, tema jardim', items: [{ name: 'Brigadeiro tradicional', size: '', qty: 50, price_cents: 250, price_per: 'unidade' }, { name: 'Bolo de aniversário', size: '', qty: 1, price_cents: null, price_per: '' }], created_at: new Date().toISOString() },
         { id: crypto.randomUUID(), status: 'novo', answer: '', told_at: null, name: 'Edu Exemplo', whatsapp: '31900000008', due_date: addDays(isoDate(), 12), due_time: null, delivery: true, address: 'Rua do Teste, 5', fee_cents: 800, zone: 'Centro', km: null, notes: '', items: [{ name: 'Brownie clássico', size: '', qty: 20, price_cents: 650, price_per: 'unidade' }], created_at: new Date().toISOString() }],
-      payments: [],
-      pay_settings: null,
       menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Doces feitos em casa, por encomenda.', whatsapp: '(31) 90000-0000', show_prices: true, published: false, take_orders: true, min_days: 3, delivery_kind: 'bairro', delivery_fee_cents: 0, delivery_zones: [{ name: 'Centro', cents: 800 }, { name: 'Jardim das Flores', cents: 1200 }], delivery_ranges: [], delivery_origin: '', ...LOOK, lead_time: '3 dias antes' }],
       menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade', 'Docinhos'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, '', 'Bolos'], ['Brownie clássico', '', 800, 'unidade', 'Bolos', 650]]
         .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, size: '', photo: '', photos: [], sizes: name === 'Bolo de aniversário' ? [{ label: 'P, 10 pessoas', price_cents: 12000 }, { label: 'M, 20 pessoas', price_cents: 21000 }] : [], visible: true, position })),
@@ -294,8 +282,6 @@ export class DemoCrmStore {
   async sendDraft({ client, order }) { if (client) await this.save('clients', { deleted_at: null, ...client }); await this.save('orders', { deleted_at: null, photo: '', ...order }); }
   async workStatus(id, status) { await this.patch('orders', id, { status }); }
   async requests() { return structuredClone(this.data.order_requests); }
-  async payments() { return structuredClone(this.data.payments); }
-  async savePaySettings(row) { this.data.pay_settings = { ...this.data.pay_settings, ...row }; return this.data.pay_settings; }
   async answerRequest(id, changes) { Object.assign(this.data.order_requests.find((r) => r.id === id), changes); }
   async save(table, row) {
     if (table === 'orders') return this.saveOrder(row);

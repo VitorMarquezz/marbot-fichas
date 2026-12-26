@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { dayDeliveries, routeLink } from '../lib/delivery.js';
 import { QUOTE, birthdaysOn, byDue, dayLoad, isLive, isoDate, monthDays, parseDate, shiftMonth, shortTime, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
-import { charge } from '../lib/payments.js';
 import { OrderCard } from './OrdersView.jsx';
 import GoogleAgenda, { useMyEvents } from './GoogleAgenda.jsx';
 import { myEventsOn } from '../lib/googleAgenda.js';
@@ -14,7 +13,7 @@ const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const SHOWN = 2; // encomendas escritas em cada dia do calendário
 const br = (n) => String(n).replace('.', ',');
 
-export default function AgendaView({ clients, orders, settings, store, readOnly, agenda, openOrder, openCancel, openClient, patchOrder, saveSettings, startDay, pay_settings, menuLink }) {
+export default function AgendaView({ clients, orders, settings, store, readOnly, agenda, openOrder, openCancel, openClient, patchOrder, saveSettings, startDay }) {
   const today = isoDate();
   const [month, setMonth] = useState((startDay || today).slice(0, 7));
   const [day, setDay] = useState(startDay || today);
@@ -93,12 +92,12 @@ export default function AgendaView({ clients, orders, settings, store, readOnly,
           )}
           {route && <p><a className="btn small" href={route} target="_blank" rel="noreferrer">Rota das {deliveries.length} entregas no mapa</a></p>}
           <Prepare orders={orders} day={day} />
-          {list.map((o) => <OrderCard key={o.id} o={o} dated={false} showStage client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} pay={charge(o, pay_settings, menuLink)} />)}
+          {list.map((o) => <OrderCard key={o.id} o={o} dated={false} showStage client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
           {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}
           {quotes.length > 0 && (
             <>
               <h3 className="section-title">Orçamentos esperando resposta</h3>
-              {quotes.map((o) => <OrderCard key={o.id} o={o} dated={false} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} pay={charge(o, pay_settings, menuLink)} />)}
+              {quotes.map((o) => <OrderCard key={o.id} o={o} dated={false} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
             </>
           )}
         </section>

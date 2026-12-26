@@ -53,22 +53,14 @@ export const requestText = (f, items) => ['Olá! Acabei de fazer um pedido pelo 
 
 // ---------- a cliente acompanha a resposta ----------
 const STEP = { confirmada: { title: 'Encomenda confirmada!' }, pronta: { title: 'Encomenda pronta!' }, entregue: { title: 'Encomenda entregue', over: true } };
-const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-/** Situação do pedido em palavras. `pay` = centavos a pagar por aqui. `s` vem de request_status (migração 023); null = o pedido já foi apagado. */
+/** Situação do pedido em palavras. `s` vem de request_status (migração 023); null = o pedido já foi apagado. */
 export function requestState(s, shop) {
   if (!s) return { title: 'Não encontrei este pedido', text: `Ele pode ter sido apagado depois de um tempo. Fale com ${shop}.`, over: true };
   const day = `Para ${br(s.due_date)}.`;
   if (s.status === 'recusado') return { title: 'Pedido não aceito', text: s.answer || `${shop} não vai conseguir atender este pedido.`, over: true };
   if (s.status === 'novo') return { title: 'Esperando a resposta', text: `${day} O pedido chegou, mas ainda não está confirmado. ${shop} vai responder.` };
-  if (s.pay && s.step === 'orcamento') {
-    const { cents, total_cents, open } = s.pay;
-    return open
-      ? { title: 'Pedido aceito!', text: `${day} O total é ${brl(total_cents)}. Para confirmar, pague ${cents < total_cents ? `${brl(cents)} agora, como sinal` : 'por aqui'}, com Pix ou cartão.`, good: true, pay: cents }
-      : { title: 'O prazo para pagar passou', text: `${day} A encomenda ainda não está confirmada. Fale com ${shop} para receber um link novo.` };
-  }
   const step = STEP[s.step];
-  if (step && s.pay?.open) return { ...step, text: `${day} Falta pagar ${brl(s.pay.cents)}.`, good: true, pay: s.pay.cents };
-  if (step) return { ...step, text: `${day}${s.paid ? ' Pagamento recebido.' : ''}`, good: true };
+  if (step) return { ...step, text: day, good: true };
   if (s.step === 'cancelada') return { title: 'Encomenda cancelada', text: `Ficou alguma dúvida? Fale com ${shop}.`, over: true };
   return { title: 'Pedido aceito!', text: `${day} Falta só combinar: ${shop} vai mandar o valor no seu WhatsApp para você aprovar.`, good: true };
 }
@@ -104,20 +96,19 @@ export function requestToOrder(r, clients) {
     items: r.items.map((i) => ({ name: requestItemName(i), qty: i.qty, price: i.price_cents ? i.price_cents / 100 : null })),
   };
 }
-/** Todos os preços e a taxa já são conhecidos: dá para aceitar e cobrar direto, sem abrir o orçamento. */
+/** Todos os preços e a taxa já são conhecidos: dá para aceitar direto, sem abrir o orçamento. */
 export const allPriced = (r) => r.items.every((i) => i.price_cents > 0) && (!r.delivery || (r.fee_cents ?? null) !== null);
 export const requestCents = (r) => r.items.reduce((a, i) => a + (i.price_cents || 0) * i.qty, 0) + (r.fee_cents || 0);
 /** A encomenda como vai ficar ao aceitar, no formato do formulário. */
-export const acceptedOrder = (r, clients) => { const { new_id, request, guest, ...o } = requestToOrder(r, clients); return { ...o, id: r.id, status: 'orcamento', deposit: '', balance_paid: false }; };
+export const acceptedOrder = (r, clients) => { const { new_id, request, guest, ...o } = requestToOrder(r, clients); return { ...o, id: r.id, status: 'confirmada', deposit: '', balance_paid: false }; };
 export const refuseText = (r) => `Olá, ${r.name}! Recebi o seu pedido para ${br(r.due_date)}, mas infelizmente não vou conseguir atender desta vez. Quer combinar outra data?`;
 
 /** Já respondidos, mas a cliente ainda não foi avisada. Ficam na tela até a confeiteira dizer que avisou. */
 export const untoldRequests = (requests, orders) => (requests || []).filter((r) => r.told_at === null && (r.status !== 'novo' || orders.some((o) => o.id === r.id))).sort((a, b) => a.created_at.localeCompare(b.created_at));
 /** Mensagem para a cliente: a recusa que a confeiteira escreveu ou a encomenda como está agora. */
-/** `pay` = cobrança pedida (veja charge, em payments.js). */
-export function answerText(r, orders, pay = null) {
+export function answerText(r, orders) {
   if (r.status === 'recusado') return r.answer || refuseText(r);
   const o = orders.find((x) => x.id === r.id);
   if (o?.status === 'cancelada') return `Olá, ${r.name}! A sua encomenda para ${br(o.due_date)} foi cancelada.`;
-  return (o && orderMessage(o, r.name, pay).text) || `Olá, ${r.name}! Aceitei o seu pedido para ${br(r.due_date)}. Já te passo o valor.`;
+  return (o && orderMessage(o, r.name).text) || `Olá, ${r.name}! Aceitei o seu pedido para ${br(r.due_date)}. Já te passo o valor.`;
 }
