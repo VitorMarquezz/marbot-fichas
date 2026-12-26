@@ -146,6 +146,8 @@ export class CrmStore {
   /** Pergunta agora ao Mercado Pago se o pagamento desta encomenda caiu. */
   payCheck(id) { return this.pay({ action: 'check', id }); }
   payDisconnect() { return this.pay({ action: 'disconnect' }); }
+  /** A cliente já foi avisada de que a encomenda paga está confirmada (migração 028). */
+  payTold(order) { return this.rpc('pay_told', { p_order: order }); }
   /** changes: { status, answer, told_at } */
   async answerRequest(id, changes) { assertOnline(); await this.run(this.db.from('order_requests').update(changes).eq('id', id)); }
 
@@ -314,6 +316,9 @@ export class DemoCrmStore {
   async savePaySettings(row) { this.data.pay_settings = { ...this.data.pay_settings, ...row }; return this.data.pay_settings; }
   async payConnect() { return { settings: await this.savePaySettings({ part: 'total', active: true, nickname: 'de exemplo', broken: false }) }; }
   async payDisconnect() { this.data.pay_settings = null; }
+  async payTold(order) { this.data.payments.forEach((p) => { if (p.order_id === order) p.told_at ||= new Date().toISOString(); }); }
+  /** Leitura de exemplo: a foto não sai do aparelho. */
+  async readNote() { return { text: '3 | 395 g | Leite condensado Moça\n1 | 1 kg | Chocolate meio amargo\n2 | 200 g | Manteiga sem sal\n1 | | Forminhas de papel', cut: false }; }
   async answerRequest(id, changes) { Object.assign(this.data.order_requests.find((r) => r.id === id), changes); }
   async save(table, row) {
     if (table === 'orders') return this.saveOrder(row);

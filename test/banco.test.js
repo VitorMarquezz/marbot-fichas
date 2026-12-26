@@ -379,6 +379,32 @@ test('015: só o servidor devolve um pedido aos assistentes, sem passar de zero'
   await assert.rejects(as(A, "select public.ai_give_back($1, 'help')", [A]), /permission denied/);
 });
 
+test('028: uma notinha por dia, foto ruim não gasta mas tem limite, e só quem vê valores marca que avisou', async () => {
+  const as = await database();
+  const server = async (q, p) => { await as.db.exec('reset role; set role service_role'); try { return (await as.db.query(q, p)).rows[0]?.r; } finally { await as.db.exec('reset role'); } };
+  const take = (u, k = 'note', mine = 1, all = 5) => server('select public.ai_take($1, $2, $3, $4) r', [u, mine, all, k]);
+  const back = (u, k) => server('select public.ai_give_back($1, $2)', [u, k]);
+  assert.deepEqual([await take(A), await take(A), await take(A, 'help'), await take(A, 'recipe')], ['ok', 'mine', 'ok', 'ok']); // cada um conta à parte
+  await back(A, 'note'); // o serviço falhou: volta tudo
+  for (let i = 0; i < 3; i++) { assert.equal(await take(A), 'ok'); await back(A, 'note_photo'); }
+  assert.equal(await take(A), 'mine'); // três fotos ruins
+  assert.deepEqual([await take(B, 'note', 1, 3), await take(B)], ['all', 'ok']);
+  assert.deepEqual((await as.db.query('select used, recipes, notes, note_tries from ai_usage where user_id = $1', [A])).rows, [{ used: 1, recipes: 1, notes: 0, note_tries: 3 }]);
+
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
+  const [o] = await as(A, "insert into orders (client_id, due_date, status, items) values ($1, '2030-01-10', 'confirmada', '[]') returning id", [c.id]);
+  await as.db.query("insert into payments (org_id, order_id, cents, account, until, status, paid_cents, paid_at, transaction_id) values ($1, $2, 500, '1', now(), 'pago', 500, now(), 'T1')", [c.org_id, o.id]);
+  const told = async () => (await as(A, 'select told_at from payments'))[0].told_at;
+  await as(B, 'select pay_told($1)', [o.id]); // de outra confeitaria
+  assert.equal(await told(), null);
+  await assert.rejects(as(null, 'select pay_told($1)', [o.id]), /permission denied/);
+  await as(A, 'select pay_told($1)', [o.id]);
+  const when = await told();
+  assert.ok(when);
+  await as.db.exec(FILES[27 - 1]); // rodar de novo não muda
+  assert.deepEqual(await told(), when);
+});
+
 test('016: excluir esconde, dá para recuperar, e só o dono apaga de vez', async () => {
   const as = await database();
   const count = async (u) => [(await as(u, 'select id from clients')).length, (await as(u, 'select id from orders')).length];

@@ -3,18 +3,20 @@ import { addDays, dateBr, isoDate } from '../lib/crm.js';
 import { money, qtyFmt } from '../lib/costs.js';
 import { amountText, kitchenItems, listText, notDeducted, shoppingLines, stockForecast, weekNeeds } from '../lib/shopping.js';
 import { IconPlus, IconX } from './Icons.jsx';
+import ReceiptChat from './ReceiptChat.jsx';
 import StockPanel, { NotDeducted } from './StockPanel.jsx';
 
 const PERIODS = [[7, '7 dias'], [14, '14 dias'], [30, '30 dias']];
 const NO_STOCK = { items: [], moves: [], done: [] };
 
 /** Compras e estoque: o que as encomendas pedem, o que ela tem e o que falta comprar. */
-export default function ShoppingView({ orders, clients, store, readOnly, openOrder, shop, setShop, loadKitchen, sheetReady, onGo, operator, onKitchen }) {
+export default function ShoppingView({ orders, clients, store, readOnly, openOrder, shop, setShop, loadKitchen, sheetReady, onGo, operator, onKitchen, onStock }) {
   const [tab, setTab] = useState(operator ? 'stock' : 'list'); // a lista de compras usa os preços da planilha, que é de quem calcula
   const [kitchen, setKitchen] = useState(undefined); // undefined = lendo; null = sem planilha
   const [stock, setStock] = useState(null);
   const [sheetError, setSheetError] = useState('');
   const [stockError, setStockError] = useState('');
+  const [reading, setReading] = useState(false); // conversa da notinha aberta
 
   const loadSheet = useCallback(async (force) => {
     setSheetError('');
@@ -22,7 +24,7 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
     try { const k = await loadKitchen(force); setKitchen(k); if (k) onKitchen(k); } catch (e) { setSheetError(e.message); setKitchen(null); }
   }, [sheetReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadStock = useCallback(async () => {
-    try { setStock(await store.stock()); setStockError(''); } catch (e) { setStockError(e.message); }
+    try { const s = await store.stock(); setStock(s); onStock(s.items); setStockError(''); } catch (e) { setStockError(e.message); }
   }, [store]);
   useEffect(() => { loadSheet(); }, [loadSheet]);
   useEffect(() => { loadStock(); }, [loadStock, orders]);
@@ -41,7 +43,10 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
           <h1 className="display browser-title">Compras e estoque</h1>
           <p className="muted small">O que as encomendas confirmadas vão usar, já somado</p>
         </div>
-        <button className="btn small" disabled={kitchen === undefined} onClick={() => { loadSheet(true); loadStock(); }}>Atualizar</button>
+        <div className="browser-tools">
+          <button className="btn small" disabled={kitchen === undefined} onClick={() => { loadSheet(true); loadStock(); }}>Atualizar</button>
+          <button className="btn small primary" disabled={readOnly || !stock || (!items.length && !now.items.length)} onClick={() => setReading(true)}>Ler notinha</button>
+        </div>
       </div>
       {!operator && <div className="segmented shop-tabs" role="group" aria-label="O que ver">
         <button className={tab === 'list' ? 'on' : ''} aria-pressed={tab === 'list'} onClick={() => setTab('list')}>Lista de compras</button>
@@ -62,6 +67,7 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
       {tab === 'list' && kitchen && <ShoppingList {...{ orders, names, recipes, items, stock: now.items, shop, setShop, openOrder, readOnly }} from={today} />}
       {tab === 'stock' && stock && <StockPanel store={store} stock={stock} items={items} orders={orders} clients={clients} readOnly={readOnly} reload={loadStock}
         forecast={stockForecast(orders, stock.items, recipes, items, today)} connected={!!kitchen} auto={operator || !orders.length || 'usage' in orders[0]} />}
+      {reading && <ReceiptChat store={store} stock={now.items} items={items} reload={loadStock} onClose={() => setReading(false)} />}
     </div>
   );
 }

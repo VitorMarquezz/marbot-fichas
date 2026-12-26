@@ -2,7 +2,7 @@
 // Quem fala com a IA é a função do Supabase (supabase/functions/assistente). O app não tem chave nenhuma.
 
 /** Os mesmos tamanhos da função: passando disto, ela recusa. */
-export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300 };
+export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300, photos: 3, photo: 900_000 };
 /** Rascunhos por conta em um dia. Quem garante é a função (`DAILY`); aqui é só para avisar. Pedir mudança também conta. */
 export const RECIPES_A_DAY = 5;
 
@@ -68,14 +68,16 @@ const TEXTS = {
   'too-long': 'O texto ficou grande demais. Encurte um pouco e tente de novo.',
   'off-topic': 'Só consigo ajudar com receitas de confeitaria, padaria e salgados. Escreva qual você quer fazer.',
   'bad-answer': 'A resposta não veio completa. Tente de novo.',
+  unreadable: 'Não consegui ler esta foto. Tente outra, mais de perto, com luz e sem dobras no papel. Ela não gastou a sua notinha de hoje.',
   busy: 'A IA está ocupada agora. Espere um minuto e tente de novo.',
   'not-configured': 'A IA ainda não está ligada no Forná. O resto do app funciona normalmente.',
   offline: 'Não consegui falar com a IA. Verifique sua internet e tente de novo.',
 };
 
-/** Aviso para a tela, a partir do código que a função devolveu. @param {'help'|'recipe'} kind assistente que fez o pedido */
+/** Aviso para a tela, a partir do código que a função devolveu. @param {'help'|'recipe'|'note'} kind assistente que fez o pedido */
 export function problemText(code, now, kind) {
   if (code === 'my-limit' && kind === 'recipe') return `Você já usou os rascunhos de hoje. A IA volta ${backAt(now)}. Enquanto isso, dá para colar uma receita ou preencher à mão.`;
+  if (code === 'my-limit' && kind === 'note') return `Você já usou a leitura de hoje. Dá para ler outra notinha ${backAt(now)}. Enquanto isso, use “Comprei” em cada item.`;
   if (code === 'my-limit') return `Você chegou ao limite de pedidos à IA de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;
   if (code === 'quota') return `A IA chegou ao limite de uso de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;
   return TEXTS[code] || TEXTS.busy;
@@ -88,7 +90,7 @@ export function whyOff({ account, offline }) {
 }
 
 const KEY = 'marbot.ai-ok.'; // some junto com o resto quando outra pessoa entra neste aparelho
-/** A pessoa já leu o que é enviado e aceitou? Um aviso para cada assistente: 'help' | 'recipe'. */
+/** A pessoa já leu o que é enviado e aceitou? Um aviso para cada assistente: 'help' | 'recipe' | 'note'. */
 export function agreed(kind) {
   try { return localStorage.getItem(KEY + kind) === '1'; } catch { return false; }
 }

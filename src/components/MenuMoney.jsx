@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { takePayBack } from '../lib/account.js';
 import { FEE_KINDS, feeForm, feeSummary, readFee } from '../lib/deliveryFee.js';
-import { connectFail, receiving } from '../lib/payments.js';
+import { FEES, afterFee, connectFail, receiving } from '../lib/payments.js';
+import { money } from '../lib/costs.js';
 import FormDrawer from './FormDrawer.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
@@ -11,6 +12,7 @@ export function MenuMoney({ menu, pay_settings: pay, team, store, readOnly, open
   const on = receiving(pay);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false); // mostra as taxas antes de sair para o Mercado Pago
   const [away, setAway] = useState(false); // app do Windows: ela está autorizando no navegador
   useEffect(() => { // voltou do Mercado Pago
     const result = takePayBack();
@@ -24,7 +26,7 @@ export function MenuMoney({ menu, pay_settings: pay, team, store, readOnly, open
     return () => window.removeEventListener('focus', look);
   }, [away, store]); // eslint-disable-line react-hooks/exhaustive-deps
   async function connect() {
-    setBusy(true); setNote('');
+    setBusy(true); setNote(''); setAsking(false);
     try {
       const { url, settings } = await store.payConnect();
       if (settings) { onPay(settings); openDrawer('menu_pay', { ...settings, fresh: true }); } else {
@@ -54,14 +56,37 @@ export function MenuMoney({ menu, pay_settings: pay, team, store, readOnly, open
             </span>
             {owner && (pay && !pay.broken
               ? <button className="btn small" disabled={readOnly} onClick={() => openDrawer('menu_pay', pay)}>{on ? 'Mudar o pagamento' : 'Ligar o pagamento'}</button>
-              : <button className="btn small primary" disabled={readOnly || busy} onClick={connect}>{busy ? 'Abrindo…' : 'Conectar Mercado Pago'}</button>)}
+              : <button className="btn small primary" disabled={readOnly || busy || asking} onClick={() => setAsking(true)}>{busy ? 'Abrindo…' : 'Conectar Mercado Pago'}</button>)}
           </li>
         )}
       </ul>
+      {asking && (
+        <div className="order-ask" role="group" aria-label="Taxas do Mercado Pago">
+          <PayFees />
+          <div className="inline">
+            <button className="btn small primary" autoFocus onClick={connect}>Entendi, continuar</button>
+            <button className="btn small text" onClick={() => setAsking(false)}>Agora não</button>
+          </div>
+        </div>
+      )}
       {note && <p className="limit-note small" role="status">{note}</p>}
     </section>
   );
 }
+
+/** O que o Mercado Pago cobra, com um exemplo em reais. */
+const PayFees = () => (
+  <section className="pay-fees">
+    <h3>Quanto o Mercado Pago cobra</h3>
+    <p className="small">A taxa é do Mercado Pago e sai do valor de cada venda. O Forná não cobra nada por isso.</p>
+    <table>
+      <thead><tr><th>Se a cliente paga com</th><th>Taxa</th><th>De R$ 100, ficam</th></tr></thead>
+      <tbody>{FEES.list.map(([name, percent]) => <tr key={name}><td>{name}</td><td>{String(percent).replace('.', ',')}%</td><td>{money(afterFee(10_000, percent) / 100)}</td></tr>)}</tbody>
+    </table>
+    <p className="small">No cartão, a taxa é menor se você aceitar receber em 14 ou 30 dias. Você escolhe isso no app do Mercado Pago, em “Seu negócio”, “Custos”. A taxa da sua conta aparece ali e pode ser diferente.</p>
+    <p className="muted small">Em Dinheiro, o Forná mostra o valor cheio da venda, sem descontar a taxa. Valores conferidos em {FEES.checked}. <a href={FEES.page} target="_blank" rel="noreferrer">Ver no site do Mercado Pago</a></p>
+  </section>
+);
 
 export const Choice = ({ name, checked, onChange, title, children }) => (
   <label className="choice"><input type="radio" name={name} checked={checked} onChange={onChange} /><span><strong>{title}</strong>{children && <small>{children}</small>}</span></label>
@@ -110,7 +135,7 @@ export function PaySettingsForm({ row, store, onSaved, onClose }) {
   return (
     <FormDrawer title={row.fresh ? 'Mercado Pago conectado' : 'Pagamento pelo link'} onSave={async () => onSaved(await store.savePaySettings({ part, active }))} onClose={onClose}
       onRemove={row.fresh ? undefined : async () => { await store.payDisconnect(); onSaved(null); }} removeLabel="Desconectar" removeText="Desconectar o Mercado Pago? Os links que você já enviou deixam de confirmar a encomenda sozinhos.">
-      <p className="muted small">{row.nickname ? `O dinheiro vai direto para a sua conta ${row.nickname}, no Mercado Pago.` : 'O dinheiro vai direto para a sua conta do Mercado Pago.'} Ele desconta a taxa dele de cada pagamento, e você escolhe lá em quantos dias quer receber.</p>
+      <p className="muted small">{row.nickname ? `O dinheiro vai direto para a sua conta ${row.nickname}, no Mercado Pago.` : 'O dinheiro vai direto para a sua conta do Mercado Pago.'}</p>
       <p className="limit-note small"><strong>Para receber por Pix, a sua conta do Mercado Pago precisa ter uma chave Pix.</strong> Sem ela, a cliente só vê as outras formas de pagar. Cadastre no app do Mercado Pago, na área Pix.</p>
       <fieldset className="choices">
         <legend>Quanto a cliente paga para confirmar?</legend>
@@ -118,6 +143,7 @@ export function PaySettingsForm({ row, store, onSaved, onClose }) {
         <Choice name="pay-part" checked={part === 'metade'} onChange={() => setPart('metade')} title="Metade, como sinal">O resto você cobra depois, pelo link ou na entrega.</Choice>
       </fieldset>
       {!row.fresh && <label className="toggle"><input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} /><span>Receber pagamento pelo link</span></label>}
+      <PayFees />
     </FormDrawer>
   );
 }

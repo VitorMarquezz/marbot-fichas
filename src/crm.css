@@ -362,3 +362,14 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .choice input { flex: none; width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--brand); }
 .choice small { display: block; color: var(--ink-2); font-size: 12.5px; font-weight: 400; }
 .request-total { margin: 0; }
+
+/* taxas do Mercado Pago */
+.pay-fees { display: grid; gap: 8px; }
+.pay-fees h3 { margin: 0; font-size: 15.5px; }
+.pay-fees p { margin: 0; }
+.pay-fees table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pay-fees :is(th, td) { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.pay-fees :is(th, td):not(:first-child) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pay-fees th { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+.pay-fees th:last-child { white-space: normal; }
+.pay-fees a { color: var(--brand); }

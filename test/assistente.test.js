@@ -109,7 +109,11 @@ test('dez pessoas usando tudo no mesmo dia cabem na cota grátis, mesmo com os m
   const recipe = cost(fn.recipeMessages({ idea: big(MAX.idea), ingredients: big(MAX.ingredients), units: 9999, draft: big(MAX.draft), change: big(MAX.change) }), fn.ANSWER.recipe);
   const { help: h, recipe: r } = fn.DAILY;
   assert.deepEqual([h.all, r.all], [h.mine * 10, r.mine * 10]); // ninguém fica sem por causa dos outros nove
-  const total = h.all * help + r.all * recipe;
+  // notinha: cada pedaço da foto gasta no máximo 1.120 tokens (o teto do modelo); a foto que não deu para ler quase não escreve nada
+  const [rules] = fn.noteMessages({ photos: ['data:image/jpeg;base64,AAAA'] });
+  const note = (answer) => cost([rules], answer) + MAX.photos * 1120 * 9091 / 1e6;
+  assert.equal(fn.DAILY.note.mine, 1);
+  const total = h.all * help + r.all * recipe + 10 * note(fn.ANSWER.note) + (fn.DAILY.note.all - 10) * note(10);
   assert.ok(total < 9500, `${Math.round(total)} neurons: Ajuda ${help.toFixed(1)}, receita ${recipe.toFixed(1)}`);
   assert.equal(RECIPES_A_DAY, r.mine); // o número que a tela mostra
 });
@@ -159,6 +163,27 @@ test('receita pela metade, fora do formato ou de outro assunto não vira rascunh
   assert.equal(await ask('FORA'), 'off-topic');
   assert.equal(await ask('Claro! Que tal um bolo?'), 'bad-answer');
   assert.equal(await ask(DRAFT, 'length'), 'bad-answer');
+});
+
+test('notinha: só a foto vai para a IA, foto ruim não gasta a do dia, e linha pela metade não entra', async () => {
+  const photo = 'data:image/jpeg;base64,/9j/4AAQ';
+  const ask = (ai, body = { photos: [photo, photo] }) => call({ action: 'note', ...body, name: 'Doceria da Ana' }, { ai });
+  const r = await ask(() => says('Itens:\n- 3 | 395 g | Leite condensado\n1 | | Forminhas\n2 | 1 kg | '));
+  assert.deepEqual([r.status, r.body], [200, { text: '3 | 395 g | Leite condensado\n1 | | Forminhas', cut: false }]);
+  assert.deepEqual(r.prompt.messages[1].content.map((c) => c.type), ['image_url', 'image_url', 'text']);
+  assert.doesNotMatch(r.sent[0][1].body, /Doceria|conta-ana/);
+  assert.deepEqual(JSON.parse(r.calls.find(([u]) => u.endsWith('ai_take'))[1].body), { p_user: 'conta-ana', p_mine: 1, p_all: fn.DAILY.note.all, p_kind: 'note' });
+  assert.deepEqual((await ask(() => says('1 | 1 kg | Açúcar\n2 | 200 g | Mante', 'length'))).body, { text: '1 | 1 kg | Açúcar', cut: true });
+  const given = (x) => x.calls.filter(([u]) => u.endsWith('ai_give_back')).map(([, i]) => JSON.parse(i.body).p_kind);
+  const bad = await ask(() => says('ILEGIVEL'));
+  assert.deepEqual([bad.status, bad.body.error, given(bad)], [422, 'unreadable', ['note_photo']]);
+  assert.deepEqual(given(await ask(() => json({}, 500))), ['note']);
+  for (const photos of [[], [photo, photo, photo, photo], ['https://golpe.com/x.jpg'], ['data:image/svg+xml;base64,AAAA'], [1], 'x']) {
+    const no = await ask(() => says('x'), { photos });
+    assert.deepEqual([no.body.error, no.sent.length], ['bad-request', 0]);
+  }
+  assert.equal((await ask(() => says('x'), { photos: [photo + 'A'.repeat(MAX.photo)] })).body.error, 'too-long');
+  assert.match(problemText('my-limit', new Date(), 'note'), /leitura de hoje/);
 });
 
 test('contatos e documentos são retirados antes de enviar; quantidades de receita não', () => {

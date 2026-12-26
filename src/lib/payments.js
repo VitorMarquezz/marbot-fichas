@@ -1,8 +1,13 @@
 // Pagamento da encomenda pelo link (sem tela e sem banco). O valor cobrado é o do banco, pela mesma conta (migração 026).
-import { CANCELED, QUOTE, isUnpriced, orderTotal } from './crm.js';
+import { CANCELED, QUOTE, isUnpriced, orderMessage, orderTotal } from './crm.js';
 import { menuUrl } from './menu.js';
 import { requestUrl } from './requests.js';
 import { toNum } from './number.js';
+
+/** Taxas do Mercado Pago para venda pela internet, conferidas na página oficial. Mudou lá? Mude aqui, com a data. */
+export const FEES = { checked: '26/12/2026', page: 'https://www.mercadopago.com.br/ferramentas-para-vender/check-out', list: [['Pix', 0.99], ['Cartão de crédito, recebendo na hora', 4.98], ['Saldo do Mercado Pago', 4.99]] };
+/** Quanto fica com ela de uma venda, em centavos. */
+export const afterFee = (cents, percent) => cents - Math.round(cents * percent / 100);
 
 const HOURS = 24;
 const MIN = 100; // menos de R$ 1,00 não vale uma cobrança
@@ -60,6 +65,14 @@ export function paymentText(p, who) {
 /** Pagamentos que caíram nos últimos dias, do mais novo para o mais antigo. */
 export const recentPayments = (payments, now = Date.now(), days = 3) => (payments || [])
   .filter((p) => p.status === 'pago' && Date.parse(p.paid_at) > now - days * 86_400_000).sort((a, b) => b.paid_at.localeCompare(a.paid_at));
+
+/** Encomendas confirmadas pelo pagamento em que a cliente ainda não foi avisada. Banco sem a 028 não tem told_at. */
+export const untoldPayments = (payments, orders) => {
+  const paid = new Set((payments || []).filter((p) => p.status === 'pago' && p.told_at === null).map((p) => p.order_id));
+  return orders.filter((o) => paid.has(o.id) && o.status === 'confirmada');
+};
+/** A confirmação para mandar no WhatsApp depois que o pagamento cai. */
+export const paidMessage = (o, name) => orderMessage(o, name).text.replace('Sua encomenda está confirmada:', 'Recebi o seu pagamento, e a sua encomenda está confirmada:');
 
 /** Encomendas com a página de pagamento já aberta pela cliente e ainda sem resposta: vale perguntar ao Mercado Pago. */
 export const toCheck = (payments, now = Date.now()) => [...new Set((payments || [])

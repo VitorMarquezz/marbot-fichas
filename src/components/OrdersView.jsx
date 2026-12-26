@@ -13,7 +13,7 @@ import { IconPencil, IconPlus } from './Icons.jsx';
 const COLUMNS = [QUOTE, ...STATUS];
 const SHOWN = 15; // entregues mostradas antes de "ver todas"
 
-export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft, order_requests, answerRequest, acceptRequest, menuLink, pay_settings, menus }) {
+export default function OrdersView({ clients, orders, store, readOnly, openOrder, openCancel, openClient, patchOrder, startStage, dropDraft, order_requests, answerRequest, acceptRequest, menuLink, pay_settings, menus, payments, onTold, short }) {
   const [query, setQuery] = useState('');
   const [all, setAll] = useState(false);
   const [showCanceled, setShowCanceled] = useState(false);
@@ -45,7 +45,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
       </div>
     );
   };
-  const card = (o, dated = true) => <OrderCard key={o.id} o={o} dated={dated} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} dropDraft={dropDraft} pay={charge(o, pay_settings, menuLink)} />;
+  const card = (o, dated = true) => <OrderCard key={o.id} o={o} dated={dated} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} dropDraft={dropDraft} pay={charge(o, pay_settings, menuLink)} lacks={short?.get(o.id)} />;
 
   return (
     <div className="browser wide-view orders-view">
@@ -59,7 +59,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
           <button className="btn primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Novo orçamento</button>
         </div>
       </div>
-      <RequestsPanel order_requests={order_requests} orders={orders} readOnly={readOnly} onAccept={(r) => openOrder(requestToOrder(r, clients))} onAnswer={answerRequest} clients={clients} onDirect={acceptRequest} showsPrices={!!menus?.[0]?.show_prices} settings={pay_settings} menuLink={menuLink} />
+      <RequestsPanel order_requests={order_requests} orders={orders} readOnly={readOnly} onAccept={(r) => openOrder(requestToOrder(r, clients))} onAnswer={answerRequest} clients={clients} onDirect={acceptRequest} showsPrices={!!menus?.[0]?.show_prices} settings={pay_settings} menuLink={menuLink} payments={payments} onTold={onTold} />
       <div className="segmented stage-tabs" role="radiogroup" aria-label="Etapa">
         {COLUMNS.map((s) => (
           <button key={s.id} role="radio" aria-checked={stage === s.id} className={stage === s.id ? 'on' : ''} onClick={() => setStage(s.id)}><b>{column(s.id).length}</b>{s.plural}</button>
@@ -100,7 +100,7 @@ const untilText = (iso) => new Date(iso).toLocaleString('pt-BR', { day: '2-digit
 const showAsk = (el) => el?.scrollIntoView({ block: 'center' });
 
 /** Uma encomenda. `dated` mostra a data (fora da lista de um dia só); `showStage`, a etapa (fora do quadro por etapas). */
-export function OrderCard({ o, dated = true, showStage = false, client, store, readOnly, openOrder, openCancel, openClient, patchOrder, dropDraft, pay = null }) {
+export function OrderCard({ o, dated = true, showStage = false, client, store, readOnly, openOrder, openCancel, openClient, patchOrder, dropDraft, pay = null, lacks }) {
   const [dropping, setDropping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false); // entregou: o cliente pagou o que faltava?
@@ -146,6 +146,7 @@ export function OrderCard({ o, dated = true, showStage = false, client, store, r
       {o.delivery && o.address && <p className="muted small">{o.address} <a href={mapLink(o.address)} target="_blank" rel="noreferrer">Ver no mapa</a></p>}
       {client?.allergies && <p className="allergy small"><strong>Alergias:</strong> {client.allergies}</p>}
       {o.notes && <p className="muted small">{o.notes}</p>}
+      {lacks && <p className="limit-note small">Falta no estoque: {lacks.join(', ')}.</p>}
       {o.channel && <p className="muted small">Veio de: {channelName(o.channel)}</p>}
       {o.photo && <PhotoButton store={store} path={o.photo} who={client?.name || 'cliente'} />}
       <p className="order-owed">

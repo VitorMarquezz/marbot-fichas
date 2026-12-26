@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { money } from '../lib/costs.js';
 import { cleanOrder, dateBr, isoDate, orderMessage, whatsappLink } from '../lib/crm.js';
 import { feeText } from '../lib/deliveryFee.js';
-import { charge, payUntil } from '../lib/payments.js';
+import { charge, paidMessage, payUntil, untoldPayments } from '../lib/payments.js';
 import { mapLink } from '../lib/delivery.js';
 import { acceptedOrder, allPriced, answerText, openRequests, refuseText, requestCents, requestItemName, untoldRequests } from '../lib/requests.js';
 
@@ -10,12 +10,14 @@ import { acceptedOrder, allPriced, answerText, openRequests, refuseText, request
  * Pedidos que chegaram pelo link do cardápio. Nada vira encomenda sozinho: ela confere e decide.
  * Aceito ou recusado, o pedido só sai daqui depois que a cliente é avisada.
  */
-export default function RequestsPanel({ order_requests, orders, readOnly, onAccept, onAnswer, clients = [], onDirect, showsPrices, settings, menuLink }) {
+export default function RequestsPanel({ order_requests, orders, readOnly, onAccept, onAnswer, clients = [], onDirect, showsPrices, settings, menuLink, payments, onTold }) {
   const [refusing, setRefusing] = useState(null); // { id, text }
   const [accepting, setAccepting] = useState('');
   const list = openRequests(order_requests, orders);
   const untold = untoldRequests(order_requests, orders);
-  if (!list.length && !untold.length) return null;
+  const paid = untoldPayments(payments, orders);
+  if (!list.length && !untold.length && !paid.length) return null;
+  const later = (id) => setTimeout(() => onTold(id)); // depois do toque: o link do WhatsApp precisa abrir antes de sair da tela
   const payOf = (o) => { const pay = o && charge(o, settings, menuLink); return pay?.state === 'waiting' ? pay : null; };
   /** Preços e taxa conhecidos: um toque aceita e abre o WhatsApp, com o link para pagar ou, sem ele, com a confirmação. */
   const acceptButton = (r) => {
@@ -40,6 +42,27 @@ export default function RequestsPanel({ order_requests, orders, readOnly, onAcce
   };
   return (
     <>
+      {paid.length > 0 && (
+        <section className="requests" aria-labelledby="paid-title">
+          <h2 className="section-title" id="paid-title">Pagamento caiu: avise a cliente</h2>
+          <div className="work-cards">
+            {paid.map((o) => {
+              const c = clients.find((x) => x.id === o.client_id);
+              const link = whatsappLink(c?.whatsapp, paidMessage(o, c?.name));
+              return (
+                <article className="order-card request untold" key={o.id}>
+                  <header><strong>{c?.name || 'Cliente'}</strong><span className="pill s-confirmada">Paga e confirmada</span></header>
+                  <p className="small">{link ? 'A mensagem já vai escrita. É só tocar em enviar.' : 'Falta um WhatsApp válido no cadastro. Avise de outro jeito.'} No link do pedido, a confirmação já aparece sozinha.</p>
+                  <div className="inline">
+                    {link && !readOnly && <a className="btn small primary" href={link} target="_blank" rel="noreferrer" onClick={() => later(o.id)}>Avisar no WhatsApp</a>}
+                    <button className="btn small" disabled={readOnly} onClick={() => onTold(o.id)}>Já avisei</button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
       {untold.length > 0 && (
         <section className="requests" aria-labelledby="untold-title">
           <h2 className="section-title" id="untold-title">Falta avisar a cliente</h2>

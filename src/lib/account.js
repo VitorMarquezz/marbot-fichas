@@ -132,9 +132,13 @@ export const nameSkipped = {
  * Pede um texto à IA pela função do Supabase. O que vai em `body` está em assistant.js.
  * @returns {Promise<string>} o erro já vem com o aviso pronto para a tela
  */
-export async function askAssistant(body, signal) {
+export const askAssistant = async (body, signal) => (await callAssistant(body, signal)).text;
+/** Lê a notinha. @param {string[]} photos partes da foto, de cima para baixo @returns {Promise<{text:string, cut:boolean}>} */
+export const readNote = (photos, signal) => callAssistant({ action: 'note', photos }, signal);
+
+async function callAssistant(body, signal) {
   const { data, error } = await supabase.functions.invoke('assistente', { body, signal });
-  if (!error && typeof data?.text === 'string' && data.text) return data.text;
+  if (!error && typeof data?.text === 'string' && data.text) return data;
   if (error && error.name !== 'FunctionsHttpError') throw new Error(problemText('offline'));
   const answer = error ? await error.context.json().catch(() => ({})) : {};
   // função ainda não publicada: o Supabase responde 404, sem o nosso código

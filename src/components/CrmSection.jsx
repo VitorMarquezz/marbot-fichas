@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import AgendaView from './AgendaView.jsx';
 import CancelForm, { CanceledForm } from './CancelForm.jsx';
 import CashView, { EntryForm } from './CashView.jsx';
@@ -20,7 +20,7 @@ import { useGoogleAgenda } from './GoogleAgenda.jsx';
 import { addDraft, dropDraft, readDrafts, sendDrafts, withDrafts } from '../lib/drafts.js';
 import { notices } from '../lib/notices.js';
 import { isOperator } from '../lib/team.js';
-import { kitchenItems, needUsage, usageRows } from '../lib/shopping.js';
+import { kitchenItems, needUsage, stockAlerts, usageRows } from '../lib/shopping.js';
 import { nextBills } from '../lib/finance/bills.js';
 import { siteUrl } from '../lib/account.js';
 import { charge, menuLinkOf, payUntil, paymentText, toCheck } from '../lib/payments.js';
@@ -37,6 +37,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const [startStage, setStartStage] = useState(''); // etapa pedida por um link ("Ver orçamentos"): vale só para a próxima abertura de Encomendas
   const [startDay, setStartDay] = useState(''); // dia tocado no calendário do Início
   const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
+  const [stock, setStock] = useState([]); // o que ela acompanha, para avisar quando falta
   const [shop, setShop] = useState({ days: 7, edits: {}, extras: [] }); // lista de compras em andamento: não se perde ao trocar de tela
   const loadedAt = useRef(0);
   const writes = useRef(0); // uma leitura iniciada antes de uma gravação não pode apagar o resultado dela
@@ -94,7 +95,13 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   }, [readOnly, drafts, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (data) onTeam(data.team); }, [data?.team]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (data) onNotices(operator ? [] : notices(data)); }, [data, operator, onNotices]);
+  useEffect(() => { if (data) onNotices(operator ? [] : notices({ ...data, stock })); }, [data, stock, operator, onNotices]);
+  useEffect(() => {
+    if (!data || operator) return undefined;
+    let on = true;
+    store.stock().then((s) => { if (on) setStock(s.items); }).catch(() => { /* sem o estoque, só não avisa */ });
+    return () => { on = false; };
+  }, [data?.orders, operator, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const put = (table, row) => { writes.current++; setData((d) => ({ ...d, [table]: [...d[table].filter((x) => x.id !== row.id), row] })); };
   /**
@@ -209,6 +216,10 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     await store.answerRequest(id, known);
     setData((d) => ({ ...d, order_requests: d.order_requests.map((r) => (r.id === id ? { ...r, ...known } : r)) }));
   });
+  const tellPaid = (id) => attempt(async () => {
+    await store.payTold(id);
+    setData((d) => ({ ...d, payments: d.payments.map((p) => (p.order_id === id ? { ...p, told_at: p.told_at || new Date().toISOString() } : p)) }));
+  });
   /** Orçamento que nasceu de um pedido: salvo, o pedido sai dos novos e passa para “Falta avisar”. */
   const saveOrder = async (table, row, opts) => {
     // com o pagamento pelo link ligado, o orçamento de um pedido já sai cobrando
@@ -249,7 +260,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
   const setPay = (pay_settings) => { writes.current++; setData((d) => ({ ...d, pay_settings })); };
   const openDrawer = (kind, row) => setDrawer({ kind, row });
-  const seen = data ? { ...data, ...withDrafts(data, drafts, refused) } : {};
+  const seen = useMemo(() => (data ? { ...data, ...withDrafts(data, drafts, refused) } : {}), [data, drafts, refused]); // a mesma lista enquanto nada muda: Compras e estoque relê o estoque quando as encomendas mudam
   const shared = { ...seen, dropDraft: dropOne, store, readOnly, openOrder, openCancel, openClient, patchOrder };
   const form = { ...data, clients: readOnly ? seen.clients : data?.clients, store, onDraft: readOnly ? saveDraft : null, row: drawer?.row, onSave: save, onSaveMany: saveMany, onPatch: patch, onArchive: archive, onRemove: remove, onClose: () => setDrawer(null) };
 
@@ -269,10 +280,10 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
           {!operator && view === 'home' && <HomeView topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} startDay={startDay} menuLink={menuLink} agenda={agenda} saveSettings={saveSettings} />}
-          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} acceptRequest={acceptRequest} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
+          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} acceptRequest={acceptRequest} onTold={tellPaid} short={data.orders && stockAlerts(data.orders, stock).short} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} onPay={setPay} />}
-          {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} />}
+          {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} onStock={setStock} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {done && (

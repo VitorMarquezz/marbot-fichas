@@ -2,7 +2,7 @@
 
 App da confeitaria, no Windows (**Electron.js**, versão portátil) e no navegador: clientes, encomendas, agenda, fichas de custo e financeiro. Para ligar o login, veja [Contas, clientes e encomendas](#contas-clientes-e-encomendas).
 
-Ele também cadastra receitas na planilha de precificação **Claude Marbot** (Google Sheets), com leitura da receita sem IA. Dois assistentes com IA são opcionais: a **Ajuda** e o rascunho de receita ([seção 4](#4-assistentes-com-ia)).
+Ele também cadastra receitas na planilha de precificação **Claude Marbot** (Google Sheets), com leitura da receita sem IA. Três assistentes com IA são opcionais: a **Ajuda**, o rascunho de receita e a leitura da notinha do supermercado ([seção 4](#4-assistentes-com-ia)).
 
 Na seção **Minhas receitas**, cada tipo de doce (uma aba da planilha) vira um botão no topo e as receitas aparecem numa lista. No computador, a receita escolhida fica aberta ao lado; no celular, ela abre na própria lista. A ficha mostra ingredientes, custo, venda e lucro de cada unidade e lucro total da receita. A lista já mostra o preço e o lucro de 1 unidade. Na planilha do Google, a ficha tem a linha **LUCRO POR UNIDADE**; se as receitas antigas ainda não a tiverem, o app oferece o botão **Colocar em todas as receitas**.
 
@@ -136,7 +136,7 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 
 Nada disso cobra, **desde que a conta do Cloudflare esteja no plano grátis (Workers Free)**. No plano pago (Workers Paid), o que passar da cota grátis é cobrado. **Siga a ordem: o site novo vem por último.**
 
-1. **Banco:** no **SQL Editor** do Supabase, rode `supabase/migrations/013_assistente.sql` e depois `014_limite_receitas.sql`, da mesma pasta. Elas guardam só quantos pedidos cada conta fez no dia. **Rode a 014 antes de publicar a função**, ou os assistentes param de responder. A `015_correcoes.sql` faz o pedido voltar para a conta do dia quando o serviço falha, e acerta o saldo ao desfazer extratos fora de ordem.
+1. **Banco:** no **SQL Editor** do Supabase, rode `supabase/migrations/013_assistente.sql` e depois `014_limite_receitas.sql`, da mesma pasta. Elas guardam só quantos pedidos cada conta fez no dia. **Rode a 014 e a `028_aviso_e_notinha.sql` antes de publicar a função**, ou os assistentes param de responder. A `015_correcoes.sql` faz o pedido voltar para a conta do dia quando o serviço falha, e acerta o saldo ao desfazer extratos fora de ordem.
 2. **Cloudflare:** em **https://dash.cloudflare.com**, confira que a conta está no plano **Free**, sem Workers Paid. Abra **Workers AI → Use REST API**. Copie o **Account ID** e clique em **Create a Workers AI API Token**. A chave precisa só das permissões de Workers AI (Read e Edit). Não ligue o AI Gateway: ele pode registrar as conversas.
 3. **Supabase → Edge Functions → Secrets:** crie `CLOUDFLARE_ACCOUNT_ID` (o Account ID) e `CLOUDFLARE_AI_TOKEN` (a chave). Não mande a chave a ninguém. O `SITE_ORIGIN` é o mesmo da `google-conta`.
 4. **Supabase → Edge Functions → Deploy a new function → Via Editor:** dê o nome exato `assistente`, apague o exemplo, cole todo o arquivo `supabase/functions/assistente/index.ts` e clique em **Deploy function**. Nas configurações da função, desligue **Verify JWT with legacy secret**, como na `google-conta`: a própria função confere a conta de quem pede.

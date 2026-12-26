@@ -126,3 +126,15 @@
   .data-view .inline { flex-wrap: wrap; }
   .data-view .btn { min-height: 44px; }
 }
+
+/* notinha do supermercado */
+.note-photo { max-width: 60%; max-height: 220px; border: 1px solid var(--line); border-radius: var(--r-lg); object-fit: contain; background: var(--bg); }
+.note-send { display: flex; flex-wrap: wrap; gap: 8px; }
+.note-send small { flex-basis: 100%; }
+.note-send .btn:focus-within { outline: 2px solid var(--brand); outline-offset: 2px; }
+@media not all and (pointer: coarse) { .note-camera { display: none; } } /* no computador, os dois botões fariam a mesma coisa */
+.note-rows { display: grid; gap: 12px; }
+.note-rows fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.note-rows legend { float: left; width: 100%; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
+.note-rows legend small { font-weight: 400; color: var(--ink-2); }
+.note-rows .field { margin: 0; }

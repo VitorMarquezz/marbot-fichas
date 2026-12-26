@@ -51,3 +51,27 @@ export const shrinkLogo = (file) => withImage(file, async (img) => {
   }
   throw new Error('Não consegui diminuir esta logo. Escolha outra.');
 });
+
+const PARTS = 3;
+const PART_LIMIT = 900_000; // letras, o mesmo limite da função (MAX.photo)
+/** Em quantos pedaços cortar: notinha comprida numa imagem só ficaria pequena demais para ler. */
+export const partCount = (width, height) => Math.min(PARTS, Math.max(1, Math.ceil(height / width / 0.9 - 0.1)));
+/** A notinha em pedaços, de cima para baixo, com uma sobra entre eles para não partir uma linha. @returns {Promise<string[]>} JPEG em data: */
+export const receiptParts = (file) => withImage(file, async (img) => {
+  const { naturalWidth: w, naturalHeight: h } = img;
+  const n = partCount(w, h);
+  const extra = n > 1 ? h * 0.02 : 0;
+  return Array.from({ length: n }, (_, i) => {
+    const top = Math.max(0, (h / n) * i - extra);
+    const tall = Math.min(h, (h / n) * (i + 1) + extra) - top;
+    const { width, height } = fitSize(w, tall, 1400);
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, top, w, tall, 0, 0, width, height);
+    const url = [0.82, 0.6, 0.4].map((q) => canvas.toDataURL('image/jpeg', q)).find((u) => u.length <= PART_LIMIT);
+    if (!url) throw new Error('Não consegui diminuir esta foto. Escolha outra.');
+    return url;
+  });
+});

@@ -169,6 +169,31 @@ export function stockForecast(orders, stock, recipes, items, today = isoDate()) 
   });
 }
 
+/**
+ * O que avisar do estoque sem abrir a planilha: usa a conta já guardada em cada encomenda confirmada (`usage`).
+ * @returns {{alerts:{id, state:'sem'|'falta'|'acabando', text}[], short:Map<string, string[]>}} `short` = o que falta para cada encomenda, da mais próxima para a mais distante
+ */
+export function stockAlerts(orders, stock) {
+  const short = new Map();
+  const list = toMake(orders, '0000-01-01', '9999-12-31');
+  const alerts = stock.flatMap((s) => {
+    const has = Math.max(0, near(s.balance));
+    let need = 0;
+    for (const o of list) {
+      const use = (o.usage?.lines || []).find((l) => keyOf(l) === keyOf(s) && norm(l.unit) === norm(s.unit));
+      if (!(use?.qty > 0)) continue;
+      need = near(need + use.qty);
+      if (need > has) short.set(o.id, [...(short.get(o.id) || []), s.name]);
+    }
+    const asks = need > 0 && `as encomendas confirmadas pedem ${amountText(need, s.unit)}`;
+    if (!has) return [{ id: s.id, state: 'sem', text: `Você está sem ${s.name}${asks ? `, e ${asks}` : ''}.` }];
+    if (need > has) return [{ id: s.id, state: 'falta', text: `${s.name} não vai dar: tem ${amountText(has, s.unit)}, e ${asks}.` }];
+    if (has < s.min_qty) return [{ id: s.id, state: 'acabando', text: `${s.name} está acabando: tem ${amountText(has, s.unit)}.` }];
+    return [];
+  });
+  return { alerts, short };
+}
+
 const MOVE = { compra: 'Compra', producao: 'Usado em encomenda', perda: 'Perda', contagem: 'Contagem' };
 /** Movimentações com o que dá para desfazer: depois de uma contagem, o que veio antes já está dentro dela. */
 export function moveLines(moves, stock, orders, clients) {

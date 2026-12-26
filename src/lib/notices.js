@@ -1,13 +1,14 @@
 // Central de avisos: o que merece atenção agora, a partir do que já está carregado (sem tela e sem banco).
 import { QUOTE, addDays, byDue, isLive, isoDate } from './crm.js';
-import { paymentText, recentPayments } from './payments.js';
+import { paymentText, recentPayments, untoldPayments } from './payments.js';
 import { openRequests, untoldRequests } from './requests.js';
+import { stockAlerts } from './shopping.js';
 import { billAlerts, dueText } from './finance/bills.js';
 
 /** Tipos de aviso que a pessoa pode desligar. */
 export const KINDS = [
   ['pedidos', 'Pedidos novos do cardápio'], ['pagamentos', 'Pagamentos pelo link'], ['entregas', 'Encomendas para hoje e amanhã'], ['atrasadas', 'Encomendas atrasadas'],
-  ['contas', 'Contas a pagar'], ['orcamentos', 'Orçamentos sem resposta'],
+  ['estoque', 'Falta no estoque'], ['contas', 'Contas a pagar'], ['orcamentos', 'Orçamentos sem resposta'],
 ];
 const QUIET = 3; // dias sem resposta para lembrar de um orçamento
 
@@ -15,7 +16,7 @@ const QUIET = 3; // dias sem resposta para lembrar de um orçamento
  * Lista do mais urgente para o menos. O `id` muda quando o assunto muda: é por ele que o app sabe o que já foi visto.
  * @returns {{ id:string, kind:string, text:string, view:string, stage?:string }[]}
  */
-export function notices({ clients, orders, bills, order_requests, payments }, today = isoDate(), clock = Date.now()) {
+export function notices({ clients, orders, bills, order_requests, payments, stock }, today = isoDate(), clock = Date.now()) {
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const who = (o) => name.get(o.client_id) || 'cliente';
   const out = [];
@@ -24,6 +25,7 @@ export function notices({ clients, orders, bills, order_requests, payments }, to
     const o = orders.find((x) => x.id === p.order_id);
     add('pagamentos', p.id, paymentText(p, o ? who(o) : 'Alguém'), 'orders', o?.status);
   });
+  untoldPayments(payments, orders).forEach((o) => add('pagamentos', `${o.id}avisar`, `Falta avisar ${who(o)} que a encomenda foi confirmada.`, 'orders', o.status));
   orders.filter((o) => o.status === QUOTE.id && o.pay_until && Date.parse(o.pay_until) < clock && o.due_date >= today)
     .forEach((o) => add('pagamentos', `${o.id}${o.pay_until}`, `${who(o)} não pagou no prazo. Quer mandar um link novo?`, 'orders', QUOTE.id));
   openRequests(order_requests, orders).forEach((r) => add('pedidos', r.id, `Pedido novo de ${r.name} pelo cardápio.`, 'orders', QUOTE.id));
@@ -34,6 +36,7 @@ export function notices({ clients, orders, bills, order_requests, payments }, to
   [...late, ...now, ...soon].forEach((b) => add('contas', `${b.id}${b.due_date <= today ? 'x' : ''}`, `${b.description} ${dueText(b, today)}.`, 'finance'));
   const tomorrow = addDays(today, 1);
   open.filter((o) => o.due_date === today || o.due_date === tomorrow).forEach((o) => add('entregas', `${o.id}${o.due_date}`, `Encomenda de ${who(o)} ${o.due_date === today ? 'para hoje' : 'para amanhã'}${o.due_time ? ` às ${o.due_time}` : ''}.`, 'orders', o.status));
+  stockAlerts(orders, stock || []).alerts.forEach((a) => add('estoque', `${a.id}${a.state}`, a.text, 'shopping'));
   const old = addDays(today, -QUIET);
   orders.filter((o) => o.status === QUOTE.id && !o.waiting && !o.pay_until && o.created_at && isoDate(new Date(o.created_at)) <= old && o.due_date >= today)
     .forEach((o) => add('orcamentos', o.id, `O orçamento de ${who(o)} está sem resposta. Que tal perguntar?`, 'orders', QUOTE.id));

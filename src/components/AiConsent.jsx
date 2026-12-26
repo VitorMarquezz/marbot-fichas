@@ -10,6 +10,12 @@ export default function AiConsent({ kind, onYes, onNo }) {
           <li>Seus clientes, encomendas e dinheiro não são enviados. Não escreva nomes, telefones, senhas nem valores de clientes.</li>
           <li>A conversa não fica guardada: ela some quando você fecha.</li>
         </ul>
+      ) : kind === 'note' ? (
+        <ul>
+          <li>Quem lê a notinha é uma inteligência artificial (IA). Ela pode errar, e você confere tudo antes de guardar.</li>
+          <li>A foto é enviada para a IA da Cloudflare, uma empresa de fora do Forná. Vai tudo o que aparece nela, inclusive preços e o CPF na nota. Se preferir, cubra essa parte antes.</li>
+          <li>O Forná não guarda a foto. Só entra no estoque o que você confirmar.</li>
+        </ul>
       ) : (
         <ul>
           <li>Quem escreve o rascunho é uma inteligência artificial (IA). Ela pode errar.</li>
