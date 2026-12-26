@@ -39,7 +39,7 @@ No computador, o menu fica à esquerda; o botão de três riscos deixa só os í
 «Meus dados», «Equipe», «Instalar o app», «Suas respostas» e «Sair» ficam em «Sua conta», no fim do menu.
 Sem internet, dá para consultar a cópia guardada no aparelho e anotar orçamentos novos, que são enviados quando a internet volta. O resto não grava.
 O sino no topo mostra os avisos; «Escolher quais aparecem» desliga um tipo.
-Esta ajuda abre no botão «Ajuda», no topo da tela, ao lado do sino. Escolha um assunto e toque numa das «Dúvidas comuns»: a resposta já está pronta e não usa a IA.
+Esta ajuda abre no botão «Ajuda», no topo da tela. Escolha um assunto e toque numa das «Dúvidas comuns»: a resposta pronta não usa a IA.
 
 # Nome da confeitaria
 Na tela «Início», embaixo da saudação: «Dizer o nome da confeitaria» ou «Mudar nome». O nome do cardápio é mudado à parte, na tela «Cardápio».

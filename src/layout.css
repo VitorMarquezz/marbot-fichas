@@ -72,13 +72,13 @@
 .home-view .section-head { flex-wrap: nowrap; margin-bottom: 6px; }
 .home-view .section-head .btn.text { padding: 4px 0; font-size: 13.5px; white-space: nowrap; }
 .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
-.kpi { display: grid; justify-items: start; align-content: start; padding: 14px 16px; border: 1px solid transparent; border-radius: var(--r-lg); background: var(--brand-soft); box-shadow: var(--shadow); color: var(--ink); text-align: left; cursor: pointer; min-width: 0; }
+.kpi { display: grid; justify-items: start; align-content: start; padding: 14px 16px; border: 1px solid transparent; border-radius: var(--r-lg); background: var(--brand-soft); box-shadow: var(--shadow); color: var(--ink); text-align: left; cursor: pointer; min-width: 0; container-type: inline-size; }
 .kpi:hover { border-color: var(--brand-2); }
 .kpi:focus-visible { box-shadow: var(--focus); }
 .kpi-label { margin-top: 6px; font-size: 13.5px; font-weight: 600; color: var(--brand-dark); }
 .kpi small { font-size: 12.5px; line-height: 1.4; color: var(--brand-dark); }
 .kpi .bad { color: var(--bad); font-weight: 600; }
-.kpi > strong { font-size: 25px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
+.kpi > strong { font-size: clamp(16px, 16cqi, 25px); /* o valor cabe numa linha no cartão estreito */ font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; overflow-wrap: anywhere; }
 .kpi.caramel { background: var(--caramel-soft); } .kpi.caramel :is(.kpi-label, small) { color: var(--caramel-ink); }
 .kpi.honey { background: var(--honey-soft); } .kpi.honey :is(.kpi-label, small) { color: var(--honey-ink); }
 .kpi.plain { background: var(--bg-2); } .kpi.plain :is(.kpi-label, small) { color: var(--ink-2); }
@@ -109,9 +109,9 @@
 .chart-tip.last { right: 0; }
 
 /* mais vendidos, em rosca */
-.share { display: flex; align-items: center; gap: 16px; margin-top: 12px; }
+.share { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 16px; margin-top: 12px; }
 .share ul, .home-today ul, .home-bills ul, .home-bdays ul { list-style: none; margin: 0; padding: 0; }
-.share ul { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.share ul { flex: 1 1 200px; min-width: 0; /* sem espaço ao lado, a lista desce para baixo da rosca */ display: grid; gap: 8px; }
 .share li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; font-size: 13.5px; line-height: 1.35; }
 .share li i { width: 12px; height: 12px; border-radius: 3px; align-self: start; margin-top: 3px; }
 .share li small { margin-left: 6px; white-space: nowrap; font-size: 12.5px; color: var(--ink-3); }
