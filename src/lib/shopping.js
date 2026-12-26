@@ -1,6 +1,6 @@
 // Lista de compras e estoque: contas sem tela, sem planilha e sem banco.
 // O caminho é sempre o mesmo: encomenda → receita ligada a cada produto → ingredientes da ficha. Quando falta um dado, o app pede para conferir; nunca chuta.
-import { addDays, byDue, dateBr, findRecipe, isoDate } from './crm.js';
+import { addDays, byDue, dateBr, findRecipe, isoDate, sameValue } from './crm.js';
 import { qtyFmt } from './costs.js';
 import { norm } from './match.js';
 import { toNum } from './number.js';
@@ -125,39 +125,47 @@ export function listText(lines, extras, { from, to }) {
 }
 
 // ---------- estoque ----------
-// Tem agora = soma do que foi lançado (o que está na prateleira). O previsto fica sempre separado, e só vira baixa quando ela confirma.
+// Tem agora = soma do que foi lançado (o que está na prateleira). A encomenda que fica pronta sai sozinha, no banco (migração 024):
+// o app só deixa escrito em `usage` o que ela usa. O previsto fica sempre separado.
 
-const DAYS_BACK = 14;
-const since = (s) => isoDate(new Date(s.created_at));
-
-/**
- * Encomendas já feitas, que usam algo do estoque e ainda não tiveram baixa.
- * Só conta encomenda a partir do dia em que o item entrou no estoque: o que foi antes já não estava na prateleira.
- */
-export function pendingWriteOffs(orders, stock, done, recipes, items, today = isoDate()) {
-  const tracked = new Map(stock.map((s) => [keyOf(s), s]));
-  return orders.filter((o) => (o.status === 'pronta' || o.status === 'entregue') && o.due_date >= addDays(today, -DAYS_BACK) && !done.includes(o.id)).sort(byDue)
-    .map((order) => {
-      const { uses, review } = orderUsage(order, recipes, items);
-      const lines = sumByItem(uses).flatMap((l) => { const s = tracked.get(l.key); return s && norm(s.unit) === norm(l.unit) && order.due_date >= since(s) ? [{ item: s.id, name: s.name, unit: s.unit, qty: l.need }] : []; });
-      return { order, lines, review };
-    }).filter((x) => x.lines.length);
+/** O que a encomenda usa, no formato que o banco desconta. `left` = o que não deu para calcular, com o motivo. */
+export function usageOf(order, recipes, items) {
+  const { uses, review } = orderUsage(order, recipes, items);
+  return { lines: sumByItem(uses).map((l) => ({ kind: l.kind, name: l.name, unit: l.unit, qty: l.need })), left: review };
 }
 
+/** Encomendas sem a conta feita: as confirmadas e as que ficaram prontas antes de dar tempo. As de antes da 024 não têm made_at e ficam de fora. */
+export const needUsage = (orders) => orders.filter((o) => o.usage === null && (o.status === 'confirmada' || ((o.status === 'pronta' || o.status === 'entregue') && o.made_at)));
+
 /**
- * Cada item com o que tem agora e o que vai sobrar depois das encomendas confirmadas (e das prontas que ainda não tiveram baixa).
+ * Contas para gravar. Com a planilha recém-lida (`fresh`), refaz também as confirmadas cuja receita mudou e as prontas em que faltava alguma coisa;
+ * a pronta que já foi descontada inteira não muda mais.
+ */
+export function usageRows(orders, recipes, items, fresh = false) {
+  const need = new Set(needUsage(orders).map((o) => o.id));
+  const again = (o) => fresh && !!o.usage && (o.status === 'confirmada' || (!!o.made_at && o.status !== 'cancelada' && o.usage.left?.length > 0));
+  return orders.filter((o) => need.has(o.id) || again(o)).map((o) => ({ id: o.id, items: o.items, usage: usageOf(o, recipes, items) }))
+    .filter((r) => !sameValue(r.usage, orders.find((o) => o.id === r.id).usage));
+}
+
+const DAYS_BACK = 14;
+/** Encomendas prontas há pouco em que algum produto não saiu do estoque, para a pessoa completar. */
+export const notDeducted = (orders, today = isoDate()) => orders
+  .filter((o) => (o.status === 'pronta' || o.status === 'entregue') && o.made_at && o.usage?.left?.length > 0 && isoDate(new Date(o.made_at)) >= addDays(today, -DAYS_BACK)).sort(byDue);
+
+/**
+ * Cada item com o que tem agora e o que vai sobrar depois das encomendas confirmadas.
  * `low`: 'now' = já está abaixo do mínimo ou zerado; 'soon' = vai ficar.
  */
-export function stockForecast(orders, stock, pending, recipes, items, today = isoDate()) {
+export function stockForecast(orders, stock, recipes, items, today = isoDate()) {
   const uses = sumByItem(toMake(orders, today, '9999-12-31').flatMap((o) => orderUsage(o, recipes, items).uses));
   return stock.map((s) => {
     const use = uses.find((u) => u.key === keyOf(s));
     const clash = !!use && norm(use.unit) !== norm(s.unit);
-    const waiting = near(pending.reduce((a, p) => a + p.lines.filter((l) => l.item === s.id).reduce((b, l) => b + l.qty, 0), 0));
     const planned = use && !clash ? use.need : 0;
-    const after = near(s.balance - waiting - planned);
+    const after = near(s.balance - planned);
     const short = (n) => n < s.min_qty || n < 0;
-    return { ...s, balance: near(s.balance), waiting, planned, after, clash, low: short(s.balance) || (s.balance <= 0 && s.min_qty > 0) ? 'now' : short(after) ? 'soon' : '' };
+    return { ...s, balance: near(s.balance), planned, after, clash, low: short(s.balance) || (s.balance <= 0 && s.min_qty > 0) ? 'now' : short(after) ? 'soon' : '' };
   });
 }
 

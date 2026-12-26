@@ -20,7 +20,7 @@ const json = (body, status = 200) => new Response(JSON.stringify(body), { status
 /** @param {object} o.env segredos da função @param {(url:string, init:object)=>Response|undefined} o.intercept troca uma resposta */
 export function world({ env = ENV, intercept } = {}) {
   const users = []; // { id, email, confirmed, created_at, identities }
-  const sessions = new Map(); // acesso do Fornada → conta
+  const sessions = new Map(); // acesso do Forná → conta
   const rows = new Map(); // google_connections
   const codes = new Map(); // código → o que a pessoa autorizou
   const grants = new Map(); // refresh token → { client, scope, alive }

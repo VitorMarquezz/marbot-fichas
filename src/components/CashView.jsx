@@ -9,12 +9,12 @@ import { CARD_BILL, ORDERS, active, categoryFor, categoryNames, groupsFor, missi
 import { linkChanges, unpaid } from '../lib/finance/bills.js';
 import { cardFee, fitsOrders, friendly, inOrderChanges, isCardBill, isInOrder, joinBank, namesFor, quickCategories, readable, shortBank, twinOf } from '../lib/finance/join.js';
 import { norm } from '../lib/match.js';
-import { balanceDays, lastMonths, longMonth, monthTips, outsideNotes, spendingShares } from '../lib/finance/insights.js';
+import { balanceDays, keptOf100, lastMonths, longMonth, monthTips, outsideNotes, spendingShares } from '../lib/finance/insights.js';
 import ImportForm from './finance/ImportForm.jsx';
 import { BalanceChart, MonthsChart, SharesChart, Tips } from './finance/MoneyCharts.jsx';
 import SetupView from './finance/SetupView.jsx';
 import FormDrawer from './FormDrawer.jsx';
-import { IconAlert, IconBag, IconCoins, IconWallet, IconX } from './Icons.jsx';
+import { IconAlert, IconDownload, IconMinus, IconPlus, IconX } from './Icons.jsx';
 
 const monthOnly = (ym) => parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long' });
 const monthName = (ym) => `${monthOnly(ym).replace(/^./, (c) => c.toUpperCase())} ${ym.slice(0, 4)}`;
@@ -80,7 +80,7 @@ export default function CashView(props) {
       </div>
     );
   }
-  if (settings) return <div className="browser money"><SetupView {...props} onBack={() => setSettings(false)} /></div>;
+  if (settings) return <div className="browser money money-setup"><SetupView {...props} onBack={() => setSettings(false)} /></div>;
 
   const org = organizations?.[0];
   const accs = active(accounts);
@@ -98,6 +98,7 @@ export default function CashView(props) {
   const balances = accs.map((a) => ({ a, days: balanceDays(a, lines, month, rangeOf(month)) })).filter(({ days }) => days?.length > 1);
   const q = norm(query);
   const shown = all ? list.filter((x) => !q || norm(`${x.description} ${friendly(x.category)}`).includes(q)) : list.slice(0, FEW);
+  const kept100 = keptOf100(income, spent);
   const quiet = [...moved, ...inOrder].filter((l) => l.date.slice(0, 7) === month); // não contam, mas dá para ver e corrigir
   const quietNow = all && !q ? quiet : [];
   const outside = outsideNotes(items, month);
@@ -217,124 +218,135 @@ export default function CashView(props) {
   }
 
   return (
-    <div className="browser money">
-      <div className="fin-month" ref={top}>
-        <button className="carousel-arrow" onClick={() => { setMonth(shiftMonth(month, -1)); setNote(null); setFocus(null); }} aria-label="Mês anterior">‹</button>
-        <h1 className="display browser-title" aria-live="polite">{monthName(month)}</h1>
-        <button className="carousel-arrow" onClick={() => { setMonth(shiftMonth(month, 1)); setNote(null); setFocus(null); }} aria-label="Próximo mês">›</button>
+    <div className="browser money wide-view">
+      <div className="browser-bar money-head" ref={top}>
+        <div>
+          <h1 className="display browser-title">Dinheiro</h1>
+          <p className="muted small">O que entrou, saiu e sobrou em cada mês</p>
+        </div>
+        <div className="fin-month">
+          <button className="carousel-arrow" onClick={() => { setMonth(shiftMonth(month, -1)); setNote(null); setFocus(null); }} aria-label="Mês anterior">‹</button>
+          <h2 aria-live="polite">{monthName(month)}</h2>
+          <button className="carousel-arrow" onClick={() => { setMonth(shiftMonth(month, 1)); setNote(null); setFocus(null); }} aria-label="Próximo mês">›</button>
+        </div>
       </div>
 
       {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
 
-      <section className={`panel money-hero ${left < 0 ? 'is-neg' : left > 0 ? 'is-pos' : ''}`}>
-        <p>{left < 0 ? 'Faltou' : 'Sobrou'} em {monthOnly(month)}</p>
-        <strong className={left < 0 ? 'neg' : 'pos'}><span className="cur">R$</span>{money(Math.abs(left)).replace(/^R\$\s*/, '')}</strong>
-        <div className="money-io">
-          <div><span>Dinheiro que já entrou</span><strong className="pos">{money(income)}</strong></div>
-          <div><span>Dinheiro que já saiu</span><strong className="neg">{money(spent)}</strong></div>
-        </div>
-        {outside.length > 0 && <div className="money-outside">{outside.map((t) => <p key={t}>{t}</p>)}</div>}
-        {!readOnly && (pending > 0 || kept > 0) && (
-          <button className="money-pending" onClick={goAsk}>
-            <IconAlert />
-            <span>{waiting.some(inMonth) || !kept ? <>Ainda pode mudar. <u>Responder {many(pending)}</u></> : <>{many(kept)} {kept === 1 ? 'guardada' : 'guardadas'}. <u>Responder</u></>}</span>
-            <span aria-hidden="true">›</span>
-          </button>
+      <div className="money-top">
+        <section className={`panel money-hero ${left < 0 ? 'is-neg' : left > 0 ? 'is-pos' : ''}`}>
+          <p>{left < 0 ? 'Faltou' : 'Sobrou'} em {monthOnly(month)}</p>
+          <strong className={left < 0 ? 'neg' : ''}><span className="cur">R$</span>{money(Math.abs(left)).replace(/^R\$\s*/, '')}</strong>
+          <div className="money-io">
+            <div><span>Entrou</span><strong>{money(income)}</strong></div>
+            <div><span>Saiu</span><strong>{money(spent)}</strong></div>
+          </div>
+          {kept100 != null && <>
+            <div className="money-bar" aria-hidden="true"><i style={{ width: `${100 - kept100}%` }} /><i /></div>
+            <p className="money-100">De cada R$ 100 que entraram, {kept100 === 0 ? 'quase nada sobrou' : <>{kept100 === 1 ? 'sobrou' : 'sobraram'} <strong className="nowrap">R$ {kept100}</strong></>}.</p>
+          </>}
+          {outside.length > 0 && <div className="money-outside">{outside.map((t) => <p key={t}>{t}</p>)}</div>}
+          {!readOnly && (pending > 0 || kept > 0) && (
+            <button className="money-pending" onClick={goAsk}>
+              <IconAlert />
+              <span>{waiting.some(inMonth) || !kept ? <>Ainda pode mudar. <u>Responder {many(pending)}</u></> : <>{many(kept)} {kept === 1 ? 'guardada' : 'guardadas'}. <u>Responder</u></>}</span>
+              <span aria-hidden="true">›</span>
+            </button>
+          )}
+        </section>
+
+        {question && !readOnly && (org?.onboarded_at || focused) && (
+          <div ref={ask} className="ask-spot" tabIndex={-1}>
+            <Question
+              key={`${question.type}${question.line.id}`} question={question} current={current} items={items} categories={categories} busy={busy} onAnswer={answer} onCreate={createAndAnswer}
+              cashSales={entries.some((e) => e.category === CASH_SALE)} cashSpent={entries.some(isCashExpense)}
+              otherMonth={inMonth(question) ? '' : longMonth(question.line.date.slice(0, 7))}
+              canBeOrder={fitsOrders(question.line, items, lines)} fee={bills && fitsOrders(question.line, items, lines) ? cardFee(question.line, items) : null} owed={owed > 0} twin={twinOf(question.line, items)}
+              left={focused ? 0 : waiting.filter((x) => inMonth(x) === inMonth(question)).length}
+              onLater={() => (focused ? setFocus(null) : setLater([...later, question.line.id]))}
+            />
+          </div>
         )}
-      </section>
 
-      {question && !readOnly && (org?.onboarded_at || focused) && (
-        <div ref={ask} className="ask-spot" tabIndex={-1}>
-          <Question
-            key={`${question.type}${question.line.id}`} question={question} current={current} items={items} categories={categories} busy={busy} onAnswer={answer} onCreate={createAndAnswer}
-            cashSales={entries.some((e) => e.category === CASH_SALE)} cashSpent={entries.some(isCashExpense)}
-            otherMonth={inMonth(question) ? '' : longMonth(question.line.date.slice(0, 7))}
-            canBeOrder={fitsOrders(question.line, items, lines)} fee={bills && fitsOrders(question.line, items, lines) ? cardFee(question.line, items) : null} owed={owed > 0} twin={twinOf(question.line, items)}
-            left={focused ? 0 : waiting.filter((x) => inMonth(x) === inMonth(question)).length}
-            onLater={() => (focused ? setFocus(null) : setLater([...later, question.line.id]))}
-          />
-        </div>
-      )}
-
-      <div className="money-actions">
-        <button className="money-bring" onClick={() => { setNote(null); setImporting(true); }} disabled={readOnly || !accounts}>
-          <span className="money-bring-icon"><IconCoins /></span><strong>Trazer do banco</strong>
-        </button>
-        <button className="money-bring" onClick={() => { setNote(null); openEntry({ kind: 'entrada', category: CASH_SALE }); }} disabled={readOnly}>
-          <span className="money-bring-icon"><IconWallet /></span><strong>Anotar venda em dinheiro</strong>
-        </button>
-        <button className="money-bring" onClick={() => { setNote(null); openEntry({ kind: 'saida', cash: true }); }} disabled={readOnly}>
-          <span className="money-bring-icon"><IconBag /></span><strong>Anotar gasto em dinheiro</strong>
-        </button>
-        <p className="muted small">{lastFile ? `O último extrato vai até ${dateBr(lastFile).slice(0, 5)}.${lastFile < plusDays(isoDate(), -7) ? ' Já faz mais de uma semana: vale trazer outro.' : ''}` : 'Traga o arquivo OFX ou CSV do seu banco.'} “Em dinheiro” é o que foi pago em notas e moedas.</p>
+        <section className="panel money-actions" aria-label="Anotar ou trazer">
+          <button className="btn primary" onClick={() => { setNote(null); setImporting(true); }} disabled={readOnly || !accounts}><IconDownload width={18} height={18} /> Trazer do banco</button>
+          <button className="btn" onClick={() => { setNote(null); openEntry({ kind: 'entrada', category: CASH_SALE }); }} disabled={readOnly}><IconPlus width={18} height={18} /> Anotar venda em dinheiro</button>
+          <button className="btn" onClick={() => { setNote(null); openEntry({ kind: 'saida', cash: true }); }} disabled={readOnly}><IconMinus width={18} height={18} /> Anotar gasto em dinheiro</button>
+          <p className="muted small">{lastFile ? `O último extrato vai até ${dateBr(lastFile).slice(0, 5)}.${lastFile < plusDays(isoDate(), -7) ? ' Já faz mais de uma semana: vale trazer outro.' : ''}` : 'Traga o arquivo OFX ou CSV do seu banco.'} “Em dinheiro” é o que foi pago em notas e moedas.</p>
+        </section>
       </div>
 
       {note && <div className="undo-note" role="status"><span>{note.text}</span>{note.undo && <button className="btn text small" onClick={() => undo(note.undo)}>Desfazer</button>}<button className="icon-btn" onClick={() => setNote(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button></div>}
 
-      {bills && <BillsPanel bills={bills} orders={orders} clients={clients} have={bank.balances.some((b) => b.last_date) ? bank.balances.reduce((a, b) => a + b.balance_cents, 0) : null} readOnly={readOnly} openDrawer={openDrawer} openOrder={openOrder} onUndoPay={undoPay} onPay={payClick} />}
+      <div className="money-cols">
+        <div className="money-main">
+          <section className="panel money-happened">
+            <h2 className="section-title">O que aconteceu</h2>
+            {all && <label className="search"><span className="sr-only">Procurar</span><input type="search" placeholder="Procurar" value={query} onChange={(e) => setQuery(e.target.value)} /></label>}
+            <ul className="cash-list">
+              {shown.map((x) => (
+                <li key={x.id}>
+                  <span className="muted small">{shortDay(x.date)}</span>
+                  <span>
+                    <button className="hist-open" disabled={readOnly} title={x.line && !x.order && !x.entry ? readable(x.description) : undefined} onClick={() => (x.order ? openOrder(x.order) : x.entry ? openEntry(x.entry) : x.bill ? (x.bank ? setFocus(x.bank.id) : openDrawer('bill', x.bill)) : setFocus(x.line.id))}>{x.line && !x.order && !x.entry ? shortBank(x.description) : x.description}</button>
+                    <small className="muted">
+                      {!x.category ? (x.line ? 'Ainda não sei o que foi' : 'Outros') : friendly(x.category) === x.description ? (x.entry ? 'Você anotou' : x.bill ? 'Conta' : 'Do banco') : friendly(x.category)}
+                      {x.bank && <> · <button className="same-link" disabled={readOnly} onClick={() => setFocus(x.bank.id)}>visto no banco</button></>}
+                    </small>
+                  </span>
+                  <strong className={x.kind === 'entrada' ? 'pos' : 'neg'}>{x.kind === 'saida' ? '−' : '+'} {money(x.amount)}</strong>
+                </li>
+              ))}
+              {quietNow.map((l) => (
+                <li key={l.id}>
+                  <span className="muted small">{shortDay(l.date)}</span>
+                  <span><button className="hist-open" disabled={readOnly} title={readable(l.description)} onClick={() => setFocus(l.id)}>{shortBank(l.description)}</button><small className="muted">{isInOrder(l) ? 'Já está numa encomenda, não soma de novo' : 'Entre minhas contas, não conta'}</small></span>
+                  <strong className="muted">{money(Math.abs(l.amount_cents) / 100)}</strong>
+                </li>
+              ))}
+              {shown.length === 0 && query && <li className="muted">Não achei nada com esse nome.</li>}
+            </ul>
+            {shown.length === 0 && !query && (
+              <div className="money-empty">
+                <p>Nada de {monthOnly(month)} ainda.</p>
+                <p className="muted small">Traga o extrato do banco deste mês ou anote uma venda ou um gasto em dinheiro.</p>
+                {!readOnly && accounts && <button className="btn small" onClick={() => { setNote(null); setImporting(true); }}>Trazer do banco</button>}
+              </div>
+            )}
+            {(list.length > FEW || quiet.length > 0) && <button className="btn text" onClick={() => { setAll(!all); setQuery(''); }}>{all ? 'Mostrar menos' : `Ver tudo (${list.length + quiet.length})`}</button>}
+          </section>
 
-      {tips.length > 0 && <Tips tips={tips} />}
+          {months.some((m) => m.count > 0) && <MonthsChart months={months} current={month} onPick={pickMonth} />}
 
-      <section className="panel">
-        <h2 className="section-title">O que aconteceu</h2>
-        {all && <label className="search"><span className="sr-only">Procurar</span><input type="search" placeholder="Procurar" value={query} onChange={(e) => setQuery(e.target.value)} /></label>}
-        <ul className="cash-list">
-          {shown.map((x) => (
-            <li key={x.id}>
-              <span className="muted small">{shortDay(x.date)}</span>
-              <span>
-                <button className="hist-open" disabled={readOnly} title={x.line && !x.order && !x.entry ? readable(x.description) : undefined} onClick={() => (x.order ? openOrder(x.order) : x.entry ? openEntry(x.entry) : x.bill ? (x.bank ? setFocus(x.bank.id) : openDrawer('bill', x.bill)) : setFocus(x.line.id))}>{x.line && !x.order && !x.entry ? shortBank(x.description) : x.description}</button>
-                <small className="muted">
-                  {!x.category ? (x.line ? 'Ainda não sei o que foi' : 'Outros') : friendly(x.category) === x.description ? (x.entry ? 'Você anotou' : x.bill ? 'Conta' : 'Do banco') : friendly(x.category)}
-                  {x.bank && <> · <button className="same-link" disabled={readOnly} onClick={() => setFocus(x.bank.id)}>visto no banco</button></>}
-                </small>
-              </span>
-              <strong className={x.kind === 'entrada' ? 'pos' : 'neg'}>{x.kind === 'saida' && '−'}{money(x.amount)}</strong>
-            </li>
-          ))}
-          {quietNow.map((l) => (
-            <li key={l.id}>
-              <span className="muted small">{shortDay(l.date)}</span>
-              <span><button className="hist-open" disabled={readOnly} title={readable(l.description)} onClick={() => setFocus(l.id)}>{shortBank(l.description)}</button><small className="muted">{isInOrder(l) ? 'Já está numa encomenda, não soma de novo' : 'Entre minhas contas, não conta'}</small></span>
-              <strong className="muted">{money(Math.abs(l.amount_cents) / 100)}</strong>
-            </li>
-          ))}
-          {shown.length === 0 && query && <li className="muted">Não achei nada com esse nome.</li>}
-        </ul>
-        {shown.length === 0 && !query && (
-          <div className="money-empty">
-            <p>Nada de {monthOnly(month)} ainda.</p>
-            <p className="muted small">Traga o extrato do banco deste mês ou anote uma venda ou um gasto em dinheiro.</p>
-            {!readOnly && accounts && <button className="btn small" onClick={() => { setNote(null); setImporting(true); }}>Trazer do banco</button>}
-          </div>
-        )}
-        {(list.length > FEW || quiet.length > 0) && <button className="btn text" onClick={() => { setAll(!all); setQuery(''); }}>{all ? 'Mostrar menos' : `Ver tudo (${list.length + quiet.length})`}</button>}
-      </section>
+          {shares.parts.length > 0 && <SharesChart shares={shares} monthLabel={longMonth(month)} friendly={friendly} />}
 
-      {months.some((m) => m.count > 0) && <MonthsChart months={months} current={month} onPick={pickMonth} />}
+          <ChannelPanel orders={orders} month={month} />
 
-      {shares.parts.length > 0 && <SharesChart shares={shares} monthLabel={longMonth(month)} friendly={friendly} />}
+          <ReportPanel items={items} categories={categories} month={month} />
 
-      <ChannelPanel orders={orders} month={month} />
+          {balances.map(({ a, days }) => <BalanceChart key={a.id} name={a.name} days={days} />)}
+        </div>
+        <div className="money-side">
+          {bills && <BillsPanel bills={bills} orders={orders} clients={clients} have={bank.balances.some((b) => b.last_date) ? bank.balances.reduce((a, b) => a + b.balance_cents, 0) : null} readOnly={readOnly} openDrawer={openDrawer} openOrder={openOrder} onUndoPay={undoPay} onPay={payClick} />}
 
-      <ReportPanel items={items} categories={categories} month={month} />
+          {(owed > 0 || inBank.length > 0) && (
+            <section className="panel money-now">
+              <h2 className="section-title">Quanto você tem agora</h2>
+              <p className="chart-help">Não muda com o mês escolhido: é o mais recente que o app sabe.</p>
+              <ul className="cash-list setup-list">
+                {owed > 0 && <li><span>Clientes ainda vão te pagar</span><strong>{money(owed)}</strong></li>}
+                {inBank.map(({ a, b }) => {
+                  const cents = b?.balance_cents ?? a.initial_cents;
+                  const day = b?.last_date && b.last_date > a.initial_date ? b.last_date : a.initial_date;
+                  return <li key={a.id}><span>{a.name}<small className="muted">{b?.last_date ? 'Pelo último extrato' : 'Valor que você informou'}, em {dateBr(day)}</small></span><strong className={cents < 0 ? 'neg' : ''}>{money(cents / 100)}</strong></li>;
+                })}
+              </ul>
+            </section>
+          )}
 
-      {balances.map(({ a, days }) => <BalanceChart key={a.id} name={a.name} days={days} />)}
-
-      {(owed > 0 || inBank.length > 0) && (
-        <section className="panel">
-          <h2 className="section-title">Agora</h2>
-          <p className="chart-help">Não muda com o mês escolhido: é o mais recente que o app sabe.</p>
-          <ul className="cash-list setup-list">
-            {owed > 0 && <li><span>Clientes ainda vão te pagar</span><strong>{money(owed)}</strong></li>}
-            {inBank.map(({ a, b }) => {
-              const cents = b?.balance_cents ?? a.initial_cents;
-              const day = b?.last_date && b.last_date > a.initial_date ? b.last_date : a.initial_date;
-              return <li key={a.id}><span>{a.name}<small className="muted">{b?.last_date ? 'Pelo último extrato' : 'Valor que você informou'}, em {dateBr(day)}</small></span><strong className={cents < 0 ? 'neg' : ''}>{money(cents / 100)}</strong></li>;
-            })}
-          </ul>
-        </section>
-      )}
+          {tips.length > 0 && <Tips tips={tips} />}
+        </div>
+      </div>
 
       {org && <button className="btn text" onClick={() => setSettings(true)}>Ajustes</button>}
 

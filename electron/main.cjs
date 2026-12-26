@@ -1,4 +1,4 @@
-// Fornada — processo principal do app de desktop.
+// Forná — processo principal do app de desktop.
 const { app, BrowserWindow, ipcMain, protocol, shell, net, Menu } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -31,8 +31,8 @@ function createWindow() {
     height: 860,
     minWidth: 420,
     minHeight: 600,
-    title: 'Fornada',
-    backgroundColor: '#f4f5fa',
+    title: 'Forná',
+    backgroundColor: '#fbf9f5',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     show: false,

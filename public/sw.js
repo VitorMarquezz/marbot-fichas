@@ -1,4 +1,4 @@
-// Abre o Fornada sem internet. A página vem sempre da internet quando há; a cópia do aparelho só entra quando não há.
+// Abre o Forná sem internet. A página vem sempre da internet quando há; a cópia do aparelho só entra quando não há.
 // Por isso uma versão nova nunca fica presa: não há nada para "limpar" quando o site muda.
 // ASSETS e VERSION são preenchidos na publicação (vite.config.js).
 const VERSION = 'dev';

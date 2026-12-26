@@ -1,4 +1,4 @@
-/** Robô da Ajuda: desenho próprio, nas cores do Fornada. Só enfeite. @param {'hello'|'answers'} props.scene */
+/** Robô da Ajuda: desenho próprio, nas cores do Forná. Só enfeite. @param {'hello'|'answers'} props.scene */
 export default function HelpArt({ scene }) {
   const line = { fill: 'none', stroke: 'var(--ink)', strokeWidth: 3, strokeLinecap: 'round', strokeLinejoin: 'round' };
   const skin = { ...line, fill: 'var(--card)' };

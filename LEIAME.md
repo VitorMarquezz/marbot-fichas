@@ -1,10 +1,10 @@
-# Fornada
+# Forná
 
 App da confeitaria, no Windows (**Electron.js**, versão portátil) e no navegador: clientes, encomendas, agenda, fichas de custo e financeiro. Para ligar o login, veja [Contas, clientes e encomendas](#contas-clientes-e-encomendas).
 
 Ele também cadastra receitas na planilha de precificação **Claude Marbot** (Google Sheets), com leitura da receita sem IA. Dois assistentes com IA são opcionais: a **Ajuda** e o rascunho de receita ([seção 4](#4-assistentes-com-ia)).
 
-Na seção **Minhas receitas**, cada tipo de doce (uma aba da planilha) vira um botão no topo e as receitas aparecem em cartões que abrem com a ficha completa (ingredientes, custo, venda e lucro de cada unidade e lucro total da receita). A lista já mostra o preço e o lucro de 1 unidade. Na planilha do Google, a ficha tem a linha **LUCRO POR UNIDADE**; se as receitas antigas ainda não a tiverem, o app oferece o botão **Colocar em todas as receitas**.
+Na seção **Minhas receitas**, cada tipo de doce (uma aba da planilha) vira um botão no topo e as receitas aparecem numa lista. No computador, a receita escolhida fica aberta ao lado; no celular, ela abre na própria lista. A ficha mostra ingredientes, custo, venda e lucro de cada unidade e lucro total da receita. A lista já mostra o preço e o lucro de 1 unidade. Na planilha do Google, a ficha tem a linha **LUCRO POR UNIDADE**; se as receitas antigas ainda não a tiverem, o app oferece o botão **Colocar em todas as receitas**.
 
 No menu, **Ingredientes** mostra preços e embalagens, e **Como calculo o preço** mostra os valores que entram no preço (aba PARÂMETROS da planilha).
 
@@ -20,11 +20,11 @@ Na seção **Nova receita**, o fluxo é o mesmo que usamos no chat:
 
 ## 1. Abrir o app (versão portátil, sem instalar)
 
-1. Descompacte **Fornada-Portatil.zip** onde preferir (ex.: `Documentos`). Vai aparecer a pasta **Fornada**.
-2. Dentro dela, dê dois cliques em **Fornada.exe**.
+1. Descompacte **Forna-Portatil.zip** onde preferir (ex.: `Documentos`). Vai aparecer a pasta **Forna**.
+2. Dentro dela, dê dois cliques em **Forna.exe**.
 3. Se aparecer "O Windows protegeu o computador", clique em **Mais informações → Executar assim mesmo**. O aviso aparece porque o app não tem assinatura digital paga, e só acontece na primeira vez.
 
-Dica: clique com o botão direito em **Fornada.exe → Mostrar mais opções → Enviar para → Área de trabalho (criar atalho)** para abrir pela área de trabalho.
+Dica: clique com o botão direito em **Forna.exe → Mostrar mais opções → Enviar para → Área de trabalho (criar atalho)** para abrir pela área de trabalho.
 
 Não precisa instalar nada nem ter Node.js. Para remover, é só apagar a pasta.
 
@@ -38,33 +38,33 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 
 ### Para quem usa
 
-1. Entre no Fornada com **Continuar com Google**. A mesma autorização já vale para a planilha e para a agenda. A senha é digitada só na página do Google.
+1. Entre no Forná com **Continuar com Google**. A mesma autorização já vale para a planilha e para a agenda. A senha é digitada só na página do Google.
 2. O app procura sozinho a planilha que você já usa nele, inclusive em outro aparelho. Se houver mais de uma, abre a última usada. Se não houver nenhuma, na tela **Minhas receitas**, escolha **Criar uma planilha nova** ou **Escolher uma que já tenho**. Se faltarem abas na planilha escolhida, o app pergunta antes de acrescentar.
 3. A planilha criada pelo app começa com 5% de perda, 50% de margem e custo fixo de R$ 0,60 por unidade, que é só uma estimativa. Uma unidade média (brownie, fatia) conta como 3 pequenas, e uma grande (bolo inteiro), como 15; esses pesos também são estimativa. Ajuste em **Como calculo o preço**, no botão **Editar valores**. Se não souber quanto colocar, **Não sei calcular, me ajude** faz perguntas sobre a cozinha e separa a parte da confeitaria nas contas da casa. É uma estimativa, sem IA; os consumos usados estão em `src/lib/fixedQuiz.js`. **Quero detalhar meus gastos** deixa ajustar conta por conta.
 
 A ligação continua entre um dia e outro, e em todos os aparelhos. O Google só aparece de novo se você retirar o acesso, ficar seis meses sem usar, escolher uma planilha que já tem ou pedir para ver seus compromissos, ou se o próprio Google exigir.
 
-Para apagar um tipo de doce inteiro, escolha a aba em **Minhas receitas** e toque em **Excluir aba**. O app mostra quantas receitas saem junto e pede a confirmação. Se apagar sem querer, abra a planilha no Google e use **Arquivo → Histórico de versões**.
+Para apagar um tipo de doce inteiro, escolha a aba em **Minhas receitas** e toque em **Excluir aba**, embaixo da lista. O app mostra quantas receitas saem junto e pede a confirmação. Se apagar sem querer, abra a planilha no Google e use **Arquivo → Histórico de versões**.
 
 Para trocar de planilha ou desconectar, vá até o fim da tela **Minhas receitas**, em **Sua planilha**. Desconectar vale para todos os aparelhos e inclui a agenda. Quem usava a versão antiga conecta de novo uma vez.
 
 ### Encomendas no Google Agenda
 
-Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu Google um calendário chamado **Fornada: encomendas** e coloca lá cada encomenda e cada orçamento, com o cliente, os produtos, a hora e o endereço da entrega. Alergias, observações, telefone e valores não vão.
+Na tela **Agenda**, clique em **Conectar ao Google Agenda**. O app cria no seu Google um calendário chamado **Forná: encomendas** e coloca lá cada encomenda e cada orçamento, com o cliente, os produtos, a hora e o endereço da entrega. Alergias, observações, telefone e valores não vão.
 
-- Com o Fornada aberto, as mudanças vão sozinhas. Com o app fechado, nada é enviado.
-- As encomendas vão só do Fornada para o Google. Se você mudar uma encomenda no Google, ela não muda no app.
-- Para ver também os seus compromissos no Fornada, marque **Mostrar aqui os compromissos do meu Google Agenda**. É só leitura, da sua agenda principal, e nada fica guardado. O Google pede mais uma permissão, uma vez.
-- Vão as encomendas e os orçamentos dos últimos 30 dias em diante. O orçamento aparece com "Orçamento" no título, até o cliente aprovar. O que for apagado ou cancelado no Fornada sai do Google na próxima atualização.
+- Com o Forná aberto, as mudanças vão sozinhas. Com o app fechado, nada é enviado.
+- As encomendas vão só do Forná para o Google. Se você mudar uma encomenda no Google, ela não muda no app.
+- Para ver também os seus compromissos no Forná, marque **Mostrar aqui os compromissos do meu Google Agenda**. É só leitura, da sua agenda principal, e nada fica guardado. O Google pede mais uma permissão, uma vez.
+- Vão as encomendas e os orçamentos dos últimos 30 dias em diante. O orçamento aparece com "Orçamento" no título, até o cliente aprovar. O que for apagado ou cancelado no Forná sai do Google na próxima atualização.
 - Com o Google Agenda ligado, o orçamento e a encomenda têm o campo **Lembrar pelo Google Agenda**. Sem horário marcado, o lembrete chega às 9h. Para o aviso tocar, as notificações do Google Agenda precisam estar ligadas no celular. Precisa do arquivo `010_lembrete.sql` no banco.
 - **Desligar** para o envio e deixa o que já está lá. Para tirar tudo, apague o calendário no Google Agenda.
-- Desconectar a planilha retira a autorização do Fornada no Google, e isso inclui a da agenda. Para voltar, clique em **Atualizar** na Agenda ou em **Conectar com o Google** na Planilha.
+- Desconectar a planilha retira a autorização do Forná no Google, e isso inclui a da agenda. Para voltar, clique em **Atualizar** na Agenda ou em **Conectar com o Google** na Planilha.
 
 ### Para quem cuida do app (uma vez só)
 
-1. Acesse **https://console.cloud.google.com**. No topo, clique no seletor de projeto → **Novo projeto** → nome "Fornada" → **Criar**. Confira que esse projeto está selecionado.
+1. Acesse **https://console.cloud.google.com**. No topo, clique no seletor de projeto → **Novo projeto** → nome "Forná" → **Criar**. Confira que esse projeto está selecionado.
 2. Menu ☰ → **APIs e serviços → Biblioteca** → ative **Google Sheets API**, **Google Picker API** (é a tela de escolher a planilha), **Google Drive API** (é como o app acha a planilha que ele já criou) e **Google Calendar API** (a agenda).
-3. Menu ☰ → **Google Auth Platform** → **Começar**: nome do app `Fornada`, seu e-mail de suporte, público **Externo**, seu e-mail de contato → **Criar**.
+3. Menu ☰ → **Google Auth Platform** → **Começar**: nome do app `Forná`, seu e-mail de suporte, público **Externo**, seu e-mail de contato → **Criar**.
 4. Em **Acesso a dados**, deixe só `.../auth/drive.file` (a planilha), `.../auth/calendar.app.created` (só os calendários criados pelo app), `.../auth/calendar.events.owned.readonly` (ver os compromissos, só para quem pedir) e `openid` e `email` (o login). Se houver outros (`spreadsheets`, `drive.appdata`), remova.
 5. Em **Público-alvo**, clique em **Publicar app**. Em "Teste", só entram até 100 pessoas cadastradas à mão, e o Google desliga cada uma depois de 7 dias.
 6. Em **Clientes → Criar cliente**, crie dois, no mesmo projeto:
@@ -126,7 +126,7 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 
 ### Para quem usa
 
-- **Ajuda**, no ícone de robô com um “?”, no canto de baixo, à direita: um chat que explica como usar o app, um passo por vez. No computador, é uma janela no canto, que dá para minimizar sem perder a conversa. No celular, ocupa a parte de baixo. Ele só explica; não vê nem muda os seus dados. Os assuntos (Encomendas, Receitas e preço, Dinheiro, Cardápio, Conta e equipe) têm respostas prontas, que funcionam sem conta, sem internet e sem gastar as perguntas do dia. Quando a resposta cita uma tela, um botão abre essa tela.
+- **Ajuda**, no botão **Ajuda** do topo, ao lado do sino: um chat que explica como usar o app, um passo por vez. No computador, é uma janela no canto de baixo, à direita, que dá para minimizar sem perder a conversa. No celular, ocupa a parte de baixo. Ele só explica; não vê nem muda os seus dados. Os assuntos (Encomendas, Receitas e preço, Dinheiro, Cardápio, Conta e equipe) têm respostas prontas, que funcionam sem conta, sem internet e sem gastar as perguntas do dia. Quando a resposta cita uma tela, um botão abre essa tela.
 - **Me ajude a criar a receita**, em **Nova receita**: responda até três perguntas e receba um rascunho. Confira, corrija ou peça uma mudança, e toque em **Usar este rascunho**. A receita só é guardada no fim do caminho normal, quando você confirma.
 - **O que é enviado para a IA (Cloudflare):** o que você escrever ali e, na Ajuda, o nome da tela aberta e o aviso de erro das telas de receitas. Clientes, encomendas, dinheiro, receitas guardadas, e-mail e nome da confeitaria não vão. Não escreva dados de clientes na pergunta.
 - **Limite do dia, por conta:** 5 rascunhos de receita (pedir uma mudança também conta) e 11 perguntas na Ajuda. Um não gasta o outro. Foi calculado para 10 contas usarem tudo no mesmo dia sem passar da cota grátis. Somando todas as contas, são 50 rascunhos e 110 perguntas. Quando acaba, o app avisa. Volta às 21h, no horário de Brasília.
@@ -178,7 +178,7 @@ npm run dev        # versão de navegador em http://localhost:5173 (usa ID do cl
 npm start          # abre o app Electron
 npm test           # confere receitas, preços, gravação, financeiro, encomendas e a separação entre contas
 npm run build:web  # gera o site em dist-web
-npm run portable   # gera release/Fornada-Portatil.zip (Windows x64)
+npm run portable   # gera release/Forna-Portatil.zip (Windows x64)
 ```
 
 Para lançar uma versão nova, mude `version` no `package.json`, rode `npm run portable` e troque a pasta antiga pela nova. Configurações e login são mantidos.
@@ -216,7 +216,7 @@ No celular, abra o site e use **Adicionar à tela de início**: ele passa a abri
 
 - **Conta nova:** nasce no primeiro **Continuar com Google**. Não há cadastro com senha.
 - **Quem já tinha conta com e-mail e senha:** entra com o Google que usa o mesmo e-mail e cai na mesma conta, desde que o e-mail esteja confirmado no Supabase. Os dados não mudam.
-- **O e-mail da conta não é do Google?** Enquanto a conta ainda está aberta num aparelho, o Fornada pergunta e liga a ela o Google que a pessoa escolher. Se ela já saiu, há dois jeitos: criar uma conta Google com esse mesmo e-mail (o Google aceita e-mails de outros provedores), ou o dono mandar um link de recuperação em **Authentication → Users**. O link abre a conta, e o Fornada pede para ligar o Google.
+- **O e-mail da conta não é do Google?** Enquanto a conta ainda está aberta num aparelho, o Forná pergunta e liga a ela o Google que a pessoa escolher. Se ela já saiu, há dois jeitos: criar uma conta Google com esse mesmo e-mail (o Google aceita e-mails de outros provedores), ou o dono mandar um link de recuperação em **Authentication → Users**. O link abre a conta, e o Forná pede para ligar o Google.
 - **Não desligue Email** em **Authentication → Sign In / Providers**. O link de recuperação e o painel administrativo dependem dele. Enquanto ele estiver ligado, as senhas antigas ainda valem no servidor, mesmo sem a tela de senha no app. O que fazer com isso está em aberto em `PENDENCIAS.md`.
 - **Perdeu o acesso?** A recuperação é a da própria conta Google.
 - **Só você vai usar?** Entre primeiro e depois desligue os novos cadastros.
@@ -228,12 +228,12 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 ### Bom saber
 
 - **Nome da confeitaria:** a tela **Início** cumprimenta pelo nome. O app pergunta uma vez e dá para pular. Para dizer ou trocar depois, use **Dizer o nome da confeitaria** ou **Mudar nome**, embaixo da saudação. O nome do cardápio é mudado na tela **Cardápio**.
-- **Perguntas de boas-vindas:** na primeira vez, o app faz três perguntas (onde trabalha, como vende, o que está mais difícil) e usa as respostas só para escolher os **Atalhos para você**, na tela Início. Nada fica escondido. Dá para pular, e para trocar depois use **Suas respostas**, no menu.
+- **Perguntas de boas-vindas:** na primeira vez, o app faz três perguntas (onde trabalha, como vende, o que está mais difícil) e usa as respostas só para escolher os **Atalhos para você**, na tela Início. Nada fica escondido. Dá para pular, e para trocar depois use **Suas respostas**, em **Sua conta**, no fim do menu.
 - **Sua evolução**, na tela Início, compara os últimos 30 dias com os 30 anteriores: as vendas e os clientes que voltaram. As vendas contam pela data de entrega ou retirada, até hoje. A comparação só aparece quando há encomendas anotadas por tempo suficiente.
 - No plano grátis, o Supabase **pausa o projeto depois de 1 semana sem uso**. Os dados continuam lá: basta reativar no painel.
 - Se a internet cair com o app aberto, dá para consultar a última cópia guardada no aparelho e anotar **orçamentos novos**, que vão para a conta quando a conexão volta. O resto fica bloqueado. No site, isso vale depois da primeira abertura com internet.
 - **Avisos:** o sino no topo junta pedidos novos, encomendas atrasadas, contas a pagar, entregas de hoje e amanhã e orçamentos sem resposta. Em **Escolher quais aparecem**, desligue o que não quiser. Os avisos aparecem com o app aberto; não chegam como notificação do celular.
-- **Instalar o app**, no menu, mostra como colocar o Fornada na tela inicial do celular ou do computador.
+- **Instalar o app**, no menu, mostra como colocar o Forná na tela inicial do celular ou do computador.
 - **Equipe**, no menu: quem é dono convida pelo e-mail do Google e escolhe o acesso (Gerente, Financeiro ou Produção). **Convidar pelo WhatsApp** e **Convidar pelo e-mail** guardam o convite e abrem a mensagem escrita: confira e envie. O convite vale 30 dias. Quem é da Produção vê o que preparar, os clientes e o estoque, sem preços nem dinheiro. Uma conta que já tem dados de outra confeitaria não entra na equipe, para nada se misturar. Precisa da migração `021_equipe.sql`.
 - **Sair** pelo site apaga os dados guardados naquele navegador. No app do Windows, eles são apagados quando outra conta entra.
 - **O Dinheiro funciona sem Google:** veja a seção abaixo. A conta Google só é usada em **Minhas receitas**, na **Nova receita** e, se você quiser, na **Agenda**.
@@ -251,7 +251,11 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 
 A cliente abre o link, vê fotos e preços e toca em **Fazer encomenda**. Esse botão abre a conversa no WhatsApp ou, se você ligar **Receber pedidos pelo link**, um formulário em três passos.
 
-**Pedidos pelo link:** chegam no alto da tela **Encomendas** e no sino. Nada vira encomenda sozinho. **Fazer o orçamento** abre o formulário já preenchido, com o preço que está no cardápio; **Não vou atender** mostra o recado para você conferir, recusa e abre o WhatsApp com ele escrito. Aceito ou recusado, o pedido fica em **Falta avisar a cliente** até você tocar em **Já avisei**. A cliente também recebe um link do pedido, onde vê a resposta sozinha. Você escolhe a antecedência mínima em **Dados da confeitaria**. Há um limite de 5 pedidos por WhatsApp e 60 por confeitaria em 24 horas, contra pedido falso. O pedido respondido é apagado 60 dias depois. Precisa das migrações `022_pedidos_e_canais.sql` e `023_resposta_do_pedido.sql`.
+**Pedidos pelo link:** chegam no alto da tela **Encomendas** e no sino. Nada vira encomenda sozinho. Quando os preços e a taxa já estão certos e a cliente viu os preços, **Aceitar e avisar no WhatsApp** confirma a encomenda e abre a conversa com o aviso escrito. **Fazer o orçamento** abre o formulário já preenchido, com o preço que está no cardápio; **Não vou atender** mostra o recado para você conferir, recusa e abre o WhatsApp com ele escrito. Aceito ou recusado, o pedido fica em **Falta avisar a cliente** até você tocar em **Já avisei**. A cliente também recebe um link do pedido, onde vê a resposta sozinha. Você escolhe a antecedência mínima em **Dados da confeitaria**. Há um limite de 5 pedidos por WhatsApp e 60 por confeitaria em 24 horas, contra pedido falso. O pedido respondido é apagado 60 dias depois. Precisa das migrações `022_pedidos_e_canais.sql` e `023_resposta_do_pedido.sql`.
+
+**Taxa de entrega** (em **Cardápio**, **Mudar a taxa**): a combinar, fixa ou por bairro. Precisa da migração `025_taxa_de_entrega.sql`.
+
+**Pagamento pelo link** (em **Cardápio**, **Conectar Mercado Pago**): Pix ou cartão, direto na conta da confeitaria. Com ele ligado, **Aceitar e avisar no WhatsApp** já manda o link para pagar; pagou, a encomenda se confirma e o valor entra em **Dinheiro**. Precisa da migração `026_pagamento.sql` e da função `pagamento` (`supabase/functions/pagamento/index.ts`), publicada com **Verify JWT with legacy secret** desligado. Uma vez só, quem cuida do app cria uma aplicação no [Mercado Pago Developers](https://www.mercadopago.com.br/developers/panel/app), de Checkout Pro com a API de Orders, com o endereço de volta `https://SEU-PROJETO.supabase.co/functions/v1/pagamento`, o PKCE ligado e, em Webhooks, o mesmo endereço com `?aviso=1` no fim e o evento **Order**, e guarda em Edge Functions → Secrets: `MP_CLIENT_ID`, `MP_CLIENT_SECRET` e `MP_TOKEN_KEY` (32 bytes sorteados, em base64). A função confere cada pagamento no Mercado Pago antes de confirmar.
 
 1. No menu, abra **Cardápio** e clique em **Montar meu cardápio**. Escreva o nome da confeitaria e o WhatsApp.
 2. Em **Novo produto**, coloque foto, nome e preço. Sem preço, aparece "Preço a combinar". Em **Categoria**, escreva o nome que quiser (Bolos, Cookies…); depois é só escolher da lista.
@@ -280,15 +284,15 @@ A lista sai das encomendas **confirmadas** do período, das receitas da sua plan
 
 **Estoque:** comece com três a cinco ingredientes, em **Acompanhar um item**.
 
-- **Tem agora** só muda com o que você anota (**Comprei**, **Perdi**, **Contei agora**) ou confirma. O que as encomendas ainda vão usar aparece separado.
-- Encomenda pronta ou entregue aparece em **Dar baixa das encomendas**, com a quantidade sugerida. Corrija se precisar e toque em **Confirmar baixa**.
+- **Tem agora** só muda com o que você anota (**Comprei**, **Perdi**, **Contei agora**) ou com encomenda que fica pronta. O que as encomendas ainda vão usar aparece separado.
+- Quando a encomenda fica **pronta**, os ingredientes acompanhados saem do estoque sozinhos. Se ela voltar para antes de pronta, for cancelada ou mudar, o estoque se acerta. O que não deu para descontar aparece em **Não saiu do estoque**, com o motivo. Precisa da migração `024_estoque_automatico.sql`.
 - O total ficou diferente da prateleira? **Contei agora** corrige. Em **Últimas movimentações**, dá para desfazer o que veio depois da última contagem.
 - Precisa do arquivo `018_estoque.sql` no banco. Sem ele, a lista de compras funciona, mas o estoque não.
 
 ## Canais de venda e entregas
 
 - **De onde veio?**, no orçamento e na encomenda, anota o canal (WhatsApp, Instagram, cardápio, iFood, 99Food e outros) e a taxa que ele cobrou. Em **Dinheiro**, a tabela **De onde vieram as vendas** mostra quanto vendeu e quanto sobrou em cada um. Ela só compara: o resumo do mês continua contando o que entrou e saiu.
-- O Fornada não se liga ao iFood nem à 99Food. Anote essas vendas à mão.
+- O Forná não se liga ao iFood nem à 99Food. Anote essas vendas à mão.
 - **Ver no mapa** abre o endereço no Google Maps. Na Agenda, com duas ou mais entregas no dia, aparece a rota com todas as paradas, na ordem do horário.
 
 ## Dinheiro
@@ -298,7 +302,7 @@ A tela mostra quanto **sobrou** no mês, o que entrou e o que saiu. Sinais e sal
 - **"Ainda pode mudar. Responder 3 perguntas":** o "Sobrou" ainda depende de respostas suas. Toque no aviso para ir até a pergunta. As que você deixar para depois ficam guardadas ali.
 - **Anotar venda em dinheiro** e **Anotar gasto em dinheiro:** o que foi pago em notas e moedas. Pix, cartão e boleto chegam pelo extrato do banco.
 - Se depois você depositar esse dinheiro, toque em **Depositei ou veio de outra conta minha** quando o app perguntar. Para um saque, toque em **Saquei ou passei para outra conta minha**. Assim nada conta duas vezes.
-- **Trazer do banco:** no app ou site do banco, abra o extrato, salve em **OFX** (ou **CSV**) e escolha esse arquivo no Fornada. Excel e PDF não servem.
+- **Trazer do banco:** no app ou site do banco, abra o extrato, salve em **OFX** (ou **CSV**) e escolha esse arquivo no Forná. Excel e PDF não servem.
 - O que já está no app não entra de novo, e o mesmo dinheiro anotado e visto no banco conta uma vez só.
 - Se o app não souber o que foi alguma coisa, ele pergunta. A resposta vale para as próximas vezes, menos nos depósitos de encomenda e quando você só mudou o dinheiro de conta.
 - **Já está numa encomenda:** use quando um depósito do banco (da maquininha, por exemplo) é de encomendas que você já marcou como recebidas. O app não soma de novo. O botão só aparece quando o valor cabe nas encomendas recebidas. Se o depósito mistura encomenda e balcão, ainda não dá para separar. A taxa da maquininha não aparece como gasto.

@@ -78,7 +78,7 @@ export default function Welcome({ first, answers, onSave, onClose }) {
   return (
     <main className="login-page">
       <section className="panel login-card welcome" aria-labelledby="welcome-title">
-        <div className="login-brand"><img src={logo} alt="" /><span>Fornada</span></div>
+        <div className="login-brand"><img src={logo} alt="" /><span>Forná</span></div>
         <p className="muted small">Pergunta {n + 1} de {QUESTIONS.length}</p>
         <h1 id="welcome-title" className="display" ref={title} tabIndex={-1}>{q.title}</h1>
         {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
@@ -89,7 +89,7 @@ export default function Welcome({ first, answers, onSave, onClose }) {
             </button>
           ))}
         </div>
-        <p className="muted small">Usamos as respostas só para escolher os atalhos da tela Início. Você pode trocar depois, no menu, em Suas respostas.</p>
+        <p className="muted small">Usamos as respostas só para escolher os atalhos da tela Início. Você pode trocar depois, no menu, em Sua conta e depois Suas respostas.</p>
         <div className="welcome-foot">
           {n > 0 && <button type="button" className="btn ghost" disabled={busy} onClick={() => { setError(''); setN(n - 1); }}><IconArrowLeft /> Voltar</button>}
           {given[q.id] !== undefined && <button type="button" className="btn primary" disabled={busy} onClick={() => next(given)}>{busy ? 'Guardando…' : last ? 'Guardar' : 'Continuar'}</button>}

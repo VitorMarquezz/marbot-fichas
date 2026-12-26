@@ -1,21 +1,7 @@
 /* Assistentes de IA (chat de ajuda e rascunho de receita) e o nome da confeitaria na tela Início */
 
-/* ícone da ajuda, no canto de baixo à direita; some enquanto o chat está aberto */
-.help-open { position: fixed; z-index: 35; right: 24px; bottom: 24px; width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--brand); color: #fff; cursor: pointer; box-shadow: 0 8px 22px -6px rgba(35, 37, 59, 0.55); }
-.help-open span { position: absolute; top: -5px; right: -5px; width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid var(--brand); border-radius: 50%; background: #fff; color: var(--brand); font-size: 15px; font-weight: 800; line-height: 1; }
-.help-open:hover { background: var(--brand-dark); }
-.help-open:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
-.app:has(.help-chat) .help-open { visibility: hidden; }
-.content { padding-bottom: 76px; } /* o fim da página não fica embaixo do ícone */
-.app:has(.params-actions) .help-open { bottom: 96px; }
+.content { padding-bottom: 24px; }
 .help-chat { position: fixed; z-index: 48; inset: 0 0 0 auto; width: 380px; max-width: 100vw; display: flex; flex-direction: column; background: var(--card); color: var(--ink); border-left: 1px solid var(--line); box-shadow: -18px 0 40px -28px rgba(35, 37, 59, 0.5); }
-/* cores do Fornada Design System, tema novo. Quando o app inteiro usar esse tema (:root em styles.css), este bloco pode sair */
-.help-chat, .help-open {
-  --brand: #416373; --brand-dark: #33505e; --brand-2: #b3c8d1; --brand-soft: #e1e9ed; --on-brand: #ffffff;
-  --caramel: #c29767; --caramel-2: #e4d0bb; --caramel-ink: #6b5339; --honey-2: #f0e7b8; --honey-ink: #645a2c;
-  --ink: #2b3a42; --ink-2: #4a5961; --ink-3: #5c6b73; --bg: #fbf9f5; --bg-2: #f0ece4; --line: #e6e2d9;
-  --focus: 0 0 0 3px rgba(65, 99, 115, 0.45);
-}
 .help-chat:focus, .help-page:focus { outline: none; box-shadow: none; }
 .help-chat h3 { margin: 0; font-size: 17px; line-height: 1.35; }
 .help-chat p { margin: 0; }
@@ -122,15 +108,11 @@
   .help-chat > header { min-height: 52px; padding-block: 4px; }
   .app:has(.help-chat) .content { padding-bottom: 80vh; }
   .help-chat :is(.btn, .chip, .help-near button), .shop-edit { min-height: 44px; }
-  .help-open { right: 14px; width: 50px; height: 50px; bottom: calc(76px + env(safe-area-inset-bottom)); }
-  .content { padding-bottom: calc(138px + env(safe-area-inset-bottom)); }
-  /* acima das barras de salvar e do aviso de desfazer */
-  .app:has(.fe-actions, .review-actions, .params-actions, .undo-note) .help-open { bottom: calc(168px + env(safe-area-inset-bottom)); }
   .help-chat .icon-btn { width: 44px; height: 44px; }
 }
 /* celular estreito: no exemplo, o topo cabe numa linha só */
 @media (max-width: 480px) {
-  .topbar .status.demo { display: none; }
+  .topbar:has(.status.demo) .topbar-name, .topbar .status.demo { display: none; }
 }
 
 /* Meus dados */

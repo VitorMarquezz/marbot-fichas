@@ -8,7 +8,7 @@ export default function SheetLink({ title, url, onChange, onDisconnect }) {
       <h2 id="sheet-link-title">Sua planilha</h2>
       {leaving ? (
         <>
-          <p>Desconectar a conta Google? As receitas continuam na sua planilha. O app deixa de ter acesso a ela e ao Google Agenda, em todos os aparelhos, e apaga a cópia deste aparelho. A sua conta do Fornada continua aberta.</p>
+          <p>Desconectar a conta Google? As receitas continuam na sua planilha. O app deixa de ter acesso a ela e ao Google Agenda, em todos os aparelhos, e apaga a cópia deste aparelho. A sua conta do Forná continua aberta.</p>
           <div className="inline">
             <button className="btn small danger" onClick={onDisconnect}>Sim, desconectar</button>
             <button className="btn small ghost" onClick={() => setLeaving(false)}>Não</button>

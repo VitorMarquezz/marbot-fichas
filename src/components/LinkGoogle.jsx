@@ -27,7 +27,7 @@ export default function LinkGoogle({ email, onLater, onSignOut }) {
   return (
     <main className="login-page">
       <section className="panel login-card">
-        <div className="login-brand"><img src={logo} alt="" /><span>Fornada</span></div>
+        <div className="login-brand"><img src={logo} alt="" /><span>Forná</span></div>
         {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
         {busy ? (
           <div className="login-wait" role="status">
@@ -37,13 +37,13 @@ export default function LinkGoogle({ email, onLater, onSignOut }) {
         ) : other ? (
           <>
             <h1 className="display">Usar {other}?</h1>
-            <p>A sua conta do Fornada é {email}. Se continuar, você passa a entrar com {other}, e seus dados não mudam.</p>
+            <p>A sua conta do Forná é {email}. Se continuar, você passa a entrar com {other}, e seus dados não mudam.</p>
             <button className="btn primary" onClick={() => link(other)}>Sim, usar este Google</button>
             <button className="btn ghost" onClick={() => link()}>Escolher outro</button>
           </>
         ) : (
           <>
-            <h1 className="display">Agora o Fornada entra com o Google</h1>
+            <h1 className="display">Agora o Forná entra com o Google</h1>
             <p className="muted">Ligue o seu Google à conta {email}. Seus clientes, encomendas e receitas continuam os mesmos, e você não precisa mais de senha.</p>
             <button className="btn login-google" onClick={() => link()}><IconGoogle /> Continuar com Google</button>
             <button className="btn text login-demo" onClick={onLater}>Agora não</button>

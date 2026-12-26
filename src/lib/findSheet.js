@@ -1,4 +1,4 @@
-// Acha a planilha que a pessoa já usa no Fornada, para ela não precisar conectar de novo em outro aparelho.
+// Acha a planilha que a pessoa já usa no Forná, para ela não precisar conectar de novo em outro aparelho.
 import { missingTabs } from './newSheet.js';
 
 // com a permissão do app (drive.file), o Google só lista os arquivos que ele criou ou que a pessoa escolheu nele

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
 import { addDays, dateBr, isoDate } from '../lib/crm.js';
 import { money, qtyFmt } from '../lib/costs.js';
-import { amountText, kitchenItems, listText, pendingWriteOffs, shoppingLines, stockForecast, weekNeeds } from '../lib/shopping.js';
+import { amountText, kitchenItems, listText, notDeducted, shoppingLines, stockForecast, weekNeeds } from '../lib/shopping.js';
 import { IconPlus, IconX } from './Icons.jsx';
-import StockPanel, { WriteOffs } from './StockPanel.jsx';
+import StockPanel, { NotDeducted } from './StockPanel.jsx';
 
 const PERIODS = [[7, '7 dias'], [14, '14 dias'], [30, '30 dias']];
 const NO_STOCK = { items: [], moves: [], done: [] };
 
 /** Compras e estoque: o que as encomendas pedem, o que ela tem e o que falta comprar. */
-export default function ShoppingView({ orders, clients, store, readOnly, openOrder, shop, setShop, loadKitchen, sheetReady, onGo, operator }) {
+export default function ShoppingView({ orders, clients, store, readOnly, openOrder, shop, setShop, loadKitchen, sheetReady, onGo, operator, onKitchen }) {
   const [tab, setTab] = useState(operator ? 'stock' : 'list'); // a lista de compras usa os preços da planilha, que é de quem calcula
   const [kitchen, setKitchen] = useState(undefined); // undefined = lendo; null = sem planilha
   const [stock, setStock] = useState(null);
@@ -19,7 +19,7 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
   const loadSheet = useCallback(async (force) => {
     setSheetError('');
     if (force) setKitchen(undefined);
-    try { setKitchen(await loadKitchen(force)); } catch (e) { setSheetError(e.message); setKitchen(null); }
+    try { const k = await loadKitchen(force); setKitchen(k); if (k) onKitchen(k); } catch (e) { setSheetError(e.message); setKitchen(null); }
   }, [sheetReady]); // eslint-disable-line react-hooks/exhaustive-deps
   const loadStock = useCallback(async () => {
     try { setStock(await store.stock()); setStockError(''); } catch (e) { setStockError(e.message); }
@@ -31,7 +31,7 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
   const items = kitchen ? kitchenItems(kitchen.catalog) : [];
   const recipes = kitchen?.recipes || [];
   const now = stock || NO_STOCK;
-  const pending = pendingWriteOffs(orders, now.items, now.done, recipes, items, today);
+  const left = !operator && now.items.length ? notDeducted(orders, today) : [];
   const names = new Map(clients.map((c) => [c.id, c.name]));
 
   return (
@@ -58,15 +58,15 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
       )}
       {stockError && <div className="callout bad" role="alert"><p>{stockError}</p></div>}
 
-      {kitchen && pending.length > 0 && <WriteOffs pending={pending} names={names} store={store} readOnly={readOnly} reload={loadStock} />}
-      {tab === 'list' && kitchen && <ShoppingList {...{ orders, names, recipes, items, stock: now.items, pending, shop, setShop, openOrder, readOnly }} from={today} />}
+      {left.length > 0 && <NotDeducted orders={left} names={names} openOrder={openOrder} readOnly={readOnly} />}
+      {tab === 'list' && kitchen && <ShoppingList {...{ orders, names, recipes, items, stock: now.items, shop, setShop, openOrder, readOnly }} from={today} />}
       {tab === 'stock' && stock && <StockPanel store={store} stock={stock} items={items} orders={orders} clients={clients} readOnly={readOnly} reload={loadStock}
-        forecast={stockForecast(orders, stock.items, pending, recipes, items, today)} connected={!!kitchen} />}
+        forecast={stockForecast(orders, stock.items, recipes, items, today)} connected={!!kitchen} auto={operator || !orders.length || 'usage' in orders[0]} />}
     </div>
   );
 }
 
-function ShoppingList({ orders, names, recipes, items, stock, pending, shop, setShop, openOrder, readOnly, from }) {
+function ShoppingList({ orders, names, recipes, items, stock, shop, setShop, openOrder, readOnly, from }) {
   const [open, setOpen] = useState(''); // linha com a conta aberta
   const [extra, setExtra] = useState('');
   const [note, setNote] = useState('');
@@ -139,7 +139,6 @@ function ShoppingList({ orders, names, recipes, items, stock, pending, shop, set
           </ul>
         </section>
       )}
-      {pending.length > 0 && stock.length > 0 && <p className="limit-note small">Há encomendas prontas sem baixa. Até você conferir, “Já tenho” pode mostrar mais do que tem na prateleira.</p>}
 
       <section className="panel" aria-labelledby="buy-title">
         <h2 className="section-title" id="buy-title">Comprar</h2>

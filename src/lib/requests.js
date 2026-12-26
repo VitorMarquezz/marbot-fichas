@@ -1,7 +1,9 @@
 // Pedidos que a cliente faz pelo link do cardápio (sem tela e sem banco). As mesmas regras estão no banco, nas migrações 022 e 023.
 import { addDays, isoDate, orderMessage, whatsappLink } from './crm.js';
+import { norm } from './match.js';
 
-export const NO_REQUEST = { lines: [], due_date: '', due_time: '', delivery: false, address: '', notes: '', name: '', whatsapp: '' };
+export const NO_REQUEST = { lines: [], due_date: '', due_time: '', delivery: false, address: '', zone: '', notes: '', name: '', whatsapp: '' };
+export const OTHER_ZONE = 'outro'; // bairro que não está na lista: a taxa fica a combinar
 const keyOf = (id, size) => `${id}|${size}`;
 
 /** Muda a quantidade de um produto; zero tira da lista. @param {{id,size,qty}[]} lines */
@@ -34,14 +36,15 @@ export function stepProblem(step, f, menu, today) {
   if (step === 1) {
     if (!f.due_date) return 'Escolha o dia.';
     if (f.due_date < firstDay(menu, today)) return `O primeiro dia livre é ${br(firstDay(menu, today))}.`;
-    return f.delivery && !f.address.trim() ? 'Escreva o endereço da entrega.' : '';
+    if (f.delivery && !f.address.trim()) return 'Escreva o endereço da entrega.';
+    return f.delivery && menu.fee?.kind === 'bairro' && !f.zone ? 'Escolha o bairro.' : '';
   }
   if (f.name.trim().length < 2) return 'Escreva o seu nome.';
   return whatsappLink(f.whatsapp) ? '' : 'Confira o seu WhatsApp, com o DDD.';
 }
 
 /** O pedido no formato que o banco espera (send_order_request, migração 022). */
-export const requestBody = ({ lines, ...f }) => ({ ...f, items: lines });
+export const requestBody = ({ lines, zone, ...f }) => ({ ...f, items: lines, ...(f.delivery && { zone: zone === OTHER_ZONE ? '' : zone }) });
 
 /** Mensagem pronta, para a cliente avisar a confeitaria se quiser. */
 export const requestText = (f, items) => ['Olá! Acabei de fazer um pedido pelo cardápio:',
@@ -49,18 +52,25 @@ export const requestText = (f, items) => ['Olá! Acabei de fazer um pedido pelo 
   `${f.delivery ? 'Entrega' : 'Retirada'}: ${br(f.due_date)}${f.due_time ? ` às ${f.due_time}` : ''}`, `Nome: ${f.name.trim()}`].join('\n');
 
 // ---------- a cliente acompanha a resposta ----------
-/** Situação do pedido em palavras. `s` vem de request_status (migração 023); null = o pedido já foi apagado. */
+const STEP = { confirmada: { title: 'Encomenda confirmada!' }, pronta: { title: 'Encomenda pronta!' }, entregue: { title: 'Encomenda entregue', over: true } };
+const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+/** Situação do pedido em palavras. `pay` = centavos a pagar por aqui. `s` vem de request_status (migração 023); null = o pedido já foi apagado. */
 export function requestState(s, shop) {
   if (!s) return { title: 'Não encontrei este pedido', text: `Ele pode ter sido apagado depois de um tempo. Fale com ${shop}.`, over: true };
   const day = `Para ${br(s.due_date)}.`;
   if (s.status === 'recusado') return { title: 'Pedido não aceito', text: s.answer || `${shop} não vai conseguir atender este pedido.`, over: true };
   if (s.status === 'novo') return { title: 'Esperando a resposta', text: `${day} O pedido chegou, mas ainda não está confirmado. ${shop} vai responder.` };
-  return {
-    confirmada: { title: 'Encomenda confirmada!', text: day, good: true },
-    pronta: { title: 'Encomenda pronta!', text: day, good: true },
-    entregue: { title: 'Encomenda entregue', text: day, good: true, over: true },
-    cancelada: { title: 'Encomenda cancelada', text: `Ficou alguma dúvida? Fale com ${shop}.`, over: true },
-  }[s.step] || { title: 'Pedido aceito!', text: `${day} Falta só combinar: ${shop} vai mandar o valor no seu WhatsApp para você aprovar.`, good: true };
+  if (s.pay && s.step === 'orcamento') {
+    const { cents, total_cents, open } = s.pay;
+    return open
+      ? { title: 'Pedido aceito!', text: `${day} O total é ${brl(total_cents)}. Para confirmar, pague ${cents < total_cents ? `${brl(cents)} agora, como sinal` : 'por aqui'}, com Pix ou cartão.`, good: true, pay: cents }
+      : { title: 'O prazo para pagar passou', text: `${day} A encomenda ainda não está confirmada. Fale com ${shop} para receber um link novo.` };
+  }
+  const step = STEP[s.step];
+  if (step && s.pay?.open) return { ...step, text: `${day} Falta pagar ${brl(s.pay.cents)}.`, good: true, pay: s.pay.cents };
+  if (step) return { ...step, text: `${day}${s.paid ? ' Pagamento recebido.' : ''}`, good: true };
+  if (s.step === 'cancelada') return { title: 'Encomenda cancelada', text: `Ficou alguma dúvida? Fale com ${shop}.`, over: true };
+  return { title: 'Pedido aceito!', text: `${day} Falta só combinar: ${shop} vai mandar o valor no seu WhatsApp para você aprovar.`, good: true };
 }
 
 const MINE = 'pedidos-cardapio'; // só o código do pedido, no aparelho da cliente
@@ -89,18 +99,24 @@ export function requestToOrder(r, clients) {
   const known = clients.find((c) => digits(c.whatsapp) && digits(c.whatsapp) === digits(r.whatsapp));
   return {
     new_id: r.id, request: r.id, client_id: known?.id, guest: known ? null : { name: r.name, whatsapp: r.whatsapp },
-    due_date: r.due_date, due_time: (r.due_time || '').slice(0, 5), delivery: r.delivery, address: r.address, notes: r.notes, channel: 'cardapio',
+    due_date: r.due_date, due_time: (r.due_time || '').slice(0, 5), delivery: r.delivery, address: r.zone && !norm(r.address).includes(norm(r.zone)) ? `${r.address}, ${r.zone}` : r.address,
+    delivery_fee: r.fee_cents ? r.fee_cents / 100 : 0, notes: r.notes, channel: 'cardapio',
     items: r.items.map((i) => ({ name: requestItemName(i), qty: i.qty, price: i.price_cents ? i.price_cents / 100 : null })),
   };
 }
+/** Todos os preços e a taxa já são conhecidos: dá para aceitar direto, sem abrir o orçamento. */
+export const allPriced = (r) => r.items.every((i) => i.price_cents > 0) && (!r.delivery || (r.fee_cents ?? null) !== null);
+export const requestCents = (r) => r.items.reduce((a, i) => a + (i.price_cents || 0) * i.qty, 0) + (r.fee_cents || 0);
+/** A encomenda como vai ficar ao aceitar, no formato do formulário. Cobrando pelo link, ela só se confirma quando o pagamento cai. */
+export const acceptedOrder = (r, clients, charging = false) => { const { new_id, request, guest, ...o } = requestToOrder(r, clients); return { ...o, id: r.id, status: charging ? 'orcamento' : 'confirmada', deposit: '', balance_paid: false }; };
 export const refuseText = (r) => `Olá, ${r.name}! Recebi o seu pedido para ${br(r.due_date)}, mas infelizmente não vou conseguir atender desta vez. Quer combinar outra data?`;
 
 /** Já respondidos, mas a cliente ainda não foi avisada. Ficam na tela até a confeiteira dizer que avisou. */
 export const untoldRequests = (requests, orders) => (requests || []).filter((r) => r.told_at === null && (r.status !== 'novo' || orders.some((o) => o.id === r.id))).sort((a, b) => a.created_at.localeCompare(b.created_at));
-/** Mensagem para a cliente: a recusa que a confeiteira escreveu ou a encomenda como está agora. */
-export function answerText(r, orders) {
+/** Mensagem para a cliente: a recusa que a confeiteira escreveu ou a encomenda como está agora. `pay` = cobrança pedida (veja charge, em payments.js). */
+export function answerText(r, orders, pay = null) {
   if (r.status === 'recusado') return r.answer || refuseText(r);
   const o = orders.find((x) => x.id === r.id);
   if (o?.status === 'cancelada') return `Olá, ${r.name}! A sua encomenda para ${br(o.due_date)} foi cancelada.`;
-  return (o && orderMessage(o, r.name).text) || `Olá, ${r.name}! Aceitei o seu pedido para ${br(r.due_date)}. Já te passo o valor.`;
+  return (o && orderMessage(o, r.name, pay).text) || `Olá, ${r.name}! Aceitei o seu pedido para ${br(r.due_date)}. Já te passo o valor.`;
 }

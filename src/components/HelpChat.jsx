@@ -11,7 +11,7 @@ import { IconArrowRight, IconBag, IconBot, IconCake, IconCheck, IconCopy, IconDo
 const ICONS = { orders: IconBag, recipes: IconSheet, money: IconWallet, menu: IconCake, account: IconUsers };
 const THIS_SCREEN = 'Preciso de ajuda com esta tela';
 const INTRO = [
-  ['hello', 'Conheça a ajuda do Fornada', 'Ela ensina a usar o app, um passo por vez, enquanto você mexe na tela.'],
+  ['hello', 'Conheça a ajuda do Forná', 'Ela ensina a usar o app, um passo por vez, enquanto você mexe na tela.'],
   ['answers', 'Resposta na hora', 'Escolha um assunto e toque na dúvida: a resposta já está pronta. Para o resto, pergunte à IA.'],
 ];
 const NO_ANSWER = 'Não achei uma resposta pronta para isso. Tente outra palavra ou escolha um assunto.';

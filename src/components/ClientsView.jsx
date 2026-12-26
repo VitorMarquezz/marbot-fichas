@@ -28,13 +28,14 @@ export default function ClientsView({ clients, orders, readOnly, openClient, ope
           <button className="btn small primary" onClick={() => openClient()} disabled={readOnly}><IconPlus width={16} height={16} /> Novo cliente</button>
         </div>
       </div>
-      <ul className="fichas">
+      <ul className="fichas client-list">
         {list.map((c) => {
           const h = clientHistory(orders, c.id);
           const isOpen = open === c.id;
           return (
             <li key={c.id} className={`ficha ${isOpen ? 'open' : ''}`}>
               <button className="ficha-head" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : c.id)}>
+                <span className="avatar" aria-hidden="true">{c.name.trim().charAt(0).toUpperCase()}</span>
                 <span className="ficha-name">{c.name}{c.allergies && <span className="tag bad">alergia</span>}</span>
                 <span className="muted small">{h.list.length ? `${h.list.length} ${h.list.length === 1 ? 'encomenda' : 'encomendas'}` : 'sem encomendas'}</span>
                 <span className="ficha-toggle" aria-hidden="true" />

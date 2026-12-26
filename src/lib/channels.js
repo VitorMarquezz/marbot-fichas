@@ -1,7 +1,7 @@
 // De onde veio a venda, e quanto sobrou dela em cada canal (sem tela e sem banco).
 import { QUOTE, isLive, orderTotal } from './crm.js';
 
-export const CHANNELS = [['whatsapp', 'WhatsApp'], ['instagram', 'Instagram'], ['cardapio', 'Cardápio do Fornada'], ['balcao', 'Pessoalmente'], ['indicacao', 'Indicação'], ['ifood', 'iFood'], ['99food', '99Food'], ['outro', 'Outro']];
+export const CHANNELS = [['whatsapp', 'WhatsApp'], ['instagram', 'Instagram'], ['cardapio', 'Cardápio do Forná'], ['balcao', 'Pessoalmente'], ['indicacao', 'Indicação'], ['ifood', 'iFood'], ['99food', '99Food'], ['outro', 'Outro']];
 export const channelName = (id) => CHANNELS.find(([k]) => k === id)?.[1] || 'Sem canal anotado';
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;

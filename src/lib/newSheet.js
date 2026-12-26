@@ -72,7 +72,7 @@ const addTabs = (specs, firstId) => specs.flatMap((t, i) => {
 });
 
 /** Corpo do pedido que cria a planilha dedicada às receitas. */
-export function newSpreadsheet({ ingredientsTab, paramsTab }, title = 'Fornada: minhas receitas') {
+export function newSpreadsheet({ ingredientsTab, paramsTab }, title = 'Forná: minhas receitas') {
   const specs = [recipes('RECEITAS'), ingredients(ingredientsTab), params(paramsTab)];
   return {
     properties: { title, locale: 'pt_BR', timeZone: 'America/Sao_Paulo' },

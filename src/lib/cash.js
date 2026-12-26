@@ -1,4 +1,4 @@
-// Financeiro do Fornada: recebimentos das encomendas + lançamentos feitos à mão (sem tela e sem banco).
+// Financeiro do Forná: recebimentos das encomendas + lançamentos feitos à mão (sem tela e sem banco).
 import { CANCELED, orderTotal, receivedOn } from './crm.js';
 import { billsFlow } from './finance/bills.js';
 import { toNum } from './number.js';

@@ -1,6 +1,6 @@
 {
   "name": "marbot-fichas",
-  "productName": "Fornada",
+  "productName": "Forná",
   "description": "CRM para confeitarias: clientes, encomendas, agenda, fichas de custo e financeiro",
   "author": "Vitor Marquez",
   "private": true,
@@ -34,7 +34,7 @@
   },
   "build": {
     "appId": "br.com.marbotatelie.fichas",
-    "productName": "Fornada",
+    "productName": "Forná",
     "copyright": "Marbot Ateliê",
     "directories": {
       "output": "release",
@@ -56,6 +56,7 @@
         }
       ],
       "icon": "build/icon.ico",
+      "executableName": "Forna",
       "signAndEditExecutable": false
     }
   }

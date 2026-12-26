@@ -6,7 +6,7 @@ exports.default = async function afterPack(context) {
   if (context.electronPlatformName !== 'win32') return;
   const ResEdit = await import('resedit');
   const R = ResEdit.default || ResEdit;
-  const exePath = path.join(context.appOutDir, `${context.packager.appInfo.productFilename}.exe`);
+  const exePath = path.join(context.appOutDir, 'Forna.exe');
   const icoPath = path.join(context.packager.projectDir, 'build', 'icon.ico');
 
   const exe = R.NtExecutable.from(fs.readFileSync(exePath), { ignoreCert: true });
@@ -23,12 +23,12 @@ exports.default = async function afterPack(context) {
     const version = context.packager.appInfo.version;
     for (const l of vi.getAllLanguagesForStringValues()) {
       vi.setStringValues(l, {
-        ProductName: 'Fornada',
-        FileDescription: 'Fornada',
+        ProductName: 'Forná',
+        FileDescription: 'Forná',
         CompanyName: 'Marbot Ateliê',
         LegalCopyright: 'Marbot Ateliê',
-        OriginalFilename: 'Fornada.exe',
-        InternalName: 'Fornada',
+        OriginalFilename: 'Forna.exe',
+        InternalName: 'Forná',
         ProductVersion: version,
         FileVersion: version,
       });

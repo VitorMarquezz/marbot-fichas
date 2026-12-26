@@ -7,10 +7,12 @@ import { shrinkPhoto } from '../lib/photo.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
 import { IconBag, IconCake, IconExternal, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
+import { hasFeeRule } from '../lib/deliveryFee.js';
+import { MenuMoney } from './MenuMoney.jsx';
 import MenuShow from './MenuShow.jsx';
 
 /** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Se ligar, também recebe pedidos por ele. */
-export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store }) {
+export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store, pay_settings, team, onPay }) {
   const [preview, setPreview] = useState(false);
   const [note, setNote] = useState('');
   if (!menus || !menu_items) {
@@ -63,7 +65,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
           <p>{menu.published ? 'Quem tem o link vê o cardápio. O que você mudar aqui aparece lá.' : shown ? 'Só você está vendo. Quando estiver pronto, coloque no ar para mandar o link.' : 'Coloque pelo menos um produto para poder mostrar.'}</p>
         </div>
         {menu.published && link && <input className="menu-link" aria-label="Link do cardápio" readOnly value={link} onFocus={(e) => e.target.select()} />}
-        {menu.published && !link && <p className="muted small">{store.demo ? 'Nos dados de exemplo não há link. Veja em “Ver como a cliente vê”.' : 'Para copiar o link, abra o Fornada pelo site.'}</p>}
+        {menu.published && !link && <p className="muted small">{store.demo ? 'Nos dados de exemplo não há link. Veja em “Ver como a cliente vê”.' : 'Para copiar o link, abra o Forná pelo site.'}</p>}
         <div className="inline">
           {menu.published && link && (
             <>
@@ -90,6 +92,8 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
           <button className={`btn ${menu.take_orders ? 'small ghost' : 'primary'}`} disabled={readOnly} onClick={() => attempt(() => onPatch('menus', menu.id, { take_orders: !menu.take_orders }))}>{menu.take_orders ? 'Parar de receber pedidos pelo link' : 'Receber pedidos pelo link'}</button>
         </section>
       )}
+
+      {menu.take_orders && hasFeeRule(menu) && <MenuMoney menu={menu} pay_settings={pay_settings} team={team} store={store} readOnly={readOnly} openDrawer={openDrawer} onPay={onPay} />}
 
       {items.length === 0 && <section className="panel browser-empty"><p>Nenhum produto ainda. Comece pelo que você mais vende.</p></section>}
       {groups.map((g, at) => (

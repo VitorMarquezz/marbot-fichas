@@ -8,7 +8,7 @@ import CrmSection from './components/CrmSection.jsx';
 import ConnectSheet from './components/ConnectSheet.jsx';
 import SheetLink from './components/SheetLink.jsx';
 import { PublishStep, ResultStep } from './components/PublishStep.jsx';
-import { IconAlert, IconBot, IconMenu, IconX } from './components/Icons.jsx';
+import { IconAlert, IconBot, IconMenu, IconPlus, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
 import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, readGoogle, refreshGoogle, signOutGoogle } from './lib/google.js';
@@ -18,7 +18,7 @@ import { readIngredients } from './lib/localParser.js';
 import { buildQuestions, fillAnswers, openQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
 import { toNum } from './lib/number.js';
 import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
-import { nameSkipped, sendUse, sheetLink, supabase } from './lib/account.js';
+import { cameFromPay, nameSkipped, sendUse, sheetLink, supabase } from './lib/account.js';
 import { context, whyOff } from './lib/assistant.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { readDrafts } from './lib/drafts.js';
@@ -67,8 +67,11 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [publishError, setPublishError] = useState('');
   const [result, setResult] = useState(null);
   const [history, setHistory] = useState(loadHistory);
-  const [view, setView] = useState(() => (account || settings.demo ? 'home' : 'sheet'));
+  const [view, setView] = useState(() => (account && cameFromPay() ? 'menu' : account || settings.demo ? 'home' : 'sheet'));
   const [menuOpen, setMenuOpen] = useState(false); // menu lateral no celular
+  const [slim, setSlim] = useState(() => { try { return localStorage.getItem('marbot.menu') === 'slim'; } catch { return false; } }); // menu recolhido no computador
+  const [newOrder, setNewOrder] = useState(false); // tocou em "Novo" na barra do celular
+  const [topSpot, setTopSpot] = useState(null); // lugar no topo onde o Início põe a saudação
   const [presetTab, setPresetTab] = useState(null);
   const [dataVersion, setDataVersion] = useState(0);
   const [offline, setOfflineState] = useState(isOffline());
@@ -235,7 +238,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     saveExpenses('', null);
     save({ ...settings, spreadsheetId: '' });
     const { revoked, later } = await signOutGoogle();
-    setError(revoked ? '' : later ? 'A conta foi desconectada neste aparelho, mas não consegui falar com o servidor. Vou tentar de novo quando você abrir o Fornada com internet.' : 'A conta foi desconectada neste aparelho, mas não consegui avisar o Google. Para retirar o acesso por lá, abra myaccount.google.com/connections.');
+    setError(revoked ? '' : later ? 'A conta foi desconectada neste aparelho, mas não consegui falar com o servidor. Vou tentar de novo quando você abrir o Forná com internet.' : 'A conta foi desconectada neste aparelho, mas não consegui avisar o Google. Para retirar o acesso por lá, abra myaccount.google.com/connections.');
   }
 
   async function ensureCatalog(force = false) {
@@ -379,6 +382,8 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     setOpenAt(null);
     recipeCache.current.at = 0; setOpenRecipe(null); setView(k); setMenuOpen(false); window.scrollTo(0, 0); };
 
+  const toggleSlim = () => { setSlim(!slim); try { localStorage.setItem('marbot.menu', slim ? 'open' : 'slim'); } catch { /* só não lembra da escolha */ } };
+
   /** A Ajuda só oferece abrir as telas que esta pessoa tem no menu. */
   const canOpen = (k) => (operator ? OPERATOR_VIEWS.includes(k) : !!crm || ['sheet', 'ingredients', 'params', 'new'].includes(k));
 
@@ -430,12 +435,13 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   }
 
   return (
-    <div className="app">
-      <Sidebar view={view} crm={!!crm} operator={operator} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={askSignOut} onSignIn={onSignIn} />
+    <div className={`app ${slim ? 'slim' : ''}`}>
+      <Sidebar slim={slim} onSlim={toggleSlim} view={view} crm={!!crm} operator={operator} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={askSignOut} onSignIn={onSignIn} />
       <div className="content">
       <header className="topbar">
         <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><IconMenu /></button>
-        <span className="topbar-name">Fornada</span>
+        <span className="topbar-name">Forná</span>
+        <div className="top-page" ref={setTopSpot} />
         <div className="top-status">
           {demo ? (
             <>
@@ -449,6 +455,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
             </>
           )}
         </div>
+        <button className="btn help-open" aria-label="Abrir a ajuda" title="Tirar dúvidas" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={20} height={20} /><span>Ajuda</span></button>
         {crm && !operator && <NoticeBell list={notices} onOpen={(n) => { go(n.view); if (n.stage) setOpenAt({ stage: n.stage, n: Date.now() }); }} />}
       </header>
 
@@ -461,7 +468,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
 
       {created && !demo && (
         <div className="callout good created-note" role="status">
-          <p><strong>Sua conta foi criada com {created}.</strong> Já usava o Fornada com outro e-mail? Saia e entre com o Google desse e-mail.</p>
+          <p><strong>Sua conta foi criada com {created}.</strong> Já usava o Forná com outro e-mail? Saia e entre com o Google desse e-mail.</p>
           <button className="icon-btn" onClick={onSeen} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
         </div>
       )}
@@ -470,7 +477,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. {crm && !operator ? 'Dá para consultar tudo e anotar orçamentos novos. As outras mudanças voltam com a conexão.' : 'Dá para consultar tudo. As mudanças voltam com a conexão.'}
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} onTeam={setTeam} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} topSpot={topSpot} newOrder={newOrder} onNewOrder={() => setNewOrder(false)} onTeam={setTeam} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
 
       {view === 'install' && <InstallView />}
 
@@ -501,6 +508,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
               onSyntax={(syntax) => save({ ...settings, formulaSyntax: syntax })}
               onNewInTab={(tab) => { setPresetTab(tab); reset(); setPresetTab(tab); setView('new'); }}
             />
+          )}
+          {view === 'sheet' && !catalog?.tabs?.length && !linking && (
+            <p className="new-recipe"><button className="btn" onClick={() => go('new')}><IconPlus width={16} height={16} /> Nova receita</button></p>
           )}
           {view === 'sheet' && !demo && googleOn && !linking && !shouldFind && (
             <SheetLink
@@ -581,8 +591,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       </main>
       </>)}
       </div>
-      <BottomNav view={view} crm={!!crm} operator={operator} onGo={go} onMenu={() => setMenuOpen(true)} />
-      <button className="help-open" aria-label="Abrir a ajuda" title="Tirar dúvidas" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={28} height={28} /><span aria-hidden="true">?</span></button>
+      <BottomNav view={view} crm={!!crm} operator={operator} onGo={go} onNew={() => { if (!isCrm) go('orders'); setNewOrder(true); }} onMenu={() => setMenuOpen(true)} />
       {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} canOpen={canOpen} onGo={go} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
     </div>
   );

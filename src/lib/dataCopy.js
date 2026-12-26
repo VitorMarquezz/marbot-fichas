@@ -55,6 +55,6 @@ export function bankTable(lines, categories = []) {
 const WHOLE = ['organizations', 'clients', 'orders', 'cash_entries', 'accounts', 'categories', 'bills', 'menus', 'menu_items', 'order_requests', 'settings'];
 /** Tudo num arquivo só, do jeito que está guardado. `deleted` são os clientes e encomendas excluídos; `stock`, os itens do estoque e as últimas movimentações. */
 export const wholeCopy = (data, lines, deleted, stock = null, now = new Date()) => JSON.stringify({
-  app: 'Fornada', format: 1, made_at: now.toISOString(),
+  app: 'Forná', format: 1, made_at: now.toISOString(),
   ...Object.fromEntries(WHOLE.map((k) => [k, data[k] ?? null])), bank_lines: lines, deleted, stock,
 }, null, 1);

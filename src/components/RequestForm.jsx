@@ -1,11 +1,15 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { whatsappLink } from '../lib/crm.js';
 import { menuGroups, priceLabel, sizePrice } from '../lib/menu.js';
-import { NO_REQUEST, firstDay, qtyOf, requestBody, requestText, requestTotal, setLine, stepProblem } from '../lib/requests.js';
+import { feeText, requestFee } from '../lib/deliveryFee.js';
+import { NO_REQUEST, OTHER_ZONE, firstDay, qtyOf, requestBody, requestText, requestTotal, setLine, stepProblem } from '../lib/requests.js';
 import { IconX } from './Icons.jsx';
 
 const TITLES = ['O que você quer?', 'Para quando?', 'Quem está pedindo?'];
 const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+/** Em tela pequena o aviso pode nascer atrás dos botões do rodapé. */
+const intoSight = (el) => el?.scrollIntoView({ block: 'center' });
 
 /**
  * Pedido da cliente, em três passos. Sem conta: no aparelho dela fica só o código do pedido, para acompanhar a resposta.
@@ -39,6 +43,8 @@ export default function RequestForm({ menu, first, onSend, page, onClose }) {
   const close = () => (page ? window.history.back() : onClose());
   const total = requestTotal(f.lines, menu.items);
   const talk = whatsappLink(menu.whatsapp, requestText(f, menu.items));
+
+  const fee = requestFee(menu.fee, f);
 
   async function next(e) {
     e.preventDefault();
@@ -102,6 +108,16 @@ export default function RequestForm({ menu, first, onSend, page, onClose }) {
                 {[[false, 'Vou buscar'], [true, 'Quero entrega']].map(([v, l]) => <label className="ask-radio" key={l}><input type="radio" name="ask-delivery" checked={f.delivery === v} onChange={() => patch({ delivery: v })} />{l}</label>)}
               </fieldset>
               {f.delivery && <label>Endereço da entrega<textarea rows={2} maxLength={300} value={f.address} onChange={set('address')} autoComplete="street-address" placeholder="Rua, número e bairro" /></label>}
+              {f.delivery && menu.fee?.kind === 'bairro' && (
+                <label>Bairro
+                  <select value={f.zone} onChange={set('zone')}>
+                    <option value="" disabled>Escolher…</option>
+                    {menu.fee.zones.map((z) => <option key={z.name} value={z.name}>{z.name} ({feeText(z.cents)})</option>)}
+                    <option value={OTHER_ZONE}>Outro bairro (a combinar)</option>
+                  </select>
+                </label>
+              )}
+              {f.delivery && fee !== null && <p role="status">Taxa de entrega: <strong>{feeText(fee)}</strong></p>}
               {menu.delivery && <small>{menu.delivery}</small>}
             </>
           )}
@@ -110,11 +126,11 @@ export default function RequestForm({ menu, first, onSend, page, onClose }) {
               <label>Seu nome<input value={f.name} maxLength={80} onChange={set('name')} autoComplete="name" /></label>
               <label>Seu WhatsApp<input type="tel" value={f.whatsapp} maxLength={30} onChange={set('whatsapp')} autoComplete="tel" placeholder="(31) 90000-0000" /></label>
               <label>Algum recado? (opcional)<textarea rows={3} maxLength={500} value={f.notes} onChange={set('notes')} placeholder="Ex.: tema da festa, alergia, escrita no bolo" /></label>
-              <small>Seus dados vão só para {menu.title}, para responder a este pedido. O Fornada só guarda o pedido. <a href="./politica" target="_blank" rel="noreferrer">Privacidade</a></small>
+              <small>Seus dados vão só para {menu.title}, para responder a este pedido. O Forná só guarda o pedido. <a href="./politica" target="_blank" rel="noreferrer">Privacidade</a></small>
             </>
           )}
-          {f.lines.length > 0 && menu.show_prices && <p className="ask-total">{total.cents > 0 ? <>Perto de <strong>{brl(total.cents)}</strong>{total.open && ', mais o que está a combinar'}{f.delivery && ', sem a taxa de entrega'}</> : 'Valor a combinar'}</p>}
-          {error && <p className="ask-error" role="alert">{error}</p>}
+          {f.lines.length > 0 && menu.show_prices && <p className="ask-total">{total.cents > 0 ? <>Perto de <strong>{brl(total.cents + (fee || 0))}</strong>{total.open && ', mais o que está a combinar'}{f.delivery && (fee === null ? ', sem a taxa de entrega' : fee > 0 ? ', com a entrega' : '')}</> : 'Valor a combinar'}</p>}
+          {error && <p className="ask-error" role="alert" ref={intoSight}>{error}</p>}
           <div className="ask-foot">
             {step > 0 && <button type="button" className="ask-back" onClick={() => { setError(''); setStep(step - 1); }}>Voltar</button>}
             <button className="menu-cta" disabled={busy}>{step < 2 ? 'Continuar' : busy ? 'Enviando…' : 'Enviar pedido'}</button>

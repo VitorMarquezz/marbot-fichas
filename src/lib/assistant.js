@@ -69,7 +69,7 @@ const TEXTS = {
   'off-topic': 'Só consigo ajudar com receitas de confeitaria, padaria e salgados. Escreva qual você quer fazer.',
   'bad-answer': 'A resposta não veio completa. Tente de novo.',
   busy: 'A IA está ocupada agora. Espere um minuto e tente de novo.',
-  'not-configured': 'A IA ainda não está ligada no Fornada. O resto do app funciona normalmente.',
+  'not-configured': 'A IA ainda não está ligada no Forná. O resto do app funciona normalmente.',
   offline: 'Não consegui falar com a IA. Verifique sua internet e tente de novo.',
 };
 

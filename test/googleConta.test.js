@@ -119,7 +119,7 @@ test('conta antiga aberta: liga o Google; com outro e-mail, só depois de confir
   assert.equal(w.users.length, 2);
 });
 
-test('Google que já é de outra conta do Fornada não é tomado', async () => {
+test('Google que já é de outra conta do Forná não é tomado', async () => {
   const w = world();
   await w.login(BIA);
   const s = w.openSession(w.addUser('contato@loja.com')).access_token;

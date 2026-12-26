@@ -1,5 +1,5 @@
-// Conta Google do Fornada: abre a conta da pessoa e guarda, só aqui no servidor, o acesso à planilha e à agenda dela.
-// O app e o site recebem a sessão do Fornada e um acesso do Google que dura cerca de uma hora. O acesso permanente
+// Conta Google do Forná: abre a conta da pessoa e guarda, só aqui no servidor, o acesso à planilha e à agenda dela.
+// O app e o site recebem a sessão do Forná e um acesso do Google que dura cerca de uma hora. O acesso permanente
 // (refresh token) fica cifrado na tabela google_connections, que só esta função alcança, e nunca sai daqui.
 // Nada é escrito nos logs. O arquivo não usa tipos, para os testes rodarem o mesmo código (test/googleConta.test.js).
 //
@@ -117,7 +117,7 @@ export async function handle(req, env, fetch) {
   });
   const authHeaders = { apikey: req.headers.get('apikey') || '', 'Content-Type': 'application/json' };
 
-  /** Conta aberta no Fornada, conferida no Supabase. */
+  /** Conta aberta no Forná, conferida no Supabase. */
   async function person() {
     const authorization = req.headers.get('authorization') || '';
     const res = await fetch(`${env('SUPABASE_URL')}/auth/v1/user`, { headers: { ...authHeaders, Authorization: authorization } });

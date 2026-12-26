@@ -14,7 +14,7 @@ export default function ReportPanel({ items, categories, month }) {
   const last = longMonth(shiftMonth(month, -1));
   function download() {
     const url = URL.createObjectURL(new Blob([toCsv(reportTable(report, friendly))], { type: 'text/csv;charset=utf-8' }));
-    Object.assign(document.createElement('a'), { href: url, download: `fornada-relatorio-${month}.csv` }).click();
+    Object.assign(document.createElement('a'), { href: url, download: `forna-relatorio-${month}.csv` }).click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
   }
   return (

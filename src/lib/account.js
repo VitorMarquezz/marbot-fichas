@@ -13,6 +13,13 @@ const OWNER = 'marbot.account'; // de quem são os dados guardados neste aparelh
 const hash = new URLSearchParams(typeof window !== 'undefined' ? window.location.hash.slice(1) : '');
 export const linkError = hash.get('error_code') ? 'Este link venceu ou já foi usado.' : '';
 
+// volta da página em que a pessoa autoriza o Mercado Pago (função pagamento): ok, nao, venceu ou erro
+let payBack = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : '').get('mercadopago') || '';
+if (payBack) window.history.replaceState(null, '', window.location.pathname);
+export const cameFromPay = () => !!payBack;
+/** O resultado, uma vez só. */
+export const takePayBack = () => { const r = payBack; payBack = ''; return r; };
+
 export const accountsOn = !!(url && key);
 export const supabase = accountsOn
   ? createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: SESSION } })
@@ -46,7 +53,7 @@ export function openedAccount(user) {
 /** Dá para entrar: há contas e o app tem a identificação dele no Google. */
 export const loginReady = accountsOn && googleReady;
 
-/** Abre no Fornada a conta que o servidor confirmou. @returns {Promise<{created:boolean, email:string}>} */
+/** Abre no Forná a conta que o servidor confirmou. @returns {Promise<{created:boolean, email:string}>} */
 async function open({ userId, email, created, session, google }) {
   claimDevice(userId); // antes de guardar a autorização: apaga o que era de outra pessoa
   acceptGoogle(google);
@@ -82,7 +89,7 @@ export async function finishGoogleLogin() {
 export const needsGoogle = (user) => loginReady && Array.isArray(user?.identities) && !user.identities.some((i) => i.provider === 'google');
 
 /**
- * Liga o Google à conta que está aberta. O servidor confere as duas: a sessão do Fornada e a conta Google.
+ * Liga o Google à conta que está aberta. O servidor confere as duas: a sessão do Forná e a conta Google.
  * @param {string} [email] e-mail Google que a pessoa confirmou, quando é diferente do e-mail da conta
  */
 export const linkGoogle = (email) => connectGoogle({ want: [], ...(email ? { link: email } : {}) });
@@ -95,7 +102,7 @@ export async function signOut() {
 }
 
 /**
- * Calendário do Fornada no Google Agenda desta conta: { id, on }. Fica junto do cadastro da conta, para o
+ * Calendário do Forná no Google Agenda desta conta: { id, on }. Fica junto do cadastro da conta, para o
  * celular e o computador usarem o mesmo calendário em vez de criar um cada.
  */
 export const calendarLink = {

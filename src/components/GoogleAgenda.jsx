@@ -137,7 +137,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, read,
         <>
           <p className="muted small">
             {connected
-              ? `Ligado: as mudanças vão sozinhas enquanto o Fornada estiver aberto.${doneAt ? ` Atualizado às ${doneAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` : ''}`
+              ? `Ligado: as mudanças vão sozinhas enquanto o Forná estiver aberto.${doneAt ? ` Atualizado às ${doneAt.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.` : ''}`
               : 'A ligação com o Google caiu. Toque em Atualizar para conectar de novo.'}
             {' '}O que você mudar no Google não muda aqui.
           </p>
@@ -147,7 +147,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, read,
             <button className="btn small ghost" onClick={() => setLeaving(true)} disabled={readOnly}>Desligar</button>
           </div>
           <label className="toggle"><input type="checkbox" checked={read} disabled={readOnly} onChange={(e) => onRead(e.target.checked)} /><span>Mostrar aqui os compromissos do meu Google Agenda</span></label>
-          {read && <small className="muted">{canRead ? 'Só para ver: o Fornada não muda nem guarda esses compromissos.' : 'Toque em Atualizar para ver seus compromissos.'}</small>}
+          {read && <small className="muted">{canRead ? 'Só para ver: o Forná não muda nem guarda esses compromissos.' : 'Toque em Atualizar para ver seus compromissos.'}</small>}
         </>
       )}
     </section>

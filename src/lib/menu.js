@@ -1,6 +1,7 @@
 // Regras do cardápio só para mostrar (sem tela e sem banco).
 import { whatsappLink } from './crm.js';
 import { norm } from './match.js';
+import { publicFee } from './deliveryFee.js';
 import { lookOf } from './menuLook.js';
 import { toNum } from './number.js';
 
@@ -73,7 +74,7 @@ export const nextPosition = (items) => items.reduce((a, i) => Math.max(a, i.posi
 export function publicView(menu, items) {
   const { title, intro, whatsapp, show_prices } = menu;
   return {
-    title, intro, whatsapp, show_prices, ...lookOf(menu), take_orders: !!menu.take_orders, min_days: menu.min_days ?? 0,
+    title, intro, whatsapp, show_prices, ...lookOf(menu), take_orders: !!menu.take_orders, min_days: menu.min_days ?? 0, fee: publicFee(menu),
     items: items.filter((i) => i.visible).sort(byPosition).map((i) => ({
       id: i.id, name: i.name, description: i.description, photo: i.photo, photos: i.photos || [], category: i.category || '', size: i.size || '',
       price_cents: show_prices ? i.price_cents : null,

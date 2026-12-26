@@ -1,8 +1,8 @@
-# Fornada (marbot-fichas)
+# Forná (marbot-fichas)
 
 **App de gestão para confeitarias pequenas: clientes, encomendas, agenda, custo das receitas, cardápio e dinheiro, no computador e no celular.**
 
-O app se chama **Fornada**. O repositório continua com o nome antigo, `marbot-fichas`, porque o projeto nasceu para a confeitaria **Marbot Ateliê**.
+O app se chama **Forná** (até 26/12/2026, Fornada). O repositório continua com o nome antigo, `marbot-fichas`, porque o projeto nasceu para a confeitaria **Marbot Ateliê**.
 
 - **Site:** https://fornada-confeitaria.pages.dev (dá para ver com dados de exemplo, sem criar conta)
 - **Situação:** fase alpha, em desenvolvimento. Veja as [limitações](#limitações).
@@ -52,7 +52,7 @@ Para quem tem uma confeitaria pequena e cuida de tudo no meio do trabalho. As te
 
 ```mermaid
 flowchart LR
-    APP["Fornada<br/>site e app do Windows<br/>(React)"]
+    APP["Forná<br/>site e app do Windows<br/>(React)"]
     APP -->|"clientes, encomendas,<br/>cardápio e dinheiro"| DB[("Supabase<br/>Postgres e Auth")]
     APP -->|"entrada e renovação<br/>do acesso ao Google"| FN["Função google-conta<br/>(Supabase)"]
     FN --> OAUTH["Login do Google"]
@@ -137,7 +137,7 @@ O texto completo está na [política de privacidade](https://fornada-confeitaria
 - Sem internet, dá para consultar a cópia guardada, mas não gravar. O site precisa de internet para abrir.
 - O extrato entra só por arquivo OFX ou CSV. Não há ligação direta com bancos nem leitura de PDF.
 - Receitas em foto, PDF, Excel ou `.doc` antigo não são lidas. É preciso copiar e colar o texto.
-- As encomendas vão do Fornada para o Google Agenda, com o app aberto. Mudanças feitas no Google não voltam.
+- As encomendas vão do Forná para o Google Agenda, com o app aberto. Mudanças feitas no Google não voltam.
 - Não há controle de estoque, contas a pagar nem pedidos pela internet.
 - O lucro mostrado é uma estimativa e não inclui, por exemplo, tempo de trabalho, impostos e entrega.
 - O app de computador é só para Windows e não tem assinatura digital, por isso o Windows pode mostrar um aviso ao abrir.

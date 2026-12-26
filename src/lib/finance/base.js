@@ -2,7 +2,7 @@
 import { toNum } from '../number.js';
 import { norm } from '../match.js';
 
-// O Fornada é só para confeitarias. O banco ainda aceita 'restaurante' em contas antigas, que passam a usar o plano da confeitaria.
+// O Forná é só para confeitarias. O banco ainda aceita 'restaurante' em contas antigas, que passam a usar o plano da confeitaria.
 export const BUSINESS = [['confeitaria', 'Confeitaria']];
 export const ACCOUNT_TYPES = [['banco', 'Conta de banco'], ['caixa', 'Dinheiro em caixa'], ['adquirente', 'Maquininha'], ['app', 'App de delivery']];
 

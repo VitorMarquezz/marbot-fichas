@@ -1,5 +1,5 @@
 // Página do Google no app do Windows: abre no navegador padrão (código de autorização com PKCE) e volta em 127.0.0.1.
-// O app nunca vê a senha e não guarda chave nem acesso: só entrega o código à tela, que o manda para o servidor do Fornada
+// O app nunca vê a senha e não guarda chave nem acesso: só entrega o código à tela, que o manda para o servidor do Forná
 // (supabase/functions/google-conta). É lá que o código é trocado e o acesso permanente fica guardado.
 const http = require('node:http');
 const crypto = require('node:crypto');
@@ -49,7 +49,7 @@ function createGoogleAuth({ openExternal, clientId, timeout = 5 * 60_000 }) {
         if (q.pathname !== '/') { res.writeHead(404).end(); return; }
         if (settled || q.searchParams.get('state') !== state || (!code && !error)) { res.writeHead(400).end(); return; }
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', Connection: 'close' });
-        res.end(code ? page('Volte para o Fornada para terminar.', true) : page('Nada foi autorizado.', false));
+        res.end(code ? page('Volte para o Forná para terminar.', true) : page('Nada foi autorizado.', false));
         if (code) finish(null, { code, verifier, redirectUri, fileId: (q.searchParams.get('picked_file_ids') || '').split(',')[0].trim() });
         else finish(error === 'access_denied' ? fail('denied', 'Você não autorizou o acesso no Google. Nada mudou.') : fail('google', 'O Google não concluiu a ligação. Tente de novo.'));
       });
@@ -86,8 +86,8 @@ function removeOldVault(files) {
 }
 
 function page(msg, ok) {
-  return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Fornada</title>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f5fa;font-family:system-ui,sans-serif;color:#1d2033">
+  return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Forná</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#fbf9f5;font-family:system-ui,sans-serif;color:#2b3a42">
 <div style="background:#fff;border:1px solid #dfe1ec;border-radius:18px;padding:32px 40px;text-align:center;max-width:420px">
 <div style="font-size:34px;margin-bottom:8px;color:${ok ? '#2e7d4f' : '#a2304c'}">${ok ? '✓' : '×'}</div>
 <p style="font-size:18px;margin:0">${msg}</p><p style="color:#62667e;font-size:14px">Pode fechar esta aba.</p></div></body></html>`;

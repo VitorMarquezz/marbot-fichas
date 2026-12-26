@@ -1,4 +1,4 @@
-// A conta Google da pessoa no Fornada: uma autorização só para entrar, usar a planilha e a agenda. Vale para o site e o Windows.
+// A conta Google da pessoa no Forná: uma autorização só para entrar, usar a planilha e a agenda. Vale para o site e o Windows.
 // O acesso permanente fica no servidor (supabase/functions/google-conta). Aqui só existe um acesso de cerca de uma hora,
 // na memória, renovado pelo servidor sem abrir o Google. No aparelho fica só a lista do que foi autorizado, sem token.
 export const SCOPES = {
@@ -24,17 +24,17 @@ const MISSING = {
   read: 'O Google não liberou a leitura dos seus compromissos. Marque essa permissão na página do Google e tente de novo.',
 };
 const SERVER = {
-  'signed-out': 'Entre de novo na sua conta do Fornada e tente outra vez.',
+  'signed-out': 'Entre de novo na sua conta do Forná e tente outra vez.',
   'not-configured': SETUP,
   origin: SETUP,
   reconnect: RECONNECT,
   'email-unverified': 'O e-mail dessa conta Google ainda não foi confirmado. Confirme no Google e tente de novo.',
-  'signup-closed': 'O cadastro de novas contas está fechado. Peça acesso a quem cuida do sistema.',
-  banned: 'Esta conta está suspensa. Fale com quem cuida do sistema.',
-  'other-google': 'Você escolheu outra conta Google. Escolha a mesma que usa para entrar no Fornada.',
-  'google-in-use': 'Essa conta Google já é usada em outra conta do Fornada. Escolha outra.',
-  'confirm-link': 'O e-mail dessa conta Google é diferente do e-mail da sua conta do Fornada.',
-  account: 'Não consegui abrir a sua conta do Fornada. Tente de novo.',
+  'signup-closed': 'O cadastro de novas contas está fechado. Peça acesso pelo e-mail forna.app@gmail.com.',
+  banned: 'Esta conta está suspensa. Escreva para forna.app@gmail.com.',
+  'other-google': 'Você escolheu outra conta Google. Escolha a mesma que usa para entrar no Forná.',
+  'google-in-use': 'Essa conta Google já é usada em outra conta do Forná. Escolha outra.',
+  'confirm-link': 'O e-mail dessa conta Google é diferente do e-mail da sua conta do Forná.',
+  account: 'Não consegui abrir a sua conta do Forná. Tente de novo.',
   storage: 'Não consegui guardar a ligação com o Google. Tente de novo mais tarde.',
 };
 
@@ -45,7 +45,7 @@ const SERVER = {
  * @param {()=>void} o.cancel desiste de esperar a pessoa
  * @param {{read:()=>object|null, write:(services:object)=>void, clear:()=>void, leaving?:(v?:boolean)=>boolean}} o.memo lembra, neste aparelho,
  *   o que foi autorizado; `leaving` diz (ou anota) que a pessoa desta conta desconectou e o servidor ainda não soube
- * @param {(session:object)=>Promise<void>} o.onSession a ligação trocou a sessão do Fornada
+ * @param {(session:object)=>Promise<void>} o.onSession a ligação trocou a sessão do Forná
  */
 export function createGoogleAccount({ server, authorize, cancel, memo, fetch, onSession = async () => {} }) {
   let access = null; // { token, expiresAt }: só na memória

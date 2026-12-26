@@ -27,7 +27,7 @@ export default function TeamView({ team, store, readOnly, reload, onLeft }) {
   const inviteButton = (kind, label, look) => (problem || readOnly || busy
     ? <button type="button" className={`btn ${look}`} disabled={readOnly || busy || !email} onClick={() => setError(problem)}>{label}</button>
     : <a className={`btn ${look}`} href={links[kind]} target="_blank" rel="noreferrer" onClick={invite}>{label}</a>);
-  const head = <div className="browser-bar"><div><h1 className="display browser-title">Equipe</h1><p className="muted small">{team?.org && team.org !== 'Minha empresa' ? team.org : 'Quem usa o Fornada com você'}</p></div></div>;
+  const head = <div className="browser-bar"><div><h1 className="display browser-title">Equipe</h1><p className="muted small">{team?.org && team.org !== 'Minha empresa' ? team.org : 'Quem usa o Forná com você'}</p></div></div>;
   if (!team) return <div className="browser">{head}<div className="callout info"><p>Falta atualizar o banco de dados: rode o arquivo 021_equipe.sql no SQL Editor do Supabase.</p></div></div>;
   const status = <>{error && <p className="warn-text" role="alert">{error}</p>}{note && <div className="callout good" role="status"><div><p>{note.text}</p>{note.links && <><p>Não abriu, ou quer mandar pelos dois?</p><div className="inline"><a className="btn small" href={note.links.whatsapp} target="_blank" rel="noreferrer">Abrir no WhatsApp</a><a className="btn small" href={note.links.mail} target="_blank" rel="noreferrer">Abrir no e-mail</a></div></>}</div><button className="icon-btn" onClick={() => setNote(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button></div>}</>;
 

@@ -1,7 +1,7 @@
-// Encomendas no Google Agenda, num calendário só do Fornada. O caminho é de mão única: Fornada → Google.
+// Encomendas no Google Agenda, num calendário só do Forná. O caminho é de mão única: Forná → Google.
 import { CANCELED, QUOTE, isoDate, parseDate, reminderOf } from './crm.js';
 
-export const CALENDAR_NAME = 'Fornada: encomendas';
+export const CALENDAR_NAME = 'Forná: encomendas';
 const KEEP_DAYS = 30; // encomendas mais antigas que isso não são enviadas; as que já estão lá ficam
 const NINE_AM = 540; // sem hora marcada, o lembrete chega às 9h
 const MINUTES = 30; // duração na agenda de uma encomenda com hora marcada
@@ -34,7 +34,7 @@ function remind(o) {
 }
 
 /**
- * Como a encomenda aparece na agenda. Alergias, observações, telefone e valores ficam só no Fornada.
+ * Como a encomenda aparece na agenda. Alergias, observações, telefone e valores ficam só no Forná.
  * @returns {{ id:string, summary:string, description:string, location:string, start:object, end:object, remind?:number }}
  */
 export function orderEvent(o, clientName = '') {
@@ -42,7 +42,7 @@ export function orderEvent(o, clientName = '') {
   return {
     id: eventId(o.id),
     summary: `${done}${o.delivery ? 'Entrega' : 'Retirada'}${clientName ? `: ${clientName}` : ''}`,
-    description: [...o.items.map((i) => `${String(i.qty).replace('.', ',')} × ${i.name}`), '', 'Enviado pelo Fornada. Para mudar, abra a encomenda no app.'].join('\n'),
+    description: [...o.items.map((i) => `${String(i.qty).replace('.', ',')} × ${i.name}`), '', 'Enviado pelo Forná. Para mudar, abra a encomenda no app.'].join('\n'),
     location: o.delivery ? o.address || '' : '',
     ...times(o),
     ...remind(o),
@@ -70,7 +70,7 @@ export function wantedEvents({ orders, clients }, today = isoDate()) {
 
 /**
  * Compara a agenda com as encomendas.
- * @param {object[]} existing eventos do Fornada que já estão no Google
+ * @param {object[]} existing eventos do Forná que já estão no Google
  */
 export function planSync(existing, data, today) {
   const wanted = wantedEvents(data, today);
@@ -79,7 +79,7 @@ export function planSync(existing, data, today) {
   return {
     insert: wanted.filter((e) => !there.has(e.id)),
     update: wanted.filter((e) => there.has(e.id) && there.get(e.id) !== fingerprint(e)),
-    remove: existing.map((e) => e.id).filter((id) => !known.has(id)), // a encomenda foi apagada ou cancelada no Fornada
+    remove: existing.map((e) => e.id).filter((id) => !known.has(id)), // a encomenda foi apagada ou cancelada no Forná
   };
 }
 
@@ -143,7 +143,7 @@ export function createAgendaSync({ request, link, load, timeZone = Intl.DateTime
   let queue = Promise.resolve();
   const ask = asker(request);
 
-  /** Eventos do Fornada no calendário, ou null se o calendário não existe mais (ou é de outra conta Google). */
+  /** Eventos do Forná no calendário, ou null se o calendário não existe mais (ou é de outra conta Google). */
   async function list(calendar) {
     const events = [];
     let page = '';
@@ -177,7 +177,7 @@ export function createAgendaSync({ request, link, load, timeZone = Intl.DateTime
       const now = minutes == null ? '' : String(minutes);
       return {
         ...e, start: zoned(e.start), end: zoned(e.end), status: 'confirmed',
-        // só mexe no lembrete quando ele mudou no Fornada; o que a pessoa ajustou no Google continua
+        // só mexe no lembrete quando ele mudou no Forná; o que a pessoa ajustou no Google continua
         ...(now === before ? {} : { reminders: now ? { useDefault: false, overrides: [{ method: 'popup', minutes }] } : { useDefault: true } }),
         extendedProperties: { private: { fornada: '1', remind: now, version: fingerprint(minutes == null ? e : { ...e, remind: minutes }) } },
       };
@@ -186,7 +186,7 @@ export function createAgendaSync({ request, link, load, timeZone = Intl.DateTime
       const { status } = await ask('POST', base, content(e), [409]);
       if (status === 409) await ask('PATCH', `${base}/${e.id}`, content(e)); // tinha sido apagado no Google: volta
     }
-    // PATCH muda só o que é do Fornada e mantém a cor e os lembretes que a pessoa escolheu
+    // PATCH muda só o que é do Forná e mantém a cor e os lembretes que a pessoa escolheu
     for (const e of plan.update) await ask('PATCH', `${base}/${e.id}`, content(e, reminded.get(e.id)));
     for (const e of plan.remove) await ask('DELETE', `${base}/${e}`, undefined, [404, 410]);
     return { inserted: plan.insert.length, updated: plan.update.length, removed: plan.remove.length };
@@ -195,7 +195,7 @@ export function createAgendaSync({ request, link, load, timeZone = Intl.DateTime
   return {
     /** Leva as encomendas para o Google. Uma vez de cada: duas ao mesmo tempo poderiam criar dois calendários. */
     sync: () => { const next = queue.then(run); queue = next.catch(() => {}); return next; },
-    /** Lembra, na conta, se a pessoa quer ver os compromissos dela no Fornada. */
+    /** Lembra, na conta, se a pessoa quer ver os compromissos dela no Forná. */
     async showMine(read) { await link.write({ ...await link.read(), read }); },
     /** Para de enviar. O calendário e o que já está nele ficam no Google. */
     async stop() {

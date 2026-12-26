@@ -25,10 +25,10 @@ export default function LoginPage({ notice, onEnter, onEntered, onDemo }) {
   return (
     <main className="login-page">
       <section className="panel login-card">
-        <div className="login-brand"><img src={logo} alt="" /><span>Fornada</span></div>
+        <div className="login-brand"><img src={logo} alt="" /><span>Forná</span></div>
         {loginReady ? (
           <>
-            <h1 className="display">Entre no Fornada</h1>
+            <h1 className="display">Entre no Forná</h1>
             <p className="muted">Seus clientes, encomendas, agenda e receitas, no computador e no celular.</p>
             {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
             {busy && isDesktop ? (
@@ -39,7 +39,7 @@ export default function LoginPage({ notice, onEnter, onEntered, onDemo }) {
             ) : (
               <button className="btn login-google" disabled={busy} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
             )}
-            <p className="muted small">Primeira vez aqui? A sua conta é criada na hora. O Google também pergunta se o Fornada pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
+            <p className="muted small">Primeira vez aqui? A sua conta é criada na hora. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
           </>
         ) : (
           <>

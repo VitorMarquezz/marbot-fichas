@@ -47,7 +47,7 @@ export default function DataView({ store, readOnly, reload, ...data }) {
     await load();
   });
 
-  const file = (name, kind) => `fornada-${name}-${isoDate()}.${kind}`;
+  const file = (name, kind) => `forna-${name}-${isoDate()}.${kind}`;
   const table = (name, rows) => download(file(name, 'csv'), toCsv(rows), 'text/csv;charset=utf-8');
   const copies = [
     ['Clientes', () => table('clientes', clientsTable(data.clients))],

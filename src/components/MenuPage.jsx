@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { menuUrl, requestedMenu } from '../lib/menu.js';
 import { lookOf, menuColors } from '../lib/menuLook.js';
+import { backPayment, payFail } from '../lib/payments.js';
 import { dropRequest, keepRequest, myRequests, requestState, requestUrl } from '../lib/requests.js';
 import { IconX } from './Icons.jsx';
 import MenuShow from './MenuShow.jsx';
@@ -27,28 +28,54 @@ async function sendRequest(slug, id, request) {
   throw new Error(code === 'P0001' && message ? message : 'Não consegui enviar agora. Tente de novo ou fale com a confeitaria.');
 }
 
+/** Função do servidor, sem login. O erro traz o código em `code`. */
+async function call(name, body) {
+  let r;
+  try {
+    r = await fetch(`${url}/functions/v1/${name}`, { method: 'POST', headers: { apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  } catch { throw Object.assign(new Error('offline'), { code: 'offline' }); }
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error('call'), { code: data.error });
+  return data;
+}
+
 /** Resposta da confeitaria aos pedidos desta cliente. Confere de novo a cada minuto e quando ela volta para a página. */
-function MyRequests({ ids, shop, onDrop }) {
+function MyRequests({ ids, shop, onDrop, turn }) {
+  const [paying, setPaying] = useState({}); // { id, error }
   const [found, setFound] = useState({}); // id → situação; null = não existe mais
   const list = ids.join();
   useEffect(() => {
     let closed = false;
     const look = () => {
       if (document.visibilityState !== 'visible') return;
-      list.split(',').forEach((id) => read('request_status', { p_id: id }).then((s) => { if (!closed) setFound((old) => ({ ...old, [id]: s })); }, () => { /* fica para a próxima */ }));
+      list.split(',').forEach(async (id) => {
+        const show = async () => { const s = await read('request_status', { p_id: id }); if (!closed) setFound((old) => ({ ...old, [id]: s })); return s; };
+        try {
+          const s = await show();
+          if (s?.pay && (await call('pagamento', { action: 'check', id })).paid) await show(); // pagou, e o aviso ainda não chegou
+        } catch { /* fica para a próxima */ }
+      });
     };
     look();
     const t = setInterval(look, 60_000);
     document.addEventListener('visibilitychange', look);
     return () => { closed = true; clearInterval(t); document.removeEventListener('visibilitychange', look); };
-  }, [list]);
+  }, [list, turn]);
+  const pay = async (id) => {
+    setPaying({ id });
+    try { window.location.assign((await call('pagamento', { action: 'start', id, path: window.location.pathname })).url); } catch (e) { setPaying({ id: '', of: id, error: e.code === 'offline' ? 'Sem internet. Tente de novo.' : payFail(e.code) }); }
+  };
   return (
     <section className="my-requests" aria-label="Seu pedido" aria-live="polite">
       {ids.filter((id) => id in found).map((id) => {
         const s = requestState(found[id], shop);
         return (
           <div key={id} className={s.good ? 'good' : ''}>
-            <div><small>Seu pedido</small><strong>{s.title}</strong><p>{s.text}</p></div>
+            <div><small>Seu pedido</small><strong>{s.title}</strong><p>{s.text}</p>
+              {s.pay && <button type="button" className="menu-cta" disabled={!!paying.id} onClick={() => pay(id)}>{paying.id === id ? 'Abrindo…' : `Pagar ${(s.pay / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}`}</button>}
+              {s.pay && <small>Você paga na página do Mercado Pago. O Forná não vê os dados do seu cartão.</small>}
+              {paying.of === id && <p role="alert">{paying.error}</p>}
+            </div>
             {s.over && <button type="button" onClick={() => onDrop(id)} aria-label="Fechar este aviso"><IconX width={18} height={18} /></button>}
           </div>
         );
@@ -64,6 +91,8 @@ export default function MenuPage() {
   const [turn, setTurn] = useState(0);
   const [slug] = useState(() => requestedMenu(window.location.search));
   const [mine, setMine] = useState(() => myRequests(slug, window.location.search));
+  const [back] = useState(() => backPayment(window.location.search)); // voltou da página de pagamento
+  const [paid, setPaid] = useState(back ? 'wait' : '');
 
   useEffect(() => {
     let closed = false;
@@ -74,6 +103,13 @@ export default function MenuPage() {
     );
     return () => { closed = true; };
   }, [turn, slug]);
+
+  useEffect(() => {
+    if (!back) return;
+    const q = new URLSearchParams(window.location.search);
+    window.history.replaceState(null, '', `${window.location.pathname}?cardapio=${encodeURIComponent(slug)}${q.get('pedido') ? `&pedido=${encodeURIComponent(q.get('pedido'))}` : ''}`); // os códigos do pagamento não ficam no endereço
+    call('pagamento', { action: 'check', ...back }).then((r) => setPaid(r.paid ? 'yes' : 'later'), () => setPaid('later'));
+  }, [back, slug]);
 
   // a cor da página vai até as bordas do navegador
   useEffect(() => {
@@ -90,7 +126,12 @@ export default function MenuPage() {
     return requestUrl(menuUrl(window.location.origin + window.location.pathname, slug), id);
   };
   const drop = (id) => { dropRequest(id); setMine((old) => old.filter((x) => x !== id)); };
-  const notice = mine.length > 0 && <MyRequests ids={mine} shop={menu?.title || 'a confeitaria'} onDrop={drop} />;
+  const notice = mine.length > 0 && (
+    <>
+      {paid && <p className="pay-note" role="status">{{ wait: 'Conferindo o pagamento…', yes: 'Pagamento recebido!', later: 'O pagamento ainda não apareceu. Se você já pagou, ele costuma cair em poucos minutos, e esta página se atualiza sozinha.' }[paid]}</p>}
+      <MyRequests ids={mine} shop={menu?.title || 'a confeitaria'} onDrop={drop} turn={paid} />
+    </>
+  );
   if (menu) return <main><MenuShow menu={menu} photoBase={url} page notice={notice} onSend={send} /></main>;
   return (
     <main className="login-page">
