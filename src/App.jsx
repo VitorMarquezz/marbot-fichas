@@ -379,6 +379,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     setOpenAt(null);
     recipeCache.current.at = 0; setOpenRecipe(null); setView(k); setMenuOpen(false); window.scrollTo(0, 0); };
 
+  /** A Ajuda só oferece abrir as telas que esta pessoa tem no menu. */
+  const canOpen = (k) => (operator ? OPERATOR_VIEWS.includes(k) : !!crm || ['sheet', 'ingredients', 'params', 'new'].includes(k));
+
   /** Abre Minhas receitas na receita que acabou de ser guardada. */
   function seeRecipe(edit) {
     try { localStorage.setItem('marbot.tab', result.tab); } catch { /* ignore */ }
@@ -580,7 +583,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       </div>
       <BottomNav view={view} crm={!!crm} operator={operator} onGo={go} onMenu={() => setMenuOpen(true)} />
       <button className="help-open" aria-label="Abrir a ajuda" title="Tirar dúvidas" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={28} height={28} /><span aria-hidden="true">?</span></button>
-      {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} canOpen={canOpen} onGo={go} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
     </div>
   );
 }

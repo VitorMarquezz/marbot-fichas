@@ -126,11 +126,11 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 
 ### Para quem usa
 
-- **Ajuda**, no ícone de robô com um “?”, no canto de baixo, à direita: um chat que explica como usar o app, um passo por vez. Fica aberto ao lado enquanto você mexe nas telas. Ele só explica; não vê nem muda os seus dados.
+- **Ajuda**, no ícone de robô com um “?”, no canto de baixo, à direita: um chat que explica como usar o app, um passo por vez. No computador, é uma janela no canto, que dá para minimizar sem perder a conversa. No celular, ocupa a parte de baixo. Ele só explica; não vê nem muda os seus dados. Os assuntos (Encomendas, Receitas e preço, Dinheiro, Cardápio, Conta e equipe) têm respostas prontas, que funcionam sem conta, sem internet e sem gastar as perguntas do dia. Quando a resposta cita uma tela, um botão abre essa tela.
 - **Me ajude a criar a receita**, em **Nova receita**: responda até três perguntas e receba um rascunho. Confira, corrija ou peça uma mudança, e toque em **Usar este rascunho**. A receita só é guardada no fim do caminho normal, quando você confirma.
 - **O que é enviado para a IA (Cloudflare):** o que você escrever ali e, na Ajuda, o nome da tela aberta e o aviso de erro das telas de receitas. Clientes, encomendas, dinheiro, receitas guardadas, e-mail e nome da confeitaria não vão. Não escreva dados de clientes na pergunta.
 - **Limite do dia, por conta:** 5 rascunhos de receita (pedir uma mudança também conta) e 11 perguntas na Ajuda. Um não gasta o outro. Foi calculado para 10 contas usarem tudo no mesmo dia sem passar da cota grátis. Somando todas as contas, são 50 rascunhos e 110 perguntas. Quando acaba, o app avisa. Volta às 21h, no horário de Brasília.
-- Nada da conversa fica guardado. É preciso ter conta e internet.
+- Nada da conversa fica guardado. Para usar a IA, é preciso ter conta e internet.
 
 ### Para quem cuida do app (uma vez só)
 
