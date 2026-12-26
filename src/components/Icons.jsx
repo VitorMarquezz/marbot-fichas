@@ -8,6 +8,12 @@ export const IconPlus = (p) => (<svg {...base} {...p}><path d="M12 5v14M5 12h14"
 export const IconTrash = (p) => (<svg {...base} {...p}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>);
 export const IconPencil = (p) => (<svg {...base} {...p}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>);
 export const IconArrowLeft =(p) => (<svg {...base} {...p}><path d="M19 12H5M12 19l-7-7 7-7" /></svg>);
+export const IconArrowRight = (p) => (<svg {...base} {...p}><path d="M5 12h14M12 5l7 7-7 7" /></svg>);
+export const IconDown = (p) => (<svg {...base} {...p}><path d="m6 9 6 6 6-6" /></svg>);
+export const IconUp = (p) => (<svg {...base} {...p}><path d="m6 15 6-6 6 6" /></svg>);
+export const IconCopy = (p) => (<svg {...base} {...p}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1" /></svg>);
+export const IconSend = (p) => (<svg {...base} {...p}><path d="M5 4.500 20 12 5 19.500 7.500 12zM7.500 12H13" /></svg>);
+export const IconGrid = (p) => (<svg {...base} {...p}><rect x="4" y="4" width="6.500" height="6.500" rx="2" /><rect x="13.500" y="4" width="6.500" height="6.500" rx="2" /><rect x="4" y="13.500" width="6.500" height="6.500" rx="2" /><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="2" /></svg>);
 export const IconJar = (p) => (<svg {...base} {...p}><path d="M8 3h8v3H8zM7 6h10l1 3v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V9zM6 13h12" /></svg>);
 export const IconSheet = (p) => (<svg {...base} {...p}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M4 9h16M4 15h16M10 3v18" /></svg>);
 export const IconAlert = (p) => (<svg {...base} {...p}><path d="M12 9v4M12 17h.01" /><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" /></svg>);
