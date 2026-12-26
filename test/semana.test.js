@@ -89,3 +89,21 @@ test('a limpeza apaga só foto e post com mais de 30 dias', async () => {
   assert.equal(await drive.clean(Date.parse('2026-12-26T00:00:00Z')), 1);
   assert.deepEqual(files.filter((f) => f.trashed).map((f) => f.id), ['a']);
 });
+
+test('a função de lembretes só atende o agendador e esquece aparelho que saiu', async () => {
+  const fs = await import('node:fs');
+  const { handle } = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync(new URL('../supabase/functions/lembretes/index.ts', import.meta.url))).toString('base64')}`);
+  const now = Date.parse('2026-12-28T14:00:00Z');
+  const calls = [];
+  const fetch = async (url, init) => {
+    calls.push(`${init.method} ${String(url).split('/rest/v1/')[1].split('?')[0]}`);
+    const rows = url.includes('lembretes?') ? [{ user_id: 'u', chave: 'a', quando: '2026-12-28T13:59:00Z', titulo: 't', texto: '' }, { user_id: 'u', chave: 'b', quando: '2026-12-27T13:00:00Z' }] : [{ endpoint: 'https://p/1', chaves: {} }];
+    return new Response(JSON.stringify(rows));
+  };
+  const push = { sendNotification: async () => { throw Object.assign(new Error('gone'), { statusCode: 410 }); } };
+  const env = (k) => ({ CRON_SECRET: 's', SUPABASE_URL: 'https://x', SUPABASE_SERVICE_ROLE_KEY: 'k' })[k];
+  assert.equal((await handle(new Request('https://x'), env, fetch, push, now)).status, 401);
+  const res = await handle(new Request('https://x', { headers: { authorization: 'Bearer s' } }), env, fetch, push, now);
+  assert.deepEqual(await res.json(), { sent: 0 });
+  assert.deepEqual(calls, ['PATCH lembretes', 'GET avisos_aparelhos', 'DELETE avisos_aparelhos']); // o atrasado não sai
+});

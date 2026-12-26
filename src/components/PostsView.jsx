@@ -1,18 +1,26 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { dateBr, isoDate } from '../lib/crm.js';
 import { money } from '../lib/costs.js';
 import { CHANNELS, DAYS, FEEDBACK, FORMATS, GOALS, MAX, MONTHLY, MONTHLY_PHOTOS, TONES, captionText, cleanRequest, occasions, postProducts, requestLabel, slideText, suggestions } from '../lib/posts.js';
 import AiConsent from './AiConsent.jsx';
 import Character, { Mini } from './PostArt.jsx';
 import PostPhoto from './PostPhoto.jsx';
+import WeekView from './WeekView.jsx';
+import ReplyView from './ReplyView.jsx';
+import DriveCard from './DriveCard.jsx';
+import CarouselImages from './CarouselImages.jsx';
+import { createDrive } from '../lib/drive.js';
+import { driveRequest, googleStatus } from '../lib/google.js';
 import { Talk, Waiting } from './PostTalk.jsx';
 import { IconArrowLeft, IconCopy, IconTrash } from './Icons.jsx';
 
-const HELPERS = [['text', 'cupi', 'Cupi', 'Escreve o post'], ['photo', 'lumi', 'Lumi', 'Cuida da foto']];
+const HELPERS = [['text', 'cupi', 'Cupi', 'Escreve o post'], ['photo', 'lumi', 'Lumi', 'Cuida da foto'], ['reply', 'bala', 'Bala', 'Responde clientes']];
 
-/** Criar posts (plano Pro): a pessoa escolhe em botões, a IA dá duas ideias e escreve a que ela escolher. */
+/** Minha semana (plano Pro): o que fazer hoje, e os ajudantes de texto, foto e resposta. */
 export default function PostsView({ orders, menu_items, plan, store, readOnly }) {
-  const [tab, setTab] = useState('text');
+  const [tab, setTab] = useState('week');
+  const [start, setStart] = useState(null); // carrossel aberto pela semana
+  const drive = useMemo(() => (store.demo || !googleStatus().connected ? null : createDrive(driveRequest)), [store]);
   const [saved, setSaved] = useState(null); // { profile, posts }
   const [error, setError] = useState('');
   const [used, setUsed] = useState({ text: plan?.usados || 0, photo: plan?.fotos || 0 });
@@ -30,21 +38,27 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
     <div className="browser posts">
       <div className="browser-bar">
         <div>
-          <h1 className="display browser-title">Criar posts</h1>
-          <p className="muted small">Quem vai ajudar você agora?</p>
+          <h1 className="display browser-title">Minha semana</h1>
+          <p className="muted small">3 carrosséis, 1 Reels e story todo dia</p>
         </div>
       </div>
+      <button className={`btn ${tab === 'week' ? 'primary' : ''}`} aria-pressed={tab === 'week'} onClick={() => setTab('week')}>Ver a semana</button>
       <div className="posts-team" role="group" aria-label="Quem vai ajudar">
         {HELPERS.map(([id, who, name, about]) => (
-          <button key={id} className={`${who} ${tab === id ? 'on' : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>
+          <button key={id} className={`${who} ${tab === id ? 'on' : ''}`} aria-pressed={tab === id} onClick={() => { setStart(null); setTab(id); }}>
             <Character who={who} /><span><strong>{name}</strong><small>{about}</small></span>
           </button>
         ))}
       </div>
       {error && <div className="callout bad" role="alert"><p>{error}</p><button className="btn small" onClick={load}>Tentar de novo</button></div>}
       {!saved && !error && <section className="panel"><p className="muted small"><span className="spinner" aria-hidden="true" /> Carregando…</p></section>}
-      {saved && tab === 'text' && <TextPosts {...{ orders, menu_items, store, readOnly, saveProfile }} profile={saved.profile} posts={saved.posts} setPosts={(fn) => setSaved((s) => ({ ...s, posts: fn(s.posts) }))} onUsed={(n) => count('text', n)} />}
-      {saved && tab === 'photo' && <PostPhoto store={store} readOnly={readOnly} agreed={!!saved.profile?.aceite_fotos_em} onAgree={(yes) => saveProfile({ aceite_fotos_em: yes ? new Date().toISOString() : null })} onUsed={(n) => count('photo', n)} />}
+      {saved && tab === 'week' && <>
+        <WeekView {...{ orders, menu_items, store, readOnly, saveProfile }} profile={saved.profile} onCreate={(pedido) => { setStart(pedido); setTab('text'); }} onUsed={(n) => count('text', n)} />
+        <DriveCard drive={drive} products={postProducts(menu_items, orders)} readOnly={readOnly} />
+      </>}
+      {saved && tab === 'reply' && <ReplyView {...{ menu_items, readOnly, saveProfile }} profile={saved.profile} />}
+      {saved && tab === 'text' && <TextPosts {...{ orders, menu_items, store, readOnly, saveProfile, start, drive }} profile={saved.profile} posts={saved.posts.filter((p) => !p.agente || p.agente === 'copywriter')} setPosts={(fn) => setSaved((s) => ({ ...s, posts: fn(s.posts) }))} onUsed={(n) => count('text', n)} />}
+      {saved && tab === 'photo' && <PostPhoto drive={drive} store={store} readOnly={readOnly} agreed={!!saved.profile?.aceite_fotos_em} onAgree={(yes) => saveProfile({ aceite_fotos_em: yes ? new Date().toISOString() : null })} onUsed={(n) => count('photo', n)} />}
       <div className="posts-used">
         <i aria-hidden="true"><b style={{ width: `${Math.min(100, (now / all) * 100)}%` }} /></i>
         <p className="muted small">Você usou {Math.min(now, all)} de {all} {what} deste mês{plan?.renova_em && <>. Renova em {dateBr(isoDate(new Date(plan.renova_em))).slice(0, 5)}</>}.</p>
@@ -53,8 +67,8 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
   );
 }
 
-function TextPosts({ orders, menu_items, store, readOnly, profile, posts, setPosts, saveProfile, onUsed }) {
-  const [stage, setStage] = useState({ name: 'home' }); // 'home' | 'setup' | 'ask' { pedido } | 'free' | 'post' { id }
+function TextPosts({ orders, menu_items, store, readOnly, profile, posts, setPosts, saveProfile, onUsed, start: asked, drive }) {
+  const [stage, setStage] = useState(() => (asked ? { name: 'ask', pedido: asked, step: 'formato' } : { name: 'home' })); // 'home' | 'setup' | 'ask' { pedido } | 'free' | 'post' { id }
   const [busy, setBusy] = useState(''); // '' | 'ideias' | 'material'
   const [error, setError] = useState('');
   const alive = useRef(true);
@@ -99,7 +113,7 @@ function TextPosts({ orders, menu_items, store, readOnly, profile, posts, setPos
       <>
         {problem}
         {post.status === 'pronto' && post.resultado
-          ? <Ready post={post} busy={!!busy || readOnly} onRate={(v) => rate(post.id, v)} onRemove={() => remove(post.id)} onBack={() => go('home')} />
+          ? <Ready drive={drive} post={post} busy={!!busy || readOnly} onRate={(v) => rate(post.id, v)} onRemove={() => remove(post.id)} onBack={() => go('home')} />
           : <Ideas post={post} busy={busy} readOnly={readOnly} onPick={(n) => write(post.id, n)} onRemove={() => remove(post.id)} onBack={() => go('home')} />}
       </>
     );
@@ -279,7 +293,7 @@ function Copy({ text, className, children }) {
   );
 }
 
-function Ready({ post, busy, onRate, onRemove, onBack }) {
+function Ready({ drive, post, busy, onRate, onRemove, onBack }) {
   const [sure, setSure] = useState(false);
   const m = post.resultado;
   const check = [...(m.precos?.length ? [`O texto traz ${m.precos.map(money).join(' e ')}, que não ${m.precos.length === 1 ? 'está' : 'estão'} no seu cardápio. Confira antes de publicar.`] : []), ...m.conferir];
@@ -299,6 +313,8 @@ function Ready({ post, busy, onRate, onRemove, onBack }) {
           </li>
         ))}
       </ol>
+      <h3 className="section-title">Montar as imagens</h3>
+      <CarouselImages slides={m.slides} drive={drive} />
       <h3 className="section-title">Já publicou? Conte como foi</h3>
       <div className="chips" role="group" aria-label="Resultado do post">
         {FEEDBACK.map(([id, label]) => <button key={id} className={`chip ${post.feedback === id ? 'on' : ''}`} aria-pressed={post.feedback === id} disabled={busy} onClick={() => onRate(id)}>{label}</button>)}

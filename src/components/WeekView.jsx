@@ -1,0 +1,158 @@
+import { useEffect, useMemo, useState } from 'react';
+import { isoDate, addDays, dateBr } from '../lib/crm.js';
+import { DAYS } from '../lib/posts.js';
+import { DEFAULT_PREFS, STORY_STYLES, dayName, planWeek, reminders, weekDays } from '../lib/week.js';
+import { isDesktopReminders, reminderState, setDesktopReminders, subscribe } from '../lib/remind.js';
+import Character from './PostArt.jsx';
+import { Talk, Waiting } from './PostTalk.jsx';
+
+const TYPE = { gravar: 'Gravar', carrossel: 'Carrossel', reels: 'Reels', story: 'Story' };
+const WHO = [['maos', 'Só as mãos'], ['eu', 'Eu falando'], ['doce', 'Só o doce']];
+
+/** A tela do dia a dia: o que fazer hoje e o resto da semana. */
+export default function WeekView({ orders, menu_items, store, readOnly, profile, saveProfile, onCreate, onUsed }) {
+  const prefs = { ...DEFAULT_PREFS, ...profile?.dados?.semana };
+  const today = isoDate();
+  const [marks, setMarks] = useState({});
+  const [radar, setRadar] = useState(null);
+  const [script, setScript] = useState(null);
+  const [who, setWho] = useState('maos');
+  const [config, setConfig] = useState(false);
+  const [open, setOpen] = useState(''); // dia aberto na lista
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notify, setNotify] = useState(reminderState);
+  const fail = (e) => setError(e.message);
+
+  useEffect(() => {
+    store.weekMarks().then(setMarks, fail);
+    store.savedScript(weekDays(today)[0]).then(setScript, () => {});
+    // o Radar é um extra: sem ele, a semana sai do mesmo jeito
+    store.radar().then((r) => setRadar(r), () => {});
+  }, [store]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const temas = radar?.temas;
+  const plan = useMemo(() => planWeek({ items: menu_items, orders, prefs, today, radar: temas }), [menu_items, orders, profile, temas, today]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const next = planWeek({ items: menu_items, orders, prefs, today: addDays(today, 7) });
+    const list = reminders([...plan, ...next], prefs, marks);
+    setDesktopReminders(list);
+    if (!readOnly) store.saveReminders(list).catch(() => { /* tenta de novo na próxima vez que abrir */ });
+  }, [plan, marks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const save = (x) => saveProfile({ dados: { ...profile?.dados, semana: { ...profile?.dados?.semana, ...x } } }).catch(fail);
+  async function mark(key, value) {
+    setError('');
+    const old = marks;
+    setMarks({ ...marks, [key]: value || undefined });
+    try { await store.setMark(key, value); } catch (e) { setMarks(old); fail(e); }
+  }
+  async function write() {
+    setError(''); setBusy(true);
+    try {
+      const dias = plan.map((d) => ({ dia: d.day, tema: d.items.find((i) => i.type === 'story').title }));
+      const r = await store.askPosts({ action: 'roteiro', pedido: { semana: plan[0].day, quem: who, dias } });
+      setScript(r.roteiro);
+      onUsed(r.usados);
+    } catch (e) { fail(e); }
+    setBusy(false);
+  }
+  const turnOn = async () => {
+    setError('');
+    try { await store.saveDevice(await subscribe()); setNotify('ok'); } catch (e) { fail(e); setNotify(reminderState()); }
+  };
+
+  if (busy) return <Waiting who="churri" lines={['Esticando a massa…', 'Marcando as cenas…', 'Passando o açúcar e canela…']} note="Pode levar até um minuto." />;
+
+  const scenes = (list) => <ol className="week-scenes">{list.map((c, n) => <li key={n}><strong>{c.filmar}</strong> <span className="muted">({c.segundos} s)</span>{c.fala && <span>“{c.fala}”</span>}</li>)}</ol>;
+  const item = (i, day) => {
+    const done = marks[i.key];
+    const story = i.type === 'story' && script?.stories.find((s) => s.dia === day);
+    return (
+      <li key={i.key} className={`week-item ${i.type} ${done ? 'done' : ''}`}>
+        <label><input type="checkbox" checked={!!done} disabled={readOnly} onChange={(e) => mark(i.key, e.target.checked ? 'feito' : null)} /><span><small>{TYPE[i.type]}</small><strong>{i.title}</strong>{i.note && <em>{i.note}</em>}</span></label>
+        {i.type === 'carrossel' && !done && <button className="btn small primary" disabled={readOnly} onClick={() => onCreate(i.pedido)}>Criar</button>}
+        {i.type === 'carrossel' && done && (
+          <div className="chips" role="group" aria-label="Deu venda?">
+            {[['vendeu', 'Vendeu'], ['nao_vendeu', 'Não vendeu']].map(([v, l]) => <button key={v} className={`chip ${done === v ? 'on' : ''}`} aria-pressed={done === v} onClick={() => mark(i.key, v)}>{l}</button>)}
+          </div>
+        )}
+        {i.type === 'reels' && script && <details><summary>Ver o roteiro</summary><p><strong>{script.reels.titulo}</strong></p>{scenes(script.reels.cenas)}<p className="posts-caption">{script.reels.legenda}</p></details>}
+        {story && <details><summary>Ver as cenas</summary>{scenes(story.cenas)}</details>}
+      </li>
+    );
+  };
+  const now = plan.find((d) => d.day === today);
+  const total = plan.flatMap((d) => d.items).filter((i) => i.type !== 'gravar');
+  const posted = total.filter((i) => marks[i.key]).length;
+
+  return (
+    <>
+      {error && <div className="callout bad" role="alert"><p>{error}</p></div>}
+      <section className="panel" aria-labelledby="week-today">
+        <Talk who="cupi" pose={posted === total.length ? 'done' : 'hello'}>
+          <p className="small">Hoje, {dayName(today).toLowerCase()} {dateBr(today).slice(0, 5)}</p>
+          <h2 id="week-today" className="display hero">{now.produz ? 'Dia de produção. Vamos gravar?' : 'O que fazer hoje'}</h2>
+          <p>{posted} de {total.length} publicações da semana feitas.</p>
+        </Talk>
+        <ul className="week-list">{now.items.map((i) => item(i, today))}</ul>
+      </section>
+
+      <section className="panel" aria-labelledby="week-script">
+        <Talk who="churri" pose={script ? 'done' : 'hello'}>
+          <h2 id="week-script" className="section-title">{script ? 'Os roteiros da semana estão prontos' : 'Eu escrevo o Reels e os stories'}</h2>
+          <p className="small">Um toque escreve a semana inteira e usa 1 criação do mês.</p>
+        </Talk>
+        <div className="chips" role="group" aria-label="Quem aparece no vídeo">{WHO.map(([id, label]) => <button key={id} className={`chip ${who === id ? 'on' : ''}`} aria-pressed={who === id} onClick={() => setWho(id)}>{label}</button>)}</div>
+        <button className={`btn ${script ? '' : 'primary'}`} disabled={readOnly || !profile?.aceite_em} onClick={write}>{script ? 'Escrever de novo' : 'Escrever os roteiros'}</button>
+        {!profile?.aceite_em && <p className="muted small">Antes, fale com o Cupi e responda três perguntas.</p>}
+      </section>
+
+      <section className="panel" aria-labelledby="week-all">
+        <h2 id="week-all" className="section-title">A semana</h2>
+        <ul className="week-days">
+          {plan.map((d) => (
+            <li key={d.day} className={d.day === today ? 'today' : ''}>
+              <button aria-expanded={open === d.day} onClick={() => setOpen(open === d.day ? '' : d.day)}>
+                <strong>{dayName(d.day)} {dateBr(d.day).slice(0, 5)}</strong>
+                <span>{[d.produz && 'Produção', ...d.items.filter((i) => i.type !== 'gravar').map((i) => TYPE[i.type])].filter(Boolean).join(' · ')}</span>
+              </button>
+              {open === d.day && <ul className="week-list">{d.items.map((i) => item(i, d.day))}</ul>}
+            </li>
+          ))}
+        </ul>
+        {radar && (
+          <details className="week-radar"><summary>O que o Radar achou esta semana</summary>
+            <ul>{radar.temas.map((t) => <li key={t.titulo}><strong>{t.titulo}</strong>: {t.porque}</li>)}</ul>
+            <p className="muted small">Fontes: {radar.fontes.map((f, n) => <span key={f.url}>{n > 0 && ', '}<a href={f.url} target="_blank" rel="noreferrer">{f.titulo}</a></span>)}. São pistas, sem garantia de resultado.</p>
+          </details>
+        )}
+      </section>
+
+      <section className="panel" aria-labelledby="week-config">
+        <div className="section-head"><h2 id="week-config" className="section-title">Dias e avisos</h2><button className="btn small" aria-expanded={config} onClick={() => setConfig(!config)}>{config ? 'Fechar' : 'Ajustar'}</button></div>
+        {config && (
+          <>
+            <p className="field-label">Em quais dias você produz?</p>
+            <div className="chips" role="group" aria-label="Dias de produção">
+              {[1, 2, 3, 4, 5, 6, 0].map((n) => {
+                const chosen = prefs.dias?.length ? prefs.dias : plan.filter((d) => d.produz).map((d) => new Date(`${d.day}T12:00`).getDay());
+                const on = chosen.includes(n);
+                return <button key={n} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} disabled={readOnly} onClick={() => save({ dias: on ? chosen.filter((x) => x !== n) : [...chosen, n] })}>{DAYS[n]}</button>;
+              })}
+            </div>
+            <p className="field-label">Como prefere gravar os stories?</p>
+            <div className="posts-choices" role="group" aria-label="Como gravar">{STORY_STYLES.map(([id, title, about]) => <button key={id} className={prefs.story === id ? 'on' : ''} aria-pressed={prefs.story === id} disabled={readOnly} onClick={() => save({ story: id })}><span><strong>{title}</strong><small>{about}</small></span></button>)}</div>
+            <div className="week-hours">
+              <label className="field"><span>Horário dos posts</span><input type="time" value={prefs.hora_post} disabled={readOnly} onChange={(e) => e.target.value && save({ hora_post: e.target.value })} /></label>
+              <label className="field"><span>Horário do story</span><input type="time" value={prefs.hora_story} disabled={readOnly} onChange={(e) => e.target.value && save({ hora_story: e.target.value })} /></label>
+            </div>
+            <label className="week-check"><input type="checkbox" checked={prefs.avisos} disabled={readOnly} onChange={(e) => save({ avisos: e.target.checked })} /> Quero receber lembretes</label>
+          </>
+        )}
+        {prefs.avisos && notify === 'ask' && <button className="btn" onClick={turnOn}>Ativar avisos neste aparelho</button>}
+        {prefs.avisos && <p className="muted small">{notify === 'ok' ? (isDesktopReminders ? 'O Forná fica perto do relógio e avisa na hora.' : 'Avisos ligados neste aparelho.') : notify === 'denied' ? 'Os avisos estão bloqueados neste aparelho. Libere nas configurações do navegador.' : notify === 'unsupported' ? 'Este aparelho não recebe avisos. No iPhone, instale o Forná na tela de início.' : notify === 'off' ? 'Os avisos no celular ainda não foram ligados no Forná.' : ''}</p>}
+      </section>
+    </>
+  );
+}

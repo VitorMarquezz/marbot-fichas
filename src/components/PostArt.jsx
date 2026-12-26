@@ -80,12 +80,48 @@ function Lumi({ pose }) {
   );
 }
 
-/** @param {'cupi'|'lumi'} props.who @param {'hello'|'ask'|'work'|'done'} props.pose */
+/** Churri, o churro dos vídeos. */
+function Churri({ pose }) {
+  return (
+    <>
+      <ellipse cx="100" cy="182" rx="44" ry="6" style={flat('caramel-2')} />
+      <g className="art-body">
+        <path d="M74 120c-14 2-22 12-24 24M126 118c16 0 24-10 28-22" {...ink} strokeWidth="8" />
+        <rect x="70" y="22" width="60" height="156" rx="30" style={f('caramel')} />
+        <path d="M84 36v126M100 30v140M116 36v126" stroke="var(--caramel-2)" strokeWidth="5" strokeLinecap="round" />
+        <rect x="70" y="72" width="60" height="50" style={{ fill: 'var(--caramel-2)' }} />
+        <Face x="100" y="92" mood={pose === 'done' ? 'wow' : 'happy'} />
+      </g>
+      <g className={pose === 'work' ? 'art-write' : ''}><rect x="140" y="86" width="46" height="34" rx="5" style={f('brand')} /><path d="M140 86l6-14 46 6-2 8z" style={f('card')} /></g>
+    </>
+  );
+}
+
+/** Bala, a bala de coco das respostas. */
+function Bala({ pose }) {
+  return (
+    <>
+      <ellipse cx="100" cy="170" rx="56" ry="6" style={flat('caramel-2')} />
+      <g className="art-body">
+        <path d="M54 108L18 80c-6 20-6 40 0 60zM146 108l36-28c6 20 6 40 0 60z" style={f('honey-2')} />
+        <ellipse cx="100" cy="110" rx="52" ry="48" style={f('card')} />
+        <path d="M66 84c10-14 24-20 40-18" {...ink} stroke="var(--brand-2)" strokeWidth="5" />
+        <Face x="100" y="108" mood={pose === 'done' ? 'wow' : 'happy'} />
+      </g>
+      <g><path d="M140 34h40a8 8 0 0 1 8 8v20a8 8 0 0 1-8 8h-22l-12 12 2-12h-8a8 8 0 0 1-8-8V42a8 8 0 0 1 8-8z" style={f('brand-soft')} /><path d="M146 52h.1M160 52h.1M174 52h.1" {...ink} strokeWidth="6" /></g>
+    </>
+  );
+}
+
+const CAST = { cupi: Cupi, lumi: Lumi, churri: Churri, bala: Bala };
+
+/** @param {'cupi'|'lumi'|'churri'|'bala'} props.who @param {'hello'|'ask'|'work'|'done'} props.pose */
 export default function Character({ who, pose = 'hello', className = '' }) {
+  const Who = CAST[who] || Cupi;
   return (
     <svg className={`art art-${pose} ${className}`} viewBox="0 0 200 190" aria-hidden="true">
       {pose === 'done' && <Sprinkles />}
-      {who === 'lumi' ? <Lumi pose={pose} /> : <Cupi pose={pose} />}
+      <Who pose={pose} />
     </svg>
   );
 }

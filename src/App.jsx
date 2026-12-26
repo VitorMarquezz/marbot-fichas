@@ -11,7 +11,7 @@ import { PublishStep, ResultStep } from './components/PublishStep.jsx';
 import { IconAlert, IconBot, IconMenu, IconPlus, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
-import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, readGoogle, refreshGoogle, signOutGoogle } from './lib/google.js';
+import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, readGoogle, refreshGoogle, signOutGoogle, driveRequest } from './lib/google.js';
 import { SheetsClient, createSpreadsheet, publishRecipe } from './lib/sheets.js';
 import { findSheet } from './lib/findSheet.js';
 import { readIngredients } from './lib/localParser.js';
@@ -24,6 +24,7 @@ import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { readDrafts } from './lib/drafts.js';
 import { OPERATOR_VIEWS, isOperator } from './lib/team.js';
 import { hasPosts } from './lib/posts.js';
+import { createDrive } from './lib/drive.js';
 import InstallView from './components/InstallView.jsx';
 import NoticeBell from './components/NoticeBell.jsx';
 import { createUsage } from './lib/usage.js';
@@ -175,6 +176,17 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       setLinking('');
     }
   }
+
+  // pasta Forná no Drive: nasce no primeiro acesso, recebe a planilha e perde o que passou de 30 dias
+  const sheetId = settings.spreadsheetId;
+  useEffect(() => {
+    if (!account || demo || offline || !googleStatus().connected) return;
+    const drive = createDrive(driveRequest);
+    drive.folders().then(async () => {
+      if (sheetId) await drive.moveSheet(sheetId).catch(() => {}); // planilha de outra pessoa não dá para mover
+      await drive.clean();
+    }).catch(() => { /* sem permissão ou sem espaço: tenta na próxima abertura */ });
+  }, [account, demo, offline, sheetId, googleOn]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a planilha abriu: anota na conta qual é, para os outros aparelhos
   useEffect(() => {

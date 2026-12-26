@@ -5,7 +5,11 @@ import logo from '../assets/logo.svg';
 import { IconAlert, IconGoogle } from './Icons.jsx';
 
 /** Entrada: uma opção só, que entra na conta ou cria uma no primeiro acesso. */
+const SEEN = 'forna.aviso-drive'; // este aparelho já marcou o aviso do Drive
+const seen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return false; } };
+
 export default function LoginPage({ notice, onEnter, onEntered, onDemo }) {
+  const [agreed, setAgreed] = useState(seen);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(notice || linkError);
 
@@ -37,8 +41,12 @@ export default function LoginPage({ notice, onEnter, onEntered, onDemo }) {
                 <button className="btn ghost" onClick={cancelGoogle}>Cancelar</button>
               </div>
             ) : (
-              <button className="btn login-google" disabled={busy} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
+              <button className="btn login-google" disabled={busy || !agreed} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
             )}
+            <label className="login-drive">
+              <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); try { localStorage.setItem(SEEN, e.target.checked ? '1' : ''); } catch { /* sem memória no aparelho */ } }} />
+              <span><strong>Entendi:</strong> o Forná usa o meu Google Drive para guardar a planilha, as fotos e os vídeos. Preciso ter espaço livre nele. Fotos e posts vão para a lixeira depois de 30 dias.</span>
+            </label>
             <p className="muted small">Primeira vez aqui? A sua conta é criada na hora. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
           </>
         ) : (

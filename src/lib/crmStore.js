@@ -177,6 +177,26 @@ export class CrmStore {
     throw new Error(postProblem(answer.error || error.context.status !== 404 ? answer : { error: 'not-configured' }));
   }
   postFeedback(id, value) { return this.rpc('campanha_feedback', { p_id: id, p_valor: value }); }
+  // ---------- Minha semana (migração 030) ----------
+  async weekMarks() {
+    const rows = await this.run(this.db.from('semana_marcas').select('chave, marca').order('chave', { ascending: false }).limit(200));
+    return Object.fromEntries(rows.map((r) => [r.chave, r.marca]));
+  }
+  async setMark(chave, marca) {
+    assertOnline();
+    await this.run(marca ? this.db.from('semana_marcas').upsert({ chave, marca }, { onConflict: 'org_id,chave' }) : this.db.from('semana_marcas').delete().eq('chave', chave));
+  }
+  async savedScript(semana) {
+    const rows = await this.run(this.db.from('historico_campanhas').select('resultado').eq('agente', 'roteirista').eq('pedido->>semana', semana).order('created_at', { ascending: false }).limit(1));
+    return rows[0]?.resultado || null;
+  }
+  async radar() { return (await this.askPosts({ action: 'radar' })).radar; }
+  /** Troca os avisos ainda não enviados pelos de agora. */
+  async saveReminders(list) {
+    await this.run(this.db.from('lembretes').delete().is('enviado_em', null));
+    if (list.length) await this.run(this.db.from('lembretes').upsert(list.map((r) => ({ chave: r.key, quando: r.at.toISOString(), titulo: r.title, texto: r.body.slice(0, 160) })), { onConflict: 'user_id,chave', ignoreDuplicates: true }));
+  }
+  async saveDevice(row) { assertOnline(); await this.run(this.db.from('avisos_aparelhos').upsert(row, { onConflict: 'endpoint' })); }
   async removePost(id) { assertOnline(); await this.run(this.db.from('historico_campanhas').delete().eq('id', id)); }
 
   /** changes: { status, answer, told_at } */
@@ -423,6 +443,14 @@ export class DemoCrmStore {
   async savePostProfile(row) { this.postProfile = { dados: {}, aceite_em: null, aceite_fotos_em: null, ...this.postProfile, ...row }; return structuredClone(this.postProfile); }
   async askPosts(body) {
     await new Promise((done) => { setTimeout(done, 700); });
+    if (body.action === 'roteiro') {
+      this.plan.usados++;
+      this.script = {
+        reels: { titulo: 'O recheio escorrendo', cenas: [{ filmar: 'Faca entrando no doce, bem de perto', segundos: 5, fala: 'Olha esse recheio.' }, { filmar: 'Sua mão fechando a caixa', segundos: 5, fala: 'Peça o seu pelo WhatsApp.' }], legenda: 'Recheio de verdade. Me chama para encomendar.' },
+        stories: body.pedido.dias.map((d) => ({ dia: d.dia, titulo: d.tema, cenas: [{ filmar: 'O doce na bancada, perto da janela', segundos: 8, fala: d.tema }] })),
+      };
+      return { roteiro: this.script, usados: this.plan.usados };
+    }
     if (body.action === 'foto') { this.plan.fotos++; return { foto: body.foto, usados: this.plan.fotos, limite: MONTHLY_PHOTOS }; }
     if (body.action === 'ideias') {
       const produto = body.pedido.produto || 'Bolo de aniversário';
@@ -449,6 +477,16 @@ export class DemoCrmStore {
     return { material };
   }
   async postFeedback(id, value) { this.postList.find((p) => p.id === id).feedback = value; }
+  marks = {};
+  script = null;
+  async weekMarks() { return { ...this.marks }; }
+  async setMark(chave, marca) { if (marca) this.marks[chave] = marca; else delete this.marks[chave]; }
+  async savedScript() { return this.script; }
+  async radar() {
+    return { temas: [{ titulo: 'O corte que mostra o recheio', porque: 'Exemplo: no app real, aqui vem o que a pesquisa da semana encontrou.', formato: 'carrossel' }], fontes: [{ titulo: 'exemplo', url: 'https://example.com' }] };
+  }
+  async saveReminders() {}
+  async saveDevice() {}
   async removePost(id) { this.postList = this.postList.filter((p) => p.id !== id); }
 
   deleted = { clients: [], orders: [] };

@@ -1,5 +1,5 @@
 // Forná — processo principal do app de desktop.
-const { app, BrowserWindow, ipcMain, protocol, shell, net, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, shell, net, Menu, Tray, Notification } = require('electron');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { createGoogleAuth, removeOldVault } = require('./googleAuth.cjs');
@@ -25,6 +25,32 @@ if (!app.requestSingleInstanceLock()) {
 
 let win = null;
 
+// Lembretes: a tela manda a lista, este processo toca na hora. Com aviso marcado, fechar a janela deixa o Forná perto do relógio.
+let timers = [];
+let pending = 0;
+let tray = null;
+let quitting = false;
+const show = () => { if (!win) createWindow(); else { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } };
+function setReminders(list) {
+  timers.forEach(clearTimeout);
+  const now = Date.now();
+  const next = (Array.isArray(list) ? list : []).filter((r) => Number.isFinite(r?.at) && r.at > now && r.at - now < 15 * 86_400_000).slice(0, 80);
+  pending = next.length;
+  timers = next.map((r) => setTimeout(() => {
+    pending -= 1;
+    const n = new Notification({ title: String(r.title).slice(0, 80), body: String(r.body).slice(0, 160), icon: path.join(__dirname, 'icon.png') });
+    n.on('click', show);
+    n.show();
+  }, r.at - now));
+  if (pending && !tray) {
+    tray = new Tray(path.join(__dirname, 'icon.png'));
+    tray.setToolTip('Forná: lembretes ligados');
+    tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Abrir o Forná', click: show }, { label: 'Sair', click: () => { quitting = true; app.quit(); } }]));
+    tray.on('click', show);
+  }
+}
+app.on('before-quit', () => { quitting = true; });
+
 function createWindow() {
   win = new BrowserWindow({
     width: 1280,
@@ -45,6 +71,8 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => win.show());
+  win.on('close', (e) => { if (pending && !quitting) { e.preventDefault(); win.hide(); } });
+  win.on('closed', () => { win = null; });
   win.loadURL(`${SCHEME}://${HOST}/index.html`);
 
   // links externos (ex.: "Abrir planilha") abrem no navegador padrão
@@ -62,13 +90,11 @@ function createWindow() {
 }
 
 app.on('second-instance', () => {
-  if (win) {
-    if (win.isMinimized()) win.restore();
-    win.focus();
-  }
+  if (win) show();
 });
 
 app.whenReady().then(() => {
+  if (process.platform === 'win32') app.setAppUserModelId('br.com.marbotatelie.fichas'); // sem isto o Windows não mostra os avisos
   Menu.setApplicationMenu(null);
 
   // serve os arquivos do app (pasta dist) em app://marbot/
@@ -87,6 +113,7 @@ app.whenReady().then(() => {
   const reply = (fn) => async (_e, arg) => {
     try { return { value: await fn(arg) }; } catch (e) { return { error: { code: e.code || '', message: e.message } }; }
   };
+  ipcMain.on('reminders:set', (_e, list) => setReminders(list));
   ipcMain.on('google:ready', (e) => { e.returnValue = google.ready(); });
   ipcMain.handle('google:authorize', reply(google.authorize));
   ipcMain.handle('google:cancel', reply(google.cancel));

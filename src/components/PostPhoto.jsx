@@ -6,7 +6,7 @@ import { Mini } from './PostArt.jsx';
 import { Talk, Waiting } from './PostTalk.jsx';
 
 /** Foto do doce (plano Pro): a IA muda a luz e o fundo. O doce tem de continuar igual, e quem confere é ela. */
-export default function PostPhoto({ store, readOnly, agreed, onAgree, onUsed }) {
+export default function PostPhoto({ drive, store, readOnly, agreed, onAgree, onUsed }) {
   const [form, setForm] = useState(() => ({ cenario: 'luz', formato: '4:5', ocasiao: occasions()[0].name, livre: '' }));
   const [photo, setPhoto] = useState('');
   const [made, setMade] = useState(null); // { url, formato }
@@ -14,6 +14,7 @@ export default function PostPhoto({ store, readOnly, agreed, onAgree, onUsed }) 
   const [editing, setEditing] = useState(false); // a IA está com a foto
   const [error, setError] = useState('');
   const [later, setLater] = useState(false);
+  const [saved, setSaved] = useState(false); // a cópia foi para o Drive
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const set = (x) => { setError(''); setForm((f) => ({ ...f, ...x })); };
@@ -41,6 +42,8 @@ export default function PostPhoto({ store, readOnly, agreed, onAgree, onUsed }) 
     if (!alive.current) return;
     onUsed(r.usados);
     setMade({ url: r.foto, formato: form.formato });
+    // cópia na pasta Forná; se não der, a foto continua aqui para baixar
+    drive?.upload(await (await fetch(r.foto)).blob(), { kind: 'editada', name: `${new Date().toISOString().slice(0, 10)} foto editada.jpg` }).then(() => alive.current && setSaved(true), () => {});
   });
 
   return (
@@ -60,7 +63,7 @@ export default function PostPhoto({ store, readOnly, agreed, onAgree, onUsed }) 
           {store.demo && <p className="muted small">No exemplo, a foto não é enviada e volta igual.</p>}
           <p><strong>Compare as duas.</strong> Se a IA mudou o tamanho, a cobertura ou a quantidade, não publique: a cliente vai esperar o doce da foto.</p>
           <div className="inline"><a className="btn primary" href={made.url} download={`forna-post.${made.url.slice(11, 14) === 'png' ? 'png' : 'jpg'}`}>Baixar foto</a></div>
-          <p className="muted small">O Forná não guarda esta foto. No iPhone, segure o dedo nela para salvar.</p>
+          <p className="muted small">{saved ? 'Uma cópia foi para a pasta Forná do seu Drive, por 30 dias.' : 'O Forná não guarda esta foto. No iPhone, segure o dedo nela para salvar.'}</p>
         </>
       )}
       <label className={`btn ${photo ? '' : 'primary'}`}>{photo ? 'Trocar a foto' : 'Escolher foto'}<input className="sr-only" type="file" accept="image/*" onChange={pick} disabled={busy || readOnly} /></label>

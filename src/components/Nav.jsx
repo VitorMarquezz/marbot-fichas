@@ -5,7 +5,7 @@ import { isDesktop } from '../lib/google.js';
 import { IconDownload, IconBag, IconBook, IconCake, IconCart, IconCalendar, IconCoins, IconExit, IconFile, IconHome, IconJar, IconMegaphone, IconMenu, IconPencil, IconPlus, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
 
 const SERVICE = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers], ['menu', 'Cardápio', IconCake], ['shopping', 'Compras e estoque', IconCart]];
-const POSTS = ['posts', 'Criar posts', IconMegaphone]; // só no plano Pro
+const POSTS = ['posts', 'Minha semana', IconMegaphone]; // só no plano Pro
 const COSTS = [['sheet', 'Minhas receitas', IconSheet], ['ingredients', 'Ingredientes', IconJar], ['params', 'Como calculo o preço', IconCoins], ['finance', 'Dinheiro', IconWallet]];
 const NEW = ['new', 'Nova receita', IconBook];
 const MINE = [['data', 'Meus dados', IconFile], ['team', 'Equipe', IconUsers]];

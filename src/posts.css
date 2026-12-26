@@ -45,11 +45,38 @@
 .posts-pair img { display: block; width: 100%; border-radius: var(--r-md); }
 .posts-pair figcaption { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
 
+/* minha semana */
+.week-list, .week-days, .week-replies { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.week-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--honey-soft); }
+.week-item.story { background: var(--brand-soft); }
+.week-item.reels, .week-item.gravar { background: var(--caramel-soft); }
+.week-item label { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
+.week-item label input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+.week-item label span { display: grid; }
+.week-item small { color: var(--ink-2); font-weight: 700; }
+.week-item em { font-style: normal; font-size: 14px; color: var(--ink-2); }
+.week-item.done label strong { text-decoration: line-through; }
+.week-item details, .week-item .chips { grid-column: 1 / -1; }
+.week-days > li { border: 1px solid var(--line); border-radius: 16px; padding: 4px; }
+.week-days > li.today { border: 2px solid var(--brand); }
+.week-days > li > button { display: grid; gap: 2px; width: 100%; padding: 10px; border: 0; background: none; text-align: left; cursor: pointer; }
+.week-days > li > button span { font-size: 14px; color: var(--ink-2); }
+.week-days .week-list { padding: 6px; }
+.week-scenes { display: grid; gap: 6px; }
+.week-scenes span:last-child { display: block; }
+.week-hours { display: flex; flex-wrap: wrap; gap: 12px; }
+.week-check { display: flex; align-items: center; gap: 10px; }
+.week-check input { width: 22px; height: 22px; }
+.week-carousel ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.week-carousel li { display: grid; gap: 6px; align-content: start; }
+.week-carousel canvas { width: 100%; height: auto; border-radius: 12px; }
+.week-carousel select { width: 100%; }
+
 /* personagens */
 .art { display: block; width: 100%; height: auto; overflow: visible; }
 .art-mini { flex: none; width: 40px; height: 40px; transition: transform .15s; }
 .posts-ratio { flex: none; height: 34px; border: 2.5px solid var(--ink); border-radius: 6px; background: var(--honey-2); }
-.posts-team { display: grid; grid-template-columns: repeat(2, minmax(0, 260px)); gap: 12px; margin: 4px 0; }
+.posts-team { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 12px; margin: 4px 0; }
 .posts-team button { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border: 2px solid transparent; border-radius: 20px; text-align: left; cursor: pointer; }
 .posts-team .cupi { background: var(--honey-soft); }
 .posts-team .lumi { background: var(--caramel-soft); }
@@ -98,7 +125,9 @@
   .posts-talk > .art { width: 84px; }
   .posts-bubble { padding: 12px 14px; }
   .posts-bubble::before { top: auto; bottom: 14px; transform: rotate(45deg); }
-  .posts-team button { gap: 8px; padding: 8px; }
+  .posts-team button { flex-direction: column; gap: 4px; padding: 8px; text-align: center; }
+  .posts-team small { display: none; }
+  .week-item { grid-template-columns: 1fr; }
   .posts-team .art { width: 58px; }
   .posts-choices button { gap: 9px; padding: 9px 10px; }
   .posts-choices .art-mini { width: 32px; height: 32px; }

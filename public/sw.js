@@ -55,3 +55,17 @@ self.addEventListener('fetch', (e) => {
     return r;
   })());
 });
+
+// lembretes de publicação (função "lembretes")
+self.addEventListener('push', (e) => {
+  const r = e.data ? e.data.json() : {};
+  e.waitUntil(self.registration.showNotification(r.titulo || 'Forná', { body: r.texto || '', icon: './icon-256.png', tag: r.chave }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil((async () => {
+    const [open] = await self.clients.matchAll({ type: 'window' });
+    if (open) return open.focus();
+    return self.clients.openWindow(HOME);
+  })());
+});
