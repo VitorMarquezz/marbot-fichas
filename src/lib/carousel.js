@@ -24,7 +24,7 @@ export function drawSlide(canvas, slide, photo, color = '#416373') {
   const font = (size, weight) => { c.font = `${weight} ${size}px "Plus Jakarta Sans", system-ui, sans-serif`; };
   const measure = (t) => c.measureText(t).width;
   const block = (text, size, weight) => { font(size, weight); return wrap(text, w - 160, measure).map((line) => ({ line, size, weight })); };
-  const lines = [...block(slide.titulo, 76, 800), ...block(slide.texto, 42, 500)];
+  const lines = [...block(slide.titulo, 88, 800), ...block(slide.texto, 52, 500)];
   const height = lines.reduce((n, l) => n + l.size * 1.3, 0);
   if (photo) {
     const g = c.createLinearGradient(0, h - height - 320, 0, h);

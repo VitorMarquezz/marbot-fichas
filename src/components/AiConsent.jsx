@@ -28,7 +28,7 @@ export default function AiConsent({ kind, onYes, onNo }) {
           <li>Quem edita a foto é uma inteligência artificial (IA). Ela pode mudar o doce sem querer: compare com a foto original antes de publicar.</li>
           <li>A foto e o que você escrever são enviados para a IA do Google, uma empresa de fora do Forná.</li>
           <li>Use só fotos dos seus doces, sem o rosto de ninguém e sem nome de cliente escrito.</li>
-          <li>O Forná não guarda a foto. Baixe a que gostar antes de sair da tela.</li>
+          <li>O servidor do Forná não guarda a foto. Com o Google conectado, a foto pronta é salva na pasta Forná do seu Drive; sem ele, baixe antes de sair da tela.</li>
         </ul>
       ) : (
         <ul>

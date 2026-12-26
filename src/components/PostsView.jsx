@@ -32,7 +32,7 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
   useEffect(load, [store]); // eslint-disable-line react-hooks/exhaustive-deps
   const saveProfile = async (row) => { const profile = await store.savePostProfile(row); setSaved((s) => ({ ...s, profile })); };
   const count = (kind, n) => { if (n) setUsed((u) => ({ ...u, [kind]: n })); };
-  const [now, all, what] = tab === 'text' ? [used.text, MONTHLY, 'criações'] : [used.photo, MONTHLY_PHOTOS, 'fotos'];
+  const [now, all, what] = tab === 'photo' ? [used.photo, MONTHLY_PHOTOS, 'fotos'] : [used.text, MONTHLY, 'criações'];
 
   return (
     <div className="browser posts">

@@ -86,6 +86,7 @@ test('a limpeza apaga só foto e post com mais de 30 dias', async () => {
     { id: 'a', createdTime: old, appProperties: { forna: 'produto' } }, { id: 'b', createdTime: fresh, appProperties: { forna: 'editada' } },
     { id: 'c', createdTime: old, appProperties: { forna: 'raiz' } }, { id: 'planilha', createdTime: old },
   ]);
+  assert.equal(await drive.expiring(Date.parse('2027-01-15T00:00:00Z')), 2); // aviso: 'a' e 'b' já têm 25 dias ou mais
   assert.equal(await drive.clean(Date.parse('2026-12-26T00:00:00Z')), 1);
   assert.deepEqual(files.filter((f) => f.trashed).map((f) => f.id), ['a']);
 });

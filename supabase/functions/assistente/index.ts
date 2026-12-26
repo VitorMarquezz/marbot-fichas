@@ -25,7 +25,7 @@ export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300
 const PATIENCE = 60_000;
 
 const SCREENS = {
-  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', posts: 'Criar posts', shopping: 'Compras e estoque', finance: 'Dinheiro',
+  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', posts: 'Minha semana', shopping: 'Compras e estoque', finance: 'Dinheiro',
   sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados', team: 'Equipe', install: 'Instalar o app',
 };
 const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', review: 'Revisão', publish: 'guardando a receita', done: 'Pronto' };
@@ -117,8 +117,8 @@ Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um t
 «Aparência»: logo, foto de capa, cores prontas ou «Usar as cores da minha marca» (códigos como #C2257A), topo, formato dos produtos e letras do Google Fonts. A prévia muda na hora; o link só muda ao salvar.
 «Dados da confeitaria»: nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário, Instagram e mostrar ou esconder os preços.
 
-# Criar posts
-Só no plano Pro. «Cupi» é a IA que dá duas ideias: «Quero esta» escreve o post e «Copiar legenda» copia. «Lumi» é a IA que muda a luz e o fundo de uma foto. A pessoa confere e publica: nada é postado sozinho.
+# Minha semana
+Só no plano Pro. Mostra o que fazer hoje e a semana: carrosséis, Reels e stories. Em «Ajustar» ficam os dias de produção e os horários dos lembretes. «Cupi» é a IA que dá duas ideias: «Quero esta» escreve o post e «Copiar legenda» copia. «Lumi» é a IA que muda a luz e o fundo de uma foto. «Bala» tem respostas prontas para WhatsApp e Direct. «Escrever os roteiros» cria o Reels e os stories. A pessoa confere e publica: nada é postado sozinho.
 
 # Compras e estoque
 Precisa da planilha conectada e de «Receita usada» e «Cada 1 usa» em cada produto da encomenda.

@@ -148,9 +148,18 @@ Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receit
 
 **Mudou uma tela do app?** O que a Ajuda sabe está no texto `GUIDE`, no começo de `supabase/functions/assistente/index.ts`. Atualize e publique a função de novo. O `npm test` avisa se um botão citado ali deixou de existir.
 
+### Minha semana (plano Pro)
+
+A tela **Minha semana** mostra 3 carrosséis, 1 Reels e um story por dia, marca o que foi feito, monta as imagens do carrossel, tem os roteiros (Churri), as respostas prontas (Bala, sem IA) e a pesquisa semanal (Radar). Precisa da migração `030_minha_semana.sql` e da função `agentes` publicada.
+
+- **Pasta no Drive:** criada quando a pessoa entra com o Google. A limpeza de 30 dias roda quando o app é aberto.
+- **Lembretes no Windows:** com avisos ligados, fechar a janela deixa o app perto do relógio.
+- **Lembretes no celular:** gere um par de chaves VAPID (`npx web-push generate-vapid-keys`), ponha a pública em `VITE_VAPID_PUBLIC_KEY` no site, publique a função `lembretes` sem "Verify JWT" com os segredos `CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`, e agende no Supabase (Integrations → Cron) um POST para ela a cada 5 minutos com o cabeçalho `Authorization: Bearer <CRON_SECRET>`.
+- **Ainda não faz:** publicar sozinho, ler o Instagram e receber mensagens do Direct ou do WhatsApp. Isso depende da Meta.
+
 ### Criar posts (plano Pro)
 
-A tela **Criar posts** só aparece no menu da confeitaria que está no plano Pro. Ela sugere um assunto, o **Cupi** (IA de texto) dá duas ideias e escreve a escolhida, e a **Lumi** (IA de foto) muda a luz e o fundo de uma foto. São 60 criações de texto e 30 fotos por mês, por confeitaria (`LIMITS` e `PHOTO_LIMITS`, no começo de `supabase/functions/agentes/index.ts`, e os mesmos números em `src/lib/posts.js`).
+A tela **Minha semana** só aparece no menu da confeitaria que está no plano Pro. Ela sugere um assunto, o **Cupi** (IA de texto) dá duas ideias e escreve a escolhida, e a **Lumi** (IA de foto) muda a luz e o fundo de uma foto. São 60 criações de texto e 60 fotos por mês, por confeitaria (`LIMITS` e `PHOTO_LIMITS`, no começo de `supabase/functions/agentes/index.ts`, e os mesmos números em `src/lib/posts.js`).
 
 Para ligar, uma vez só:
 

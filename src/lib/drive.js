@@ -66,5 +66,13 @@ export function createDrive(request) {
     return n;
   }
 
-  return { folders, moveSheet, upload, photos, clean };
+  /** Quantos arquivos vão para a lixeira nos próximos 5 dias: o aviso antes de apagar. */
+  async function expiring(now = Date.now()) {
+    const limit = now - (KEEP_DAYS - 5) * 86_400_000;
+    let n = 0;
+    for (const kind of EXPIRES) n += (await find(mark(kind))).filter((f) => f.appProperties?.forna === kind && Date.parse(f.createdTime) < limit).length;
+    return n;
+  }
+
+  return { folders, moveSheet, upload, photos, clean, expiring };
 }
