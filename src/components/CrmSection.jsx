@@ -1,0 +1,224 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import AgendaView from './AgendaView.jsx';
+import CancelForm, { CanceledForm } from './CancelForm.jsx';
+import CashView, { EntryForm } from './CashView.jsx';
+import { AccountForm, CategoryForm, SetupForm } from './finance/SetupView.jsx';
+import { BillForm, NoteForm, PayForm } from './finance/Bills.jsx';
+import DataView from './DataView.jsx';
+import ClientsView, { ClientForm } from './ClientsView.jsx';
+import HomeView from './HomeView.jsx';
+import MenuLookForm from './MenuLookForm.jsx';
+import MenuView, { MenuForm, MenuItemForm } from './MenuView.jsx';
+import OrderForm from './OrderForm.jsx';
+import OrdersView from './OrdersView.jsx';
+import TeamView from './TeamView.jsx';
+import WorkView from './WorkView.jsx';
+import ShoppingView from './ShoppingView.jsx';
+import { IconAlert, IconX } from './Icons.jsx';
+import { useGoogleAgenda } from './GoogleAgenda.jsx';
+import { addDraft, dropDraft, readDrafts, sendDrafts, withDrafts } from '../lib/drafts.js';
+import { notices } from '../lib/notices.js';
+import { isOperator } from '../lib/team.js';
+import { nextBills } from '../lib/finance/bills.js';
+import { shopName } from '../lib/shop.js';
+import { CANCELED, changeNote, changedFields, isoDate, savedNote, undoChanges } from '../lib/crm.js';
+
+/** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onJoined, openAt }) {
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
+  const [done, setDone] = useState(null); // aviso do que acabou de mudar: { text, undo }; só com `undo` aparece "Desfazer"
+  const [startStage, setStartStage] = useState(''); // etapa pedida por um link ("Ver orçamentos"): vale só para a próxima abertura de Encomendas
+  const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
+  const [shop, setShop] = useState({ days: 7, edits: {}, extras: [] }); // lista de compras em andamento: não se perde ao trocar de tela
+  const loadedAt = useRef(0);
+  const writes = useRef(0); // uma leitura iniciada antes de uma gravação não pode apagar o resultado dela
+
+  const load = useCallback(async () => {
+    const started = writes.current;
+    loadedAt.current = Date.now();
+    try {
+      const fresh = await store.load();
+      if (started === writes.current) setData(fresh);
+      setError('');
+    } catch (e) {
+      setError(e.message);
+      if (!e.offline) onUse('erro-dados');
+    }
+  }, [store, onUse]);
+
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { if (data) onShopName(shopName(data)); }, [data, onShopName]); // a ajuda, fora daqui, também cumprimenta pelo nome
+  useEffect(() => {
+    // o que foi mudado no celular aparece ao voltar para esta janela
+    const back = () => { if (document.visibilityState === 'visible' && Date.now() - loadedAt.current > 15_000) load(); };
+    document.addEventListener('visibilitychange', back);
+    window.addEventListener('focus', back);
+    window.addEventListener('online', load);
+    return () => {
+      document.removeEventListener('visibilitychange', back);
+      window.removeEventListener('focus', back);
+      window.removeEventListener('online', load);
+    };
+  }, [load]);
+
+  const operator = isOperator(data?.team);
+  const agenda = useGoogleAgenda({ store, data, readOnly: readOnly || operator }); // a lista da produção é outra: não pode mexer na agenda de ninguém
+
+  // orçamentos anotados sem internet: aparecem na hora e são enviados quando a conexão volta
+  const [drafts, setDrafts] = useState(() => (store.demo ? [] : readDrafts(store.userId)));
+  const [refused, setRefused] = useState({});
+  const sending = useRef(false);
+  const saveDraft = (draft) => {
+    // cliente que também nasceu sem internet, em outro orçamento: vai junto, para um não depender do outro
+    if (!draft.client) draft = { ...draft, client: drafts.find((d) => d.client?.id === draft.order.client_id)?.client || null };
+    setDrafts(addDraft(store.userId, draft)); setDone({ text: 'Orçamento guardado neste aparelho. Ele vai para a sua conta quando a internet voltar.' }); };
+  const dropOne = (id) => setDrafts(dropDraft(store.userId, id));
+  useEffect(() => {
+    if (readOnly || !drafts.length || sending.current || !data) return;
+    if (drafts.every((d) => refused[d.order.id])) return; // já recusados: não insiste sozinho
+    sending.current = true;
+    sendDrafts(store.userId, (d) => store.sendDraft(d)).then(async ({ sent, failed }) => {
+      if (sent.length) { await load(); setDone({ text: sent.length === 1 ? 'O orçamento anotado sem internet foi enviado.' : `${sent.length} orçamentos anotados sem internet foram enviados.` }); }
+      setRefused(failed);
+      setDrafts(readDrafts(store.userId));
+    }).finally(() => { sending.current = false; });
+  }, [readOnly, drafts, data]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => { if (data) onTeam(data.team); }, [data?.team]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (data) onNotices(operator ? [] : notices(data)); }, [data, operator, onNotices]);
+
+  const put = (table, row) => { writes.current++; setData((d) => ({ ...d, [table]: [...d[table].filter((x) => x.id !== row.id), row] })); };
+  /**
+   * Grava o que veio de um formulário. `was` é o registro como estava ao abrir: com ele, só os campos mudados vão para o banco,
+   * e o registro apagado em outro aparelho não volta. `base` é o mesmo registro no formato do formulário, para comparar.
+   */
+  const save = async (table, row, { was, base = was } = {}) => {
+    const before = table === 'orders' && (was || data.orders.find((o) => o.id === row.id));
+    const r = was ? await store.change(table, was, changedFields(base, row)).catch((e) => { if (e.changed) load(); throw e; }) : await store.save(table, row);
+    put(table, r);
+    if (table === 'orders') setDone({ text: savedNote(before, r) });
+    return r;
+  };
+  const saveMany = async (table, rows) => (await store.saveMany(table, rows)).forEach((r) => put(table, r));
+  const patch = async (table, id, changes) => put(table, await store.patch(table, id, changes));
+  const archive = (table, id) => patch(table, id, { deleted_at: new Date().toISOString() }); // some das listas, fica no histórico
+  const remove = async (table, id) => {
+    await store.remove(table, id);
+    writes.current++;
+    const kept = 'deleted_at' in (data[table].find((x) => x.id === id) || {}); // banco com a 016: excluir só esconde
+    setData((d) => ({ ...d, [table]: d[table].filter((x) => x.id !== id) }));
+    if (table === 'orders' || table === 'clients') setDone({ text: table === 'orders' ? 'Encomenda excluída.' : 'Cliente excluído.', undo: kept && (async () => { await store.restore(table, id); await load(); }) });
+  };
+  // contas que se repetem: a próxima vez aparece sozinha. Falhou? Fica para a próxima abertura.
+  const ahead = useRef(false);
+  useEffect(() => {
+    if (!data?.bills || readOnly || ahead.current) return;
+    const rows = nextBills(data.bills, isoDate());
+    if (!rows.length) return;
+    ahead.current = true;
+    store.addBills(rows).then((added) => (added.length ? added.forEach((r) => put('bills', r)) : load())).catch(() => {}).finally(() => { ahead.current = false; });
+  }, [data?.bills, readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+  const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); if (!e.offline) onUse('erro-dados'); } };
+  const patchOrder = (id, changes) => attempt(async () => {
+    const before = data.orders.find((o) => o.id === id);
+    await patch('orders', id, changes);
+    const text = changeNote(changes);
+    setDone(text && before ? { text, undo: () => patch('orders', id, undoChanges(before, changes)) } : null);
+  });
+  const undo = () => { const back = done.undo; setDone(null); attempt(back); };
+  useEffect(() => {
+    if (!done) return undefined;
+    const t = setTimeout(() => setDone(null), 10_000);
+    return () => clearTimeout(t);
+  }, [done]);
+  useEffect(() => { if (view === 'orders') setStartStage(''); }, [view]);
+  const saveSettings = (s) => attempt(async () => { await store.saveSettings(s); writes.current++; setData((d) => ({ ...d, settings: s })); });
+
+  // pedido novo pelo cardápio aparece sem recarregar a página
+  const listens = !store.demo && !readOnly && !operator && !!data?.menus?.[0]?.take_orders;
+  useEffect(() => {
+    if (!listens) return undefined;
+    const t = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      store.requests().then((order_requests) => setData((d) => ({ ...d, order_requests }))).catch(() => { /* fica para a próxima */ });
+    }, 120_000);
+    return () => clearInterval(t);
+  }, [listens, store]);
+  /** Resposta a um pedido do link: { status, answer, told_at }. Banco sem a 023 só conhece o status. */
+  const answerRequest = (id, changes) => attempt(async () => {
+    const row = data.order_requests.find((r) => r.id === id);
+    const known = 'told_at' in row ? changes : { status: changes.status };
+    await store.answerRequest(id, known);
+    setData((d) => ({ ...d, order_requests: d.order_requests.map((r) => (r.id === id ? { ...r, ...known } : r)) }));
+  });
+  /** Orçamento que nasceu de um pedido: salvo, o pedido sai dos novos e passa para “Falta avisar”. */
+  const saveOrder = async (table, row, opts) => {
+    const r = await save(table, row, opts);
+    if (table === 'orders' && drawer.row.request) answerRequest(drawer.row.request, { status: 'aceito' });
+    return r;
+  };
+
+  const openOrder = (row = {}) => {
+    if (row.waiting) { setStartStage(row.status); onGo('orders'); return; }
+    setDone(null);
+    setDrawer({ kind: row.id && row.status === CANCELED.id ? 'canceled' : 'order', row });
+    loadRecipes?.().then(setRecipes).catch(() => { /* sem as receitas, o orçamento sugere o cardápio e o que já vendeu */ });
+  };
+  const openCancel = (row) => setDrawer({ kind: 'cancel', row });
+  const openClient = (row = {}) => setDrawer({ kind: 'client', row });
+  const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
+  const openDrawer = (kind, row) => setDrawer({ kind, row });
+  const seen = data ? { ...data, ...withDrafts(data, drafts, refused) } : {};
+  const shared = { ...seen, dropDraft: dropOne, store, readOnly, openOrder, openCancel, openClient, patchOrder };
+  const form = { ...data, clients: readOnly ? seen.clients : data?.clients, store, onDraft: readOnly ? saveDraft : null, row: drawer?.row, onSave: save, onSaveMany: saveMany, onPatch: patch, onArchive: archive, onRemove: remove, onClose: () => setDrawer(null) };
+
+  return (
+    <main className="main">
+      {error && (
+        <div className="callout bad" role="alert">
+          <IconAlert /><p>{error}</p>
+          {!data && <button className="btn small" onClick={load}>Tentar de novo</button>}
+          {data && <button className="icon-btn" onClick={() => setError('')} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>}
+        </div>
+      )}
+      {!data && !error && <section className="panel browser-empty"><span className="spinner" aria-hidden="true" /> Carregando…</section>}
+      {data && (
+        <>
+          {operator && view === 'home' && <WorkView {...data} store={store} readOnly={readOnly} reload={load} onJoined={onJoined} onStatus={(id, status) => attempt(async () => { await store.workStatus(id, status); put('orders', { ...data.orders.find((o) => o.id === id), status }); })} />}
+          {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
+          {!operator && view === 'home' && <HomeView reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { setStartStage(stage); onGo(v); }} />}
+          {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
+          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} startStage={openAt?.stage || startStage} />}
+          {view === 'clients' && <ClientsView {...shared} operator={operator} />}
+          {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
+          {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} />}
+          {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
+          {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
+          {done && (
+            <div className="undo-note" role="status">
+              <span>{done.text}</span>
+              {done.undo && <button className="btn text small" onClick={undo}>Desfazer</button>}
+              <button className="icon-btn" onClick={() => setDone(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
+            </div>
+          )}
+          {drawer?.kind === 'order' && <OrderForm {...form} agenda={agenda} onSave={saveOrder} recipes={recipes} onCancelOrder={openCancel} />}
+          {drawer?.kind === 'cancel' && <CancelForm {...form} />}
+          {drawer?.kind === 'canceled' && <CanceledForm {...form} />}
+          {drawer?.kind === 'client' && <ClientForm {...form} />}
+          {drawer?.kind === 'entry' && <EntryForm {...form} />}
+          {drawer?.kind === 'bill' && <BillForm {...form} />}
+          {drawer?.kind === 'bill_pay' && <PayForm {...form} />}
+          {drawer?.kind === 'bill_note' && <NoteForm {...form} />}
+          {drawer?.kind === 'menu' && <MenuForm {...form} />}
+          {drawer?.kind === 'menu_look' && <MenuLookForm {...form} />}
+          {drawer?.kind === 'menu_item' && <MenuItemForm {...form} />}
+          {drawer?.kind === 'setup' && <SetupForm {...form} />}
+          {drawer?.kind === 'account' && <AccountForm {...form} />}
+          {drawer?.kind === 'category' && <CategoryForm {...form} />}
+        </>
+      )}
+    </main>
+  );
+}

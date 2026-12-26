@@ -1,0 +1,83 @@
+/* Assistentes de IA (chat de ajuda e rascunho de receita) e o nome da confeitaria na tela Início */
+
+/* ícone da ajuda, no canto de baixo à direita; some enquanto o chat está aberto */
+.help-open { position: fixed; z-index: 35; right: 24px; bottom: 24px; width: 56px; height: 56px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: var(--brand); color: #fff; cursor: pointer; box-shadow: 0 8px 22px -6px rgba(35, 37, 59, 0.55); }
+.help-open span { position: absolute; top: -5px; right: -5px; width: 24px; height: 24px; display: grid; place-items: center; border: 2px solid var(--brand); border-radius: 50%; background: #fff; color: var(--brand); font-size: 15px; font-weight: 800; line-height: 1; }
+.help-open:hover { background: var(--brand-dark); }
+.help-open:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.app:has(.help-chat) .help-open { visibility: hidden; }
+.content { padding-bottom: 76px; } /* o fim da página não fica embaixo do ícone */
+.app:has(.params-actions) .help-open { bottom: 96px; }
+.help-chat { position: fixed; z-index: 48; inset: 0 0 0 auto; width: 360px; max-width: 100vw; display: flex; flex-direction: column; background: var(--card); border-left: 1px solid var(--line); box-shadow: -18px 0 40px -28px rgba(35, 37, 59, 0.5); }
+.help-chat:focus { outline: none; }
+.help-chat > header { display: flex; align-items: center; gap: 8px; min-height: 60px; padding: 10px 12px 10px 18px; border-bottom: 1px solid var(--line); }
+.help-chat h2 { margin: 0 auto 0 0; font-size: 18px; }
+.help-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 18px; }
+.help-body p { margin: 0; }
+.msg { max-width: 92%; padding: 10px 14px; border-radius: var(--r-lg); font-size: 14.5px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.ai { background: var(--bg); }
+.msg.me { align-self: flex-end; background: var(--brand); color: #fff; }
+.help-starters { display: grid; justify-items: start; gap: 8px; }
+.help-starters .btn { text-align: left; white-space: normal; }
+.help-chat form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; padding: 12px 18px 14px; border-top: 1px solid var(--line); }
+.help-chat textarea { width: 100%; min-height: 0; height: 64px; resize: none; }
+.help-chat form small { grid-column: 1 / -1; font-size: 12px; line-height: 1.4; color: var(--ink-3); }
+
+.ai-consent h3 { margin: 0 0 8px; font-size: 16px; }
+.ai-consent ul { margin: 0 0 16px; padding-left: 18px; display: grid; gap: 8px; max-width: 62ch; }
+.ai-consent .inline { flex-wrap: wrap; }
+.ai-wait { margin: 14px 0 0; }
+.ai-change { display: flex; align-items: flex-end; gap: 10px; margin-top: 14px; }
+.ai-change .field { flex: 1; min-width: 0; }
+.recipe-in textarea.ai-short { height: 120px; min-height: 0; }
+.recipe-in .hero:focus { outline: none; box-shadow: none; }
+
+.shop-ask form { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+.shop-ask .field { flex: 1 1 240px; }
+.shop-ask p { margin: 4px 0 12px; }
+.browser-title { overflow-wrap: anywhere; }
+.btn.shop-edit { padding: 0; font-size: 13.5px; }
+
+/* tela larga: a página e os formulários abrem espaço, e nada fica embaixo da ajuda */
+@media (min-width: 1180px) {
+  .app:has(.help-chat) .content { padding-right: 360px; }
+  .app:has(.help-chat) .drawer-backdrop { right: 360px; }
+  .app:has(.help-chat) .kpis { grid-template-columns: 1fr 1fr; }
+  .app:has(.help-chat) .home-cols { grid-template-columns: 1fr; }
+}
+/* celular: ocupa a parte de baixo, acima dos atalhos, e a tela continua à vista */
+@media (max-width: 860px) {
+  .help-chat { z-index: 39; inset: auto 0 0; width: auto; height: min(70vh, 620px); height: min(70dvh, 620px); padding-bottom: calc(56px + env(safe-area-inset-bottom)); border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: 0 -18px 40px -20px rgba(35, 37, 59, 0.45); }
+  .help-chat > header { min-height: 52px; padding-block: 4px; }
+  .app:has(.help-chat) .content { padding-bottom: 70vh; }
+  .help-chat .btn, .shop-edit { min-height: 44px; }
+  .help-open { right: 14px; width: 50px; height: 50px; bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .content { padding-bottom: calc(138px + env(safe-area-inset-bottom)); }
+  /* acima das barras de salvar e do aviso de desfazer */
+  .app:has(.fe-actions, .review-actions, .params-actions, .undo-note) .help-open { bottom: calc(168px + env(safe-area-inset-bottom)); }
+  .help-chat .icon-btn { width: 44px; height: 44px; }
+}
+/* celular estreito: no exemplo, o topo cabe numa linha só */
+@media (max-width: 480px) {
+  .topbar .status.demo { display: none; }
+}
+
+/* dúvidas comuns: respostas prontas, dentro da ajuda */
+.faq { width: 100%; }
+.faq h3 { margin: 6px 0 8px; font-size: 15px; }
+.faq .search, .faq .search input { display: block; width: 100%; }
+.faq details { border-bottom: 1px solid var(--line); }
+.faq summary { padding: 11px 0; cursor: pointer; font-size: 14.5px; font-weight: 600; }
+.faq details p { padding: 0 0 12px; font-size: 14.5px; }
+
+/* Meus dados */
+.data-view .panel > .inline { flex-wrap: wrap; margin: 12px 0; }
+.data-view .panel > p { margin: 0; }
+.log-list { list-style: none; margin: 0; padding: 0; }
+.log-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14.5px; }
+.log-list li:last-child { border-bottom: none; }
+@media (max-width: 560px) {
+  .data-view .cash-list li { grid-template-columns: minmax(0, 1fr); }
+  .data-view .inline { flex-wrap: wrap; }
+  .data-view .btn { min-height: 44px; }
+}
