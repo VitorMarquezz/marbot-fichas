@@ -87,7 +87,7 @@ function removeOldVault(files) {
 
 function page(msg, ok) {
   return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><title>Forná</title>
-<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f5fa;font-family:system-ui,sans-serif;color:#1d2033">
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#fbf9f5;font-family:system-ui,sans-serif;color:#2b3a42">
 <div style="background:#fff;border:1px solid #dfe1ec;border-radius:18px;padding:32px 40px;text-align:center;max-width:420px">
 <div style="font-size:34px;margin-bottom:8px;color:${ok ? '#2e7d4f' : '#a2304c'}">${ok ? '✓' : '×'}</div>
 <p style="font-size:18px;margin:0">${msg}</p><p style="color:#62667e;font-size:14px">Pode fechar esta aba.</p></div></body></html>`;

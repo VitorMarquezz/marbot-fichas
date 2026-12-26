@@ -32,7 +32,7 @@ function createWindow() {
     minWidth: 420,
     minHeight: 600,
     title: 'Forná',
-    backgroundColor: '#f4f5fa',
+    backgroundColor: '#fbf9f5',
     icon: path.join(__dirname, 'icon.png'),
     autoHideMenuBar: true,
     show: false,

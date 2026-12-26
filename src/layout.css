@@ -537,3 +537,21 @@
 .requests { margin-bottom: 20px; }
 .order-card.request { border-color: var(--brand); }
 .order-card.untold { border-width: 2px; background: var(--warn-soft); }
+
+/* ---------- acabamento do Fornada Design System nas telas que ainda eram simples ---------- */
+.segmented { background: var(--bg-2); }
+.client-list .avatar { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-weight: 700; background: var(--brand-soft); color: var(--brand); }
+.client-list li:nth-child(3n+2) .avatar { background: var(--caramel-soft); color: var(--caramel-ink); }
+.client-list li:nth-child(3n) .avatar { background: var(--honey-soft); color: var(--honey-ink); }
+.client-list .ficha { background: var(--card); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.client-list .ficha-head { justify-content: flex-start; gap: 12px; min-height: 64px; }
+.client-list .ficha-name { flex: 1; min-width: 0; text-align: left; }
+.params-grid .param { border: 0; background: var(--brand-soft); }
+.params-grid .param:nth-child(2) { background: var(--caramel-soft); }
+.params-grid .param:nth-child(3) { background: var(--honey-soft); }
+.params-grid .param.wide { background: var(--card); border: 1px solid var(--line); }
+.params-grid .param .muted { color: var(--ink-2); }
+.login-page { background: radial-gradient(circle at 12% 14%, var(--honey-soft) 0 180px, transparent 181px), radial-gradient(circle at 90% 88%, var(--caramel-soft) 0 240px, transparent 241px), radial-gradient(circle at 88% 8%, var(--brand-soft) 0 130px, transparent 131px), var(--bg); }
+.login-card { text-align: center; justify-items: stretch; gap: 16px; }
+.login-brand { flex-direction: column; font-size: 24px; }
+.login-brand img { width: 88px; height: 88px; }
