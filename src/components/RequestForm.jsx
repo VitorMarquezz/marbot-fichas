@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { whatsappLink } from '../lib/crm.js';
 import { menuGroups, priceLabel, sizePrice } from '../lib/menu.js';
-import { feeText, kmText, needsQuote, quoteOf, requestFee } from '../lib/deliveryFee.js';
+import { feeText, requestFee } from '../lib/deliveryFee.js';
 import { NO_REQUEST, OTHER_ZONE, firstDay, qtyOf, requestBody, requestText, requestTotal, setLine, stepProblem } from '../lib/requests.js';
 import { IconX } from './Icons.jsx';
 
@@ -14,17 +14,15 @@ const intoSight = (el) => el?.scrollIntoView({ block: 'center' });
 /**
  * Pedido da cliente, em três passos. Sem conta: no aparelho dela fica só o código do pedido, para acompanhar a resposta.
  * @param {{id:string,size:string}|null} props.first produto de onde ela veio
- * @param {((address:string) => Promise<{id,km,cents}>)|null} props.onQuote mede a distância; erro com `soft` = segue com a taxa a combinar
  * @param {((id:string, request:object) => Promise<string>)|null} props.onSend devolve o link para acompanhar; null = prévia dentro do app
  */
-export default function RequestForm({ menu, first, onSend, onQuote, page, onClose }) {
+export default function RequestForm({ menu, first, onSend, page, onClose }) {
   const box = useRef(null);
   const [id] = useState(() => crypto.randomUUID()); // enviar de novo não cria outro pedido
   const [f, setF] = useState(() => ({ ...NO_REQUEST, lines: first ? [{ ...first, qty: 1 }] : [] }));
   const [step, setStep] = useState(0);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [lost, setLost] = useState(false); // endereço não encontrado: pode seguir sem a taxa
   const [sent, setSent] = useState(''); // link para acompanhar o pedido
   const [copied, setCopied] = useState('');
   const patch = (x) => { setError(''); setF((old) => ({ ...old, ...x })); };
@@ -46,26 +44,13 @@ export default function RequestForm({ menu, first, onSend, onQuote, page, onClos
   const total = requestTotal(f.lines, menu.items);
   const talk = whatsappLink(menu.whatsapp, requestText(f, menu.items));
 
-  /** Distância até o endereço. Se não der para medir, o pedido segue com a taxa a combinar. */
-  async function measure() {
-    const address = f.address.trim();
-    if (!onQuote) { patch({ quote: { address, cents: null, note: 'Na página do link, a taxa aparece aqui.' } }); return; }
-    setBusy(true);
-    try { patch({ quote: { address, ...await onQuote(address) } }); } catch (err) {
-      if (err.soft) patch({ quote: { address, cents: null, note: err.message } });
-      else { setError(err.message); setLost(true); }
-    }
-    setBusy(false);
-  }
   const fee = requestFee(menu.fee, f);
-  const quote = quoteOf(f);
 
   async function next(e) {
     e.preventDefault();
     const problem = stepProblem(step, f, menu);
     if (problem) { setError(problem); return; }
     setError('');
-    if (step === 1 && needsQuote(menu.fee, f)) { await measure(); return; } // mostra a taxa antes de seguir
     if (step < 2) { setStep(step + 1); box.current.scrollTo(0, 0); return; }
     if (!onSend) { setError('Esta é só a prévia: nenhum pedido é enviado daqui.'); return; }
     setBusy(true);
@@ -132,10 +117,7 @@ export default function RequestForm({ menu, first, onSend, onQuote, page, onClos
                   </select>
                 </label>
               )}
-              {f.delivery && menu.fee?.kind === 'distancia' && !quote && <small>Escreva também a cidade. O endereço vai para o Google Maps medir a distância e achar a taxa.</small>}
-              {f.delivery && fee !== null && <p role="status">Taxa de entrega: <strong>{feeText(fee)}</strong>{quote?.km ? ` (${kmText(quote.km)})` : ''}</p>}
-              {f.delivery && quote && fee === null && <p role="status">{quote.note || `Fica a ${kmText(quote.km)}, mais longe do que a entrega de costume.`} A taxa fica a combinar.</p>}
-              {lost && f.delivery && needsQuote(menu.fee, f) && <button type="button" className="ask-back" onClick={() => patch({ quote: { address: f.address.trim(), cents: null, note: 'Não achei o endereço no mapa.' } })}>O endereço está certo, combinar a taxa depois</button>}
+              {f.delivery && fee !== null && <p role="status">Taxa de entrega: <strong>{feeText(fee)}</strong></p>}
               {menu.delivery && <small>{menu.delivery}</small>}
             </>
           )}
@@ -151,7 +133,7 @@ export default function RequestForm({ menu, first, onSend, onQuote, page, onClos
           {error && <p className="ask-error" role="alert" ref={intoSight}>{error}</p>}
           <div className="ask-foot">
             {step > 0 && <button type="button" className="ask-back" onClick={() => { setError(''); setStep(step - 1); }}>Voltar</button>}
-            <button className="menu-cta" disabled={busy}>{step < 2 ? (busy ? 'Calculando…' : step === 1 && needsQuote(menu.fee, f) && f.address.trim() ? 'Ver a taxa de entrega' : 'Continuar') : busy ? 'Enviando…' : 'Enviar pedido'}</button>
+            <button className="menu-cta" disabled={busy}>{step < 2 ? 'Continuar' : busy ? 'Enviando…' : 'Enviar pedido'}</button>
           </div>
         </form>
       )}

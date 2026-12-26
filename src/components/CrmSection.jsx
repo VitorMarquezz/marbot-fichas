@@ -9,7 +9,7 @@ import ClientsView, { ClientForm } from './ClientsView.jsx';
 import HomeView from './HomeView.jsx';
 import MenuLookForm from './MenuLookForm.jsx';
 import MenuView, { MenuForm, MenuItemForm } from './MenuView.jsx';
-import { DeliveryFeeForm, PaySettingsForm, WhatsappForm } from './MenuMoney.jsx';
+import { DeliveryFeeForm, PaySettingsForm } from './MenuMoney.jsx';
 import OrderForm from './OrderForm.jsx';
 import OrdersView from './OrdersView.jsx';
 import TeamView from './TeamView.jsx';
@@ -203,28 +203,13 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     await store.answerRequest(id, known);
     setData((d) => ({ ...d, order_requests: d.order_requests.map((r) => (r.id === id ? { ...r, ...known } : r)) }));
   });
-  /** Com o WhatsApp conectado, a resposta vai sozinha. Se não for, o pedido fica em “Falta avisar”, com o envio de um toque. */
-  const tell = async (r) => {
-    if (!data.whatsapp) return;
-    try {
-      await store.whatsapp('send', { id: r.id });
-      const told_at = new Date().toISOString();
-      setData((d) => ({ ...d, order_requests: d.order_requests.map((x) => (x.id === r.id ? { ...x, told_at } : x)) }));
-      setDone({ text: `Resposta enviada para ${r.name} no WhatsApp.` });
-    } catch (e) { setDone({ text: `A mensagem para ${r.name} não foi. ${e.message} Você também pode avisar com um toque, em Encomendas.` }); }
-  };
-  const answerAndTell = async (id, changes) => {
-    await answerRequest(id, changes);
-    if (changes.status === 'recusado') await tell(data.order_requests.find((r) => r.id === id));
-  };
   /** Orçamento que nasceu de um pedido: salvo, o pedido sai dos novos e passa para “Falta avisar”. */
   const saveOrder = async (table, row, opts) => {
     // com o pagamento pelo link ligado, o orçamento de um pedido já sai cobrando
     const ask = table === 'orders' && drawer.row.request && row.status === 'orcamento' && charge(row, data.pay_settings, menuLink);
     const r = await save(table, ask ? { ...row, pay_until: payUntil() } : row, opts);
     if (table === 'orders' && drawer.row.request) {
-      const from = data.order_requests.find((x) => x.id === drawer.row.request);
-      answerRequest(from.id, { status: 'aceito' }).then(() => ask && tell(from));
+      answerRequest(drawer.row.request, { status: 'aceito' });
     }
     return r;
   };
@@ -238,7 +223,6 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     await save('orders', { ...cleanOrder(o), client_id, pay_until: payUntil() });
     setDone({ text: `Pedido de ${r.name} aceito. Está em Orçamentos, esperando o pagamento.` });
     await answerRequest(r.id, { status: 'aceito' });
-    await tell(r);
   });
 
   const openOrder = (row = {}) => {
@@ -277,7 +261,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
           {!operator && view === 'home' && <HomeView topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} startDay={startDay} menuLink={menuLink} agenda={agenda} saveSettings={saveSettings} />}
-          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerAndTell} acceptRequest={acceptRequest} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
+          {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} acceptRequest={acceptRequest} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}
           {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} />}
@@ -301,7 +285,6 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {drawer?.kind === 'menu' && <MenuForm {...form} />}
           {drawer?.kind === 'menu_fee' && <DeliveryFeeForm {...form} />}
           {drawer?.kind === 'menu_pay' && <PaySettingsForm {...form} onSaved={(pay_settings) => { writes.current++; setData((d) => ({ ...d, pay_settings })); }} />}
-          {drawer?.kind === 'menu_whatsapp' && <WhatsappForm {...form} onSaved={(whatsapp) => { writes.current++; setData((d) => ({ ...d, whatsapp })); }} />}
           {drawer?.kind === 'menu_look' && <MenuLookForm {...form} />}
           {drawer?.kind === 'menu_item' && <MenuItemForm {...form} />}
           {drawer?.kind === 'setup' && <SetupForm {...form} />}

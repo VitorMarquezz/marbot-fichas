@@ -813,7 +813,7 @@ test('024: a encomenda pronta sai do estoque sozinha, uma vez, e volta se a etap
   await assert.rejects(as(A, "update orders set usage = '[]' where id = $1", [p]), /check/);
 });
 
-test('025: taxa de entrega: a regra é a do banco, e o endereço de saída não vai para o link', async () => {
+test('025: taxa de entrega: a regra é a do banco', async () => {
   const as = await database();
   const due = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
   const id = () => crypto.randomUUID();
@@ -823,37 +823,19 @@ test('025: taxa de entrega: a regra é a do banco, e o endereço de saída não 
   const send = async (x = {}) => {
     const i = id();
     await as(null, 'select send_order_request($1, $2, $3)', ['doce-a', i, { name: 'Ana', whatsapp: String(++phone), due_date: due, delivery: true, address: 'Rua Á, 10', items: [{ id: cake.id, qty: 1 }], ...x }]);
-    const [r] = await as(A, 'select fee_cents, zone, km from order_requests where id = $1', [i]);
-    return [r.fee_cents === null ? null : Number(r.fee_cents), r.zone, r.km === null ? null : Number(r.km)];
+    const [r] = await as(A, 'select fee_cents, zone from order_requests where id = $1', [i]);
+    return [r.fee_cents === null ? null : Number(r.fee_cents), r.zone];
   };
   const fee = async () => (await as(null, "select public_menu('doce-a') -> 'fee' f"))[0].f;
-  assert.deepEqual([await send({ fee_cents: 1 }), await fee()], [[null, '', null], { kind: 'combinar', cents: null, zones: [] }]);
+  assert.deepEqual([await send({ fee_cents: 1 }), await fee()], [[null, ''], { kind: 'combinar', cents: null, zones: [] }]);
   await as(A, "update menus set delivery_kind = 'fixa', delivery_fee_cents = 1200, delivery_zones = '[{\"name\":\"Centro\",\"cents\":800}]'");
-  assert.deepEqual([await send({ fee_cents: 1 }), await fee()], [[1200, '', null], { kind: 'fixa', cents: 1200, zones: [] }]);
-  assert.deepEqual(await send({ delivery: false }), [null, '', null]);
+  assert.deepEqual([await send({ fee_cents: 1 }), await fee()], [[1200, ''], { kind: 'fixa', cents: 1200, zones: [] }]);
+  assert.deepEqual(await send({ delivery: false }), [null, '']);
   await as(A, "update menus set delivery_kind = 'bairro'");
-  assert.deepEqual([await send({ zone: 'Centro' }), await send({ zone: 'Lua' }), await send()], [[800, 'Centro', null], [null, '', null], [null, '', null]]);
+  assert.deepEqual([await send({ zone: 'Centro' }), await send({ zone: 'Lua' }), await send()], [[800, 'Centro'], [null, ''], [null, '']]);
   assert.deepEqual((await fee()).zones, [{ name: 'Centro', cents: 800 }]);
-  for (const bad of ["delivery_zones = '[{\"name\":\"\",\"cents\":1}]'", "delivery_zones = '[{\"name\":\"A\",\"cents\":-1}]'", "delivery_ranges = '[{\"km\":0,\"cents\":1}]'", "delivery_ranges = '{}'", "delivery_kind = 'x'", 'delivery_fee_cents = -1']) await assert.rejects(as(A, `update menus set ${bad}`), /check/, bad);
+  for (const bad of ["delivery_zones = '[{\"name\":\"\",\"cents\":1}]'", "delivery_zones = '[{\"name\":\"A\",\"cents\":-1}]'", "delivery_zones = '{}'", "delivery_kind = 'distancia'", "delivery_kind = 'x'", 'delivery_fee_cents = -1']) await assert.rejects(as(A, `update menus set ${bad}`), /check/, bad);
 
-  // distância: só o servidor pergunta e grava
-  const server = async (q, p) => { await as.db.exec('reset role; set role service_role'); try { return (await as.db.query(q, p)).rows[0].r; } finally { await as.db.exec('reset role'); } };
-  const open = (address) => server('select quote_open($1, $2) r', ['doce-a', address]);
-  assert.equal((await open('Rua Á, 10')).status, 'off');
-  await as(A, "update menus set delivery_kind = 'distancia', delivery_origin = 'Rua da Doceira, 5', delivery_ranges = '[{\"km\":10,\"cents\":2000},{\"km\":3,\"cents\":700}]'");
-  await assert.rejects(as(null, "select quote_open('doce-a', 'Rua Á, 10')"), /permission denied/);
-  await assert.rejects(as(A, 'select * from delivery_quotes'), /permission denied/);
-  const q = await open('Rua Á, 10');
-  assert.deepEqual([q.status, q.origin], ['ask', 'Rua da Doceira, 5']);
-  assert.deepEqual(await send({ quote: q.id }), [null, '', null]); // o Google ainda não respondeu
-  assert.deepEqual(await server('select quote_close($1, $2) r', [q.id, 2.96]), { id: q.id, km: 3, cents: 700 });
-  assert.equal((await open('rua a 10')).status, 'saved'); // o mesmo endereço não paga outra consulta
-  assert.deepEqual([await send({ quote: q.id }), await send({ quote: q.id, address: 'Outra rua, 1' }), await send({ quote: 'x' })], [[700, '', 3], [null, '', null], [null, '', null]]);
-  const far = await open('Rua Longe, 99');
-  assert.equal((await server('select quote_close($1, $2) r', [far.id, 11])).cents, null);
-  assert.ok(!JSON.stringify((await as(null, "select public_menu('doce-a') m"))[0].m).includes('Doceira'));
-  await as.db.exec(`insert into delivery_quotes (org_id, origin, address) select org_id, 'x', 'y' || n from menus, generate_series(1, 60) n where slug = 'doce-a'`);
-  assert.equal((await open('Rua Nova, 1')).status, 'limit');
 });
 
 test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, e só o dono troca a conta', async () => {
@@ -936,37 +918,4 @@ test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, 
   await as.db.exec(`update members set role = 'operador' where user_id = '${B}'`);
   assert.deepEqual([(await as(B, 'select * from payments')).length, (await as(B, 'select * from pay_settings')).length], [0, 0]);
   assert.ok((await as(B, 'select * from work_orders() as w')).every((r) => !('pay_until' in r.w)));
-});
-
-test('027: WhatsApp: o acesso não sai para o app, e só a equipe envia a resposta do próprio pedido', async () => {
-  const as = await database();
-  const server = async (q, p) => { await as.db.exec('reset role; set role service_role'); try { return (await as.db.query(q, p)).rows; } finally { await as.db.exec('reset role'); } };
-  const due = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
-  const id = '44444444-4444-4444-8444-444444444444';
-  await as(A, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-a', 'Doce A', '31900000000', true, true)");
-  const [cake] = await as(A, "insert into menu_items (name, price_cents) values ('Bolo', 9000) returning id, org_id");
-  await as(null, 'select send_order_request($1, $2, $3)', ['doce-a', id, { name: 'Ana', whatsapp: '31900000001', due_date: due, items: [{ id: cake.id, qty: 1 }] }]);
-  const org = (await server('select owned_org($1) o', [A]))[0].o;
-  assert.equal(org, cake.org_id);
-  await server("insert into whatsapp_connections (org_id, display, phone_id, token) values ($1, '+55 31', '12345', 'cifrado')", [org]);
-  assert.deepEqual(await as(A, 'select org_id, display from whatsapp_connections'), [{ org_id: org, display: '+55 31' }]);
-  await assert.rejects(as(A, 'select token from whatsapp_connections'), /permission denied/);
-  await assert.rejects(as(A, "update whatsapp_connections set phone_id = '99999'"), /permission denied/);
-  assert.equal((await as(B, 'select org_id, display from whatsapp_connections')).length, 0);
-  await assert.rejects(as(A, 'select whatsapp_answer($1, $2)', [A, id]), /permission denied/);
-  const answer = async (u = A) => (await server('select whatsapp_answer($1, $2) a', [u, id]))[0].a;
-  assert.equal(await answer(), null); // ainda não foi respondido
-  await as(A, "update order_requests set status = 'recusado' where id = $1", [id]);
-  assert.equal(await answer(B), null);
-  assert.deepEqual([(await answer()).kind, (await answer()).to, (await answer()).shop], ['recusado', '31900000001', 'Doce A']);
-  // aceito: só com o pagamento pedido
-  await as(A, "update order_requests set status = 'aceito' where id = $1", [id]);
-  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id");
-  await as(A, `insert into orders (id, client_id, due_date, status, items) values ($1, $2, $3, 'orcamento', '[{"name":"Bolo","qty":1,"price":90}]')`, [id, c.id, due]);
-  assert.equal(await answer(), null);
-  await as(A, "insert into pay_settings (handle, part) values ('doce-a', 'metade')");
-  await as(A, "update orders set pay_until = now() + interval '1 day' where id = $1", [id]);
-  assert.deepEqual([(await answer()).kind, (await answer()).cents], ['aceito', 4500]);
-  await server('select whatsapp_told($1)', [id]);
-  assert.equal(await answer(), null);
 });

@@ -1,9 +1,8 @@
 // Pedidos que a cliente faz pelo link do cardápio (sem tela e sem banco). As mesmas regras estão no banco, nas migrações 022 e 023.
-import { quoteOf } from './deliveryFee.js';
 import { addDays, isoDate, orderMessage, whatsappLink } from './crm.js';
 import { norm } from './match.js';
 
-export const NO_REQUEST = { lines: [], due_date: '', due_time: '', delivery: false, address: '', zone: '', quote: null, notes: '', name: '', whatsapp: '' };
+export const NO_REQUEST = { lines: [], due_date: '', due_time: '', delivery: false, address: '', zone: '', notes: '', name: '', whatsapp: '' };
 export const OTHER_ZONE = 'outro'; // bairro que não está na lista: a taxa fica a combinar
 const keyOf = (id, size) => `${id}|${size}`;
 
@@ -45,7 +44,7 @@ export function stepProblem(step, f, menu, today) {
 }
 
 /** O pedido no formato que o banco espera (send_order_request, migração 022). */
-export const requestBody = ({ lines, quote, zone, ...f }) => ({ ...f, items: lines, ...(f.delivery && { zone: zone === OTHER_ZONE ? '' : zone, quote: quoteOf({ ...f, quote })?.id || '' }) });
+export const requestBody = ({ lines, zone, ...f }) => ({ ...f, items: lines, ...(f.delivery && { zone: zone === OTHER_ZONE ? '' : zone }) });
 
 /** Mensagem pronta, para a cliente avisar a confeitaria se quiser. */
 export const requestText = (f, items) => ['Olá! Acabei de fazer um pedido pelo cardápio:',
@@ -122,12 +121,3 @@ export function answerText(r, orders, pay = null) {
   if (o?.status === 'cancelada') return `Olá, ${r.name}! A sua encomenda para ${br(o.due_date)} foi cancelada.`;
   return (o && orderMessage(o, r.name, pay).text) || `Olá, ${r.name}! Aceitei o seu pedido para ${br(r.due_date)}. Já te passo o valor.`;
 }
-
-/** Por que o WhatsApp não foi sozinho. O pedido continua em “Falta avisar a cliente”, com o envio de um toque. */
-export const whatsappProblem = (code) => ({
-  refused: 'A Meta não aceitou estes dados. Confira os dois códigos e a chave de acesso.',
-  reconnect: 'O acesso ao WhatsApp venceu. Conecte de novo na tela Cardápio.',
-  'owner-only': 'Só o dono da confeitaria pode conectar o WhatsApp.',
-  'not-configured': 'O envio sozinho ainda não está ligado neste app.',
-  'signed-out': 'Sua conta saiu. Entre de novo.',
-}[code] || 'Não consegui falar com o WhatsApp agora. Tente de novo daqui a pouco.');

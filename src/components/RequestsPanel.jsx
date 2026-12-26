@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { money } from '../lib/costs.js';
 import { cleanOrder, dateBr, isoDate, orderMessage, whatsappLink } from '../lib/crm.js';
-import { feeText, kmText } from '../lib/deliveryFee.js';
+import { feeText } from '../lib/deliveryFee.js';
 import { charge, payUntil } from '../lib/payments.js';
 import { mapLink } from '../lib/delivery.js';
 import { acceptedOrder, allPriced, answerText, openRequests, refuseText, requestCents, requestItemName, untoldRequests } from '../lib/requests.js';
 
 /**
  * Pedidos que chegaram pelo link do cardápio. Nada vira encomenda sozinho: ela confere e decide.
- * Aceito ou recusado, o pedido só sai daqui depois que a cliente é avisada. `auto`: o WhatsApp vai sozinho, sem abrir a conversa.
+ * Aceito ou recusado, o pedido só sai daqui depois que a cliente é avisada.
  */
-export default function RequestsPanel({ order_requests, orders, readOnly, onAccept, onAnswer, clients = [], onDirect, settings, menuLink, auto }) {
+export default function RequestsPanel({ order_requests, orders, readOnly, onAccept, onAnswer, clients = [], onDirect, settings, menuLink }) {
   const [refusing, setRefusing] = useState(null); // { id, text }
   const [accepting, setAccepting] = useState('');
   const list = openRequests(order_requests, orders);
@@ -23,7 +23,7 @@ export default function RequestsPanel({ order_requests, orders, readOnly, onAcce
     const o = { ...cleanOrder(acceptedOrder(r, clients)), pay_until: payUntil() };
     const pay = payOf(o);
     const link = pay && whatsappLink(r.whatsapp, orderMessage(o, r.name, pay).text);
-    if (auto || !link || readOnly || accepting) return pay && <button className="btn small primary" disabled={readOnly || !!accepting} onClick={() => accept(r)}>{accepting === r.id ? 'Aceitando…' : auto ? 'Aceitar e avisar' : 'Aceitar'}</button>;
+    if (!link || readOnly || accepting) return pay && <button className="btn small primary" disabled={readOnly || !!accepting} onClick={() => accept(r)}>{accepting === r.id ? 'Aceitando…' : 'Aceitar'}</button>;
     return <a className="btn small primary" href={link} target="_blank" rel="noreferrer" onClick={() => accept(r)}>Aceitar e avisar no WhatsApp</a>;
   };
   const accept = (r) => { setTimeout(async () => { setAccepting(r.id); await onDirect(r); setAccepting(''); }); }; // depois do toque: o link precisa abrir antes de sair da tela
@@ -33,7 +33,7 @@ export default function RequestsPanel({ order_requests, orders, readOnly, onAcce
   };
   const refuseButton = (r) => {
     const link = whatsappLink(r.whatsapp, refusing.text.trim());
-    if (auto || !link || readOnly || !refusing.text.trim()) return <button className="btn small danger" disabled={readOnly || !refusing.text.trim()} onClick={() => refuse(r)}>{auto ? 'Recusar e avisar' : link ? 'Recusar e avisar no WhatsApp' : 'Recusar'}</button>;
+    if (!link || readOnly || !refusing.text.trim()) return <button className="btn small danger" disabled={readOnly || !refusing.text.trim()} onClick={() => refuse(r)}>{link ? 'Recusar e avisar no WhatsApp' : 'Recusar'}</button>;
     return <a className="btn small danger" href={link} target="_blank" rel="noreferrer" onClick={() => refuse(r)}>Recusar e avisar no WhatsApp</a>;
   };
   return (
@@ -69,7 +69,7 @@ export default function RequestsPanel({ order_requests, orders, readOnly, onAcce
                 <p className="small">{dateBr(r.due_date)}{r.due_time && ` às ${r.due_time.slice(0, 5)}`} · {r.delivery ? 'Entrega' : 'Retirada'}</p>
                 {r.delivery && <p className="muted small">{r.address} <a href={mapLink(r.address)} target="_blank" rel="noreferrer">Ver no mapa</a></p>}
                 <ul>{r.items.map((i, k) => <li key={k}>{i.qty} × {requestItemName(i)}</li>)}</ul>
-                {'fee_cents' in r && <p className="small request-total">{requestCents(r) > 0 && <>Total: <strong>{money(requestCents(r) / 100)}</strong>{!allPriced(r) && ' mais o que está a combinar'}. </>}{r.delivery && (r.fee_cents === null ? 'Taxa de entrega a combinar.' : `Entrega ${feeText(r.fee_cents)}${r.km ? `, ${kmText(r.km)}` : r.zone ? `, ${r.zone}` : ''}.`)}</p>}
+                {'fee_cents' in r && <p className="small request-total">{requestCents(r) > 0 && <>Total: <strong>{money(requestCents(r) / 100)}</strong>{!allPriced(r) && ' mais o que está a combinar'}. </>}{r.delivery && (r.fee_cents === null ? 'Taxa de entrega a combinar.' : `Entrega ${feeText(r.fee_cents)}${r.zone ? `, ${r.zone}` : ''}.`)}</p>}
                 {r.notes && <p className="muted small">“{r.notes}”</p>}
                 {refusing?.id === r.id ? (
                   <div className="order-ask" role="group" aria-label="Recusar o pedido?">

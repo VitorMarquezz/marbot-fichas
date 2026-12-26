@@ -1,17 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { FEE_KINDS, feeForm, feeSummary, readFee } from '../lib/deliveryFee.js';
 import { cleanHandle, settingsProblem } from '../lib/payments.js';
 import FormDrawer from './FormDrawer.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
 /** Regras dos pedidos pelo link que envolvem dinheiro: quanto custa a entrega e se a cliente paga pelo link. */
-export function MenuMoney({ menu, pay_settings, whatsapp, store, team, readOnly, openDrawer }) {
+export function MenuMoney({ menu, pay_settings, team, readOnly, openDrawer }) {
   const owner = !team || team.role === 'dono';
   const on = !!pay_settings?.active;
-  // o envio sozinho só aparece quando o servidor já está pronto para ele
-  const [ready, setReady] = useState(false);
-  const ask = owner && on && whatsapp === null;
-  useEffect(() => { if (ask) store.whatsapp('status').then(() => setReady(true)).catch(() => { /* segue com o envio de um toque */ }); }, [ask, store]);
   return (
     <section className="panel" aria-labelledby="menu-money-title">
       <h2 className="section-title" id="menu-money-title">Entrega e pagamento dos pedidos</h2>
@@ -27,12 +23,6 @@ export function MenuMoney({ menu, pay_settings, whatsapp, store, team, readOnly,
               <small className="muted">{on ? `Ligado. A cliente paga ${pay_settings.part === 'metade' ? 'metade como sinal' : 'o total'} por Pix ou cartão, na conta $${pay_settings.handle}.` : 'Desligado. Ligue para a cliente pagar por Pix ou cartão e a encomenda se confirmar sozinha.'}{!owner && ' Só o dono pode mudar.'}</small>
             </span>
             {owner && <button className={`btn small ${on ? '' : 'primary'}`} disabled={readOnly} onClick={() => openDrawer('menu_pay', pay_settings || {})}>{on ? 'Mudar o pagamento' : 'Receber pagamento'}</button>}
-          </li>
-        )}
-        {on && (whatsapp || (ask && ready)) && (
-          <li>
-            <span><strong>Avisar no WhatsApp sozinho</strong><small className="muted">{whatsapp ? `Ligado. As respostas saem do número ${whatsapp.display}.` : 'Desligado. Hoje a mensagem abre pronta e você toca em enviar.'}</small></span>
-            {owner && <button className="btn small" disabled={readOnly} onClick={() => openDrawer('menu_whatsapp', whatsapp || {})}>{whatsapp ? 'Mudar o WhatsApp' : 'Conectar WhatsApp'}</button>}
           </li>
         )}
       </ul>
@@ -52,24 +42,7 @@ export function DeliveryFeeForm({ row, onSave, onClose }) {
     if (problem) throw new Error(problem);
     await onSave('menus', { ...row, ...changes }, { was: row });
   }
-  /** Lista de bairros ou de distâncias, cada um com o seu valor. */
-  const rows = (key, what, example, add) => {
-    const list = f[key];
-    const set = (n, x) => patch({ [key]: list.map((r, k) => (k === n ? { ...r, ...x } : r)) });
-    return (
-      <fieldset className="field menu-size-rows">
-        <legend>{what}</legend>
-        {list.map((r, n) => (
-          <div key={n}>
-            <input aria-label={key === 'zones' ? `Bairro ${n + 1}` : `Até quantos quilômetros, linha ${n + 1}`} inputMode={key === 'ranges' ? 'decimal' : undefined} value={r.key} maxLength={60} onChange={(e) => set(n, { key: e.target.value })} placeholder={example[n] || ''} autoComplete="off" />
-            <input aria-label={`Valor da linha ${n + 1}`} inputMode="decimal" value={r.price} onChange={(e) => set(n, { price: e.target.value })} placeholder="R$ 0,00" />
-            <button type="button" className="icon-btn trash" aria-label={`Tirar a linha ${n + 1}`} disabled={list.length === 1} onClick={() => patch({ [key]: list.filter((_, k) => k !== n) })}><IconTrash width={15} height={15} /></button>
-          </div>
-        ))}
-        {list.length < 80 && <button type="button" className="btn text" onClick={() => patch({ [key]: [...list, { key: '', price: '' }] })}><IconPlus width={15} height={15} /> {add}</button>}
-      </fieldset>
-    );
-  };
+  const set = (n, x) => patch({ zones: f.zones.map((r, k) => (k === n ? { ...r, ...x } : r)) });
   return (
     <FormDrawer title="Taxa de entrega" onSave={save} onClose={onClose}>
       <fieldset className="choices">
@@ -77,12 +50,20 @@ export function DeliveryFeeForm({ row, onSave, onClose }) {
         {FEE_KINDS.map(([id, title, about]) => <Choice key={id} name="fee-kind" checked={f.kind === id} onChange={() => patch({ kind: id })} title={title}>{about}</Choice>)}
       </fieldset>
       {f.kind === 'fixa' && <label className="field"><span>Valor da entrega</span><input inputMode="decimal" value={f.price} onChange={(e) => patch({ price: e.target.value })} placeholder="0,00" /><small>Se a entrega for grátis, escreva 0.</small></label>}
-      {f.kind === 'bairro' && <>{rows('zones', 'Bairros e valores', ['Ex.: Centro', 'Ex.: Jardim das Flores'], 'Adicionar bairro')}<p className="muted small">A cliente escolhe o bairro nesta lista. Se o dela não estiver, o pedido chega com a taxa a combinar.</p></>}
-      {f.kind === 'distancia' && (
+      {f.kind === 'bairro' && (
         <>
-          <label className="field"><span>De onde sai a entrega?</span><input value={f.origin} maxLength={300} onChange={(e) => patch({ origin: e.target.value })} placeholder="Rua, número, bairro e cidade" autoComplete="off" /><small>As clientes não veem este endereço.</small></label>
-          {rows('ranges', 'Até quantos km e valor', ['Ex.: 3', 'Ex.: 6'], 'Adicionar distância')}
-          <p className="muted small">Vale a distância do caminho de carro. Mais longe que a última linha, ou se o endereço não for encontrado, a taxa fica a combinar. O endereço da cliente vai para o Google Maps fazer a conta.</p>
+          <fieldset className="field menu-size-rows">
+            <legend>Bairros e valores</legend>
+            {f.zones.map((r, n) => (
+              <div key={n}>
+                <input aria-label={`Bairro ${n + 1}`} value={r.key} maxLength={60} onChange={(e) => set(n, { key: e.target.value })} placeholder={['Ex.: Centro', 'Ex.: Jardim das Flores'][n] || ''} autoComplete="off" />
+                <input aria-label={`Valor da linha ${n + 1}`} inputMode="decimal" value={r.price} onChange={(e) => set(n, { price: e.target.value })} placeholder="R$ 0,00" />
+                <button type="button" className="icon-btn trash" aria-label={`Tirar a linha ${n + 1}`} disabled={f.zones.length === 1} onClick={() => patch({ zones: f.zones.filter((_, k) => k !== n) })}><IconTrash width={15} height={15} /></button>
+              </div>
+            ))}
+            {f.zones.length < 80 && <button type="button" className="btn text" onClick={() => patch({ zones: [...f.zones, { key: '', price: '' }] })}><IconPlus width={15} height={15} /> Adicionar bairro</button>}
+          </fieldset>
+          <p className="muted small">A cliente escolhe o bairro nesta lista. Se o dela não estiver, o pedido chega com a taxa a combinar.</p>
         </>
       )}
     </FormDrawer>
@@ -111,35 +92,6 @@ export function PaySettingsForm({ row, store, onSaved, onClose }) {
         <strong>Antes do primeiro pedido,</strong> ligue o Checkout Integrado no app da InfinitePay: Vendas, Seu negócio, Checkout, Configurações. Sem isso, a página de pagamento não abre.
       </div>
       <label className="toggle"><input type="checkbox" checked={f.active} onChange={(e) => patch({ active: e.target.checked })} /><span>Receber pagamento pelo link</span></label>
-    </FormDrawer>
-  );
-}
-
-/** Número da confeitaria na API oficial da Meta. A chave vai direto para o servidor, que a guarda cifrada. */
-export function WhatsappForm({ row, store, onSaved, onClose }) {
-  const [f, setF] = useState({ phone_id: '', waba_id: '', token: '' });
-  const [off, setOff] = useState(false);
-  const patch = (x) => setF((old) => ({ ...old, ...x }));
-  async function save() {
-    if (off) { await store.whatsapp('disconnect'); onSaved(null); return; }
-    const ids = { phone_id: f.phone_id.replace(/\D/g, ''), waba_id: f.waba_id.replace(/\D/g, ''), token: f.token.trim() };
-    if (ids.phone_id.length < 5) throw new Error('Cole o código do número.');
-    if (ids.waba_id.length < 5) throw new Error('Cole o código da conta do WhatsApp.');
-    if (ids.token.length < 20) throw new Error('Cole a chave de acesso.');
-    onSaved(await store.whatsapp('connect', ids));
-  }
-  return (
-    <FormDrawer title="Avisar no WhatsApp sozinho" onSave={save} onClose={onClose}>
-      <p className="muted small">Aceitou ou recusou um pedido do cardápio, a mensagem sai na hora do número da confeitaria. Você precisa de uma conta do WhatsApp na Meta para empresas. A Meta cobra por mensagem, direto de você.</p>
-      {row.display && <label className="toggle"><input type="checkbox" checked={off} onChange={(e) => setOff(e.target.checked)} /><span>Desligar o número {row.display}</span></label>}
-      {!off && (
-        <>
-          <label className="field"><span>Código do número</span><input inputMode="numeric" value={f.phone_id} maxLength={40} onChange={(e) => patch({ phone_id: e.target.value })} autoComplete="off" /><small>Na Meta, aparece como “Phone number ID” ou “Identificação do número de telefone”.</small></label>
-          <label className="field"><span>Código da conta do WhatsApp</span><input inputMode="numeric" value={f.waba_id} maxLength={40} onChange={(e) => patch({ waba_id: e.target.value })} autoComplete="off" /><small>Na Meta, aparece como “WhatsApp Business Account ID”.</small></label>
-          <label className="field"><span>Chave de acesso</span><input type="password" value={f.token} maxLength={1000} onChange={(e) => patch({ token: e.target.value })} autoComplete="off" /><small>Use uma chave permanente. Ela fica guardada em segredo no servidor e não aparece mais aqui.</small></label>
-          <div className="limit-note small">A Meta confere os textos das mensagens antes de liberar. Enquanto isso, continue avisando com um toque.</div>
-        </>
-      )}
     </FormDrawer>
   );
 }

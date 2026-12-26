@@ -39,12 +39,6 @@ async function call(name, body) {
   return data;
 }
 
-/** Distância e taxa da entrega. Só o endereço que o mapa não achou pede correção; o resto segue com a taxa a combinar. */
-const quote = (slug, address) => call('entrega', { slug, address }).catch((e) => {
-  if (e.code === 'address') throw new Error('Não achei esse endereço no mapa. Confira a rua, o número, o bairro e a cidade.');
-  throw Object.assign(new Error('Não consegui calcular a entrega agora.'), { soft: true });
-});
-
 /** Resposta da confeitaria aos pedidos desta cliente. Confere de novo a cada minuto e quando ela volta para a página. */
 function MyRequests({ ids, shop, onDrop, turn }) {
   const [paying, setPaying] = useState({}); // { id, error }

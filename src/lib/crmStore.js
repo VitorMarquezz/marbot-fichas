@@ -1,5 +1,4 @@
 // Onde ficam clientes, encomendas, lançamentos e o limite da agenda: no banco da conta (Supabase) ou na memória (demonstração).
-import { whatsappProblem } from './requests.js';
 import { DEFAULT_CRM_SETTINGS, changedFields, isoDate, sameValue, addDays } from './crm.js';
 import { missingCategories } from './finance/base.js';
 import { balanceAt, markDuplicates } from './finance/statement.js';
@@ -45,15 +44,14 @@ export class CrmStore {
     try {
       const older = (e) => { if (e.outdated) return null; throw e; };
       const [team, invites] = await Promise.all([this.run(this.db.rpc('team')).catch(older), this.run(this.db.rpc('my_invites')).catch(older)]);
-      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings, whatsapp] = await Promise.all([
+      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings] = await Promise.all([
         this.all('clients'),
         isOperator(team) ? this.run(this.db.rpc('work_orders')) : this.all('orders'), // a produção recebe as encomendas sem os valores
         this.run(this.db.from('crm_settings').select('*').maybeSingle()),
         ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills', 'order_requests', 'payments'].map(newer),
         this.run(this.db.from('pay_settings').select('*').maybeSingle()).catch((e) => { if (e.outdated) return undefined; throw e; }), // null = ainda não ligou; undefined = banco sem a 026
-        this.run(this.db.from('whatsapp_connections').select('org_id, display').maybeSingle()).catch((e) => { if (e.outdated) return undefined; throw e; }), // idem, com a 027
       ]);
-      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings, whatsapp, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
+      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
       cacheSet(this.cacheKey, data);
       return data;
     } catch (e) {
@@ -132,14 +130,6 @@ export class CrmStore {
     const { data, error } = await this.db.from('pay_settings').upsert(row, { onConflict: 'org_id' }).select().single();
     if (error?.code === '42501' || error?.code === 'PGRST116') throw new Error('Só o dono da confeitaria pode mudar a conta que recebe.');
     return error ? this.run({ error }) : data;
-  }
-  /** WhatsApp da confeitaria (função `whatsapp`): status, connect, disconnect e send. O erro já vem com o aviso para a tela. */
-  async whatsapp(action, body = {}) {
-    assertOnline();
-    const { data, error } = await this.db.functions.invoke('whatsapp', { body: { ...body, action } });
-    if (!error) return data;
-    const answer = error.name === 'FunctionsHttpError' ? await error.context.json().catch(() => ({})) : {};
-    throw new Error(whatsappProblem(answer.error));
   }
   /** changes: { status, answer, told_at } */
   async answerRequest(id, changes) { assertOnline(); await this.run(this.db.from('order_requests').update(changes).eq('id', id)); }
@@ -260,7 +250,6 @@ export class DemoCrmStore {
         { id: crypto.randomUUID(), status: 'novo', answer: '', told_at: null, name: 'Edu Exemplo', whatsapp: '31900000008', due_date: addDays(isoDate(), 12), due_time: null, delivery: true, address: 'Rua do Teste, 5', fee_cents: 800, zone: 'Centro', km: null, notes: '', items: [{ name: 'Brownie clássico', size: '', qty: 20, price_cents: 650, price_per: 'unidade' }], created_at: new Date().toISOString() }],
       payments: [],
       pay_settings: null,
-      whatsapp: null,
       menus: [{ id: 'm1', slug: 'doceria-exemplo', title: 'Doceria Exemplo', intro: 'Doces feitos em casa, por encomenda.', whatsapp: '(31) 90000-0000', show_prices: true, published: false, take_orders: true, min_days: 3, delivery_kind: 'bairro', delivery_fee_cents: 0, delivery_zones: [{ name: 'Centro', cents: 800 }, { name: 'Jardim das Flores', cents: 1200 }], delivery_ranges: [], delivery_origin: '', ...LOOK, lead_time: '3 dias antes' }],
       menu_items: [['Brigadeiro tradicional', 'Chocolate meio amargo, enrolado no dia', 250, 'unidade', 'Docinhos'], ['Bolo de aniversário', 'Massa de chocolate com recheio de ninho', null, '', 'Bolos'], ['Brownie clássico', '', 800, 'unidade', 'Bolos', 650]]
         .map(([name, description, price_cents, price_per, category, promo_cents = null], position) => ({ id: `p${position}`, name, description, category, price_cents, promo_cents, price_per, size: '', photo: '', photos: [], sizes: name === 'Bolo de aniversário' ? [{ label: 'P, 10 pessoas', price_cents: 12000 }, { label: 'M, 20 pessoas', price_cents: 21000 }] : [], visible: true, position })),
@@ -307,7 +296,6 @@ export class DemoCrmStore {
   async requests() { return structuredClone(this.data.order_requests); }
   async payments() { return structuredClone(this.data.payments); }
   async savePaySettings(row) { this.data.pay_settings = { ...this.data.pay_settings, ...row }; return this.data.pay_settings; }
-  async whatsapp() { throw new Error(whatsappProblem()); }
   async answerRequest(id, changes) { Object.assign(this.data.order_requests.find((r) => r.id === id), changes); }
   async save(table, row) {
     if (table === 'orders') return this.saveOrder(row);
