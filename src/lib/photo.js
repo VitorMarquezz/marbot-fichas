@@ -75,3 +75,11 @@ export const receiptParts = (file) => withImage(file, async (img) => {
     return url;
   });
 });
+
+/** A foto como texto, para enviar à função. @param {Blob} blob @returns {Promise<string>} data: */
+export const dataUrl = (blob) => new Promise((done, fail) => {
+  const reader = new FileReader();
+  reader.onload = () => done(reader.result);
+  reader.onerror = () => fail(new Error('Não consegui abrir esta foto. Escolha outra.'));
+  reader.readAsDataURL(blob);
+});

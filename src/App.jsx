@@ -23,13 +23,14 @@ import { context, whyOff } from './lib/assistant.js';
 import { CrmStore, DemoCrmStore } from './lib/crmStore.js';
 import { readDrafts } from './lib/drafts.js';
 import { OPERATOR_VIEWS, isOperator } from './lib/team.js';
+import { hasPosts } from './lib/posts.js';
 import InstallView from './components/InstallView.jsx';
 import NoticeBell from './components/NoticeBell.jsx';
 import { createUsage } from './lib/usage.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 import Welcome, { useWelcome } from './components/Welcome.jsx';
 
-const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'shopping', 'data', 'team'];
+const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'shopping', 'posts', 'data', 'team'];
 
 const SHEET_VIEWS = ['sheet', 'ingredients', 'params']; // telas que leem a planilha
 
@@ -82,6 +83,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [skippedName, setSkippedName] = useState(() => nameSkipped.read(account));
   const [notices, setNotices] = useState([]);
   const [team, setTeam] = useState(null);
+  const [plan, setPlan] = useState(null); // plano da confeitaria: só o Pro vê Criar posts
   const [joined, setJoined] = useState(0); // entrou ou saiu de uma equipe: tudo é lido de novo
   const [openAt, setOpenAt] = useState(null); // aviso aberto pelo sino: { stage, n }
   const [leaving, setLeaving] = useState(0); // orçamentos que se perderiam ao sair
@@ -118,8 +120,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   useEffect(() => { if (!crm && isCrm) setView('sheet'); }, [crm, isCrm]);
 
   const operator = !!crm && isOperator(team);
+  useEffect(() => { if (view === 'posts' && plan && !hasPosts(plan.plano)) setView('home'); }, [view, plan]); // o Pro acabou com a tela aberta
   useEffect(() => { if (operator && !OPERATOR_VIEWS.includes(view)) setView('home'); }, [operator, view]);
-  useEffect(() => { setNotices([]); setTeam(null); }, [crm]);
+  useEffect(() => { setNotices([]); setTeam(null); setPlan(null); }, [crm]);
 
   useEffect(() => onOfflineChange(setOfflineState), []);
   useEffect(() => { setCatalog(null); recipeCache.current = { at: 0, list: [] }; }, [client]); // outra planilha, ou saiu da demonstração
@@ -385,7 +388,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const toggleSlim = () => { setSlim(!slim); try { localStorage.setItem('marbot.menu', slim ? 'open' : 'slim'); } catch { /* só não lembra da escolha */ } };
 
   /** A Ajuda só oferece abrir as telas que esta pessoa tem no menu. */
-  const canOpen = (k) => (operator ? OPERATOR_VIEWS.includes(k) : !!crm || ['sheet', 'ingredients', 'params', 'new'].includes(k));
+  const canOpen = (k) => (operator ? OPERATOR_VIEWS.includes(k) : k === 'posts' ? hasPosts(plan?.plano) : !!crm || ['sheet', 'ingredients', 'params', 'new'].includes(k));
 
   /** Abre Minhas receitas na receita que acabou de ser guardada. */
   function seeRecipe(edit) {
@@ -436,7 +439,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
 
   return (
     <div className={`app ${slim ? 'slim' : ''}`}>
-      <Sidebar slim={slim} onSlim={toggleSlim} view={view} crm={!!crm} operator={operator} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={askSignOut} onSignIn={onSignIn} />
+      <Sidebar slim={slim} onSlim={toggleSlim} view={view} crm={!!crm} operator={operator} posts={hasPosts(plan?.plano)} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={askSignOut} onSignIn={onSignIn} />
       <div className="content">
       <header className="topbar">
         <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><IconMenu /></button>
@@ -477,7 +480,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. {crm && !operator ? 'Dá para consultar tudo e anotar orçamentos novos. As outras mudanças voltam com a conexão.' : 'Dá para consultar tudo. As mudanças voltam com a conexão.'}
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} topSpot={topSpot} newOrder={newOrder} onNewOrder={() => setNewOrder(false)} onTeam={setTeam} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} topSpot={topSpot} newOrder={newOrder} onNewOrder={() => setNewOrder(false)} onTeam={setTeam} onPlan={setPlan} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
 
       {view === 'install' && <InstallView />}
 

@@ -4,6 +4,7 @@ import { startInstall } from './lib/install.js';
 import { requestedMenu } from './lib/menu.js';
 import './styles.css';
 import './crm.css';
+import './posts.css';
 import './menu.css';
 import './layout.css';
 import './assistant.css';

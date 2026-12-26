@@ -21,6 +21,7 @@
     "portable": "vite build && electron-builder --win --x64 --dir && node electron/makePortable.cjs"
   },
   "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
     "@electric-sql/pglite": "^0.6.3",
     "@supabase/supabase-js": "^2.120.1",
     "@vitejs/plugin-react": "^4.3.4",

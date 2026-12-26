@@ -148,6 +148,26 @@ Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receit
 
 **Mudou uma tela do app?** O que a Ajuda sabe está no texto `GUIDE`, no começo de `supabase/functions/assistente/index.ts`. Atualize e publique a função de novo. O `npm test` avisa se um botão citado ali deixou de existir.
 
+### Criar posts (plano Pro)
+
+A tela **Criar posts** só aparece no menu da confeitaria que está no plano Pro. Ela sugere um assunto, a IA dá duas ideias e escreve a escolhida, e **Foto do doce** muda a luz e o fundo de uma foto. São 60 criações de texto e 30 fotos por mês, por confeitaria (`LIMITS` e `PHOTO_LIMITS`, no começo de `supabase/functions/agentes/index.ts`, e os mesmos números em `src/lib/posts.js`).
+
+Para ligar, uma vez só:
+
+1. **Banco:** rode `supabase/migrations/029_agentes_ia.sql`.
+2. **Chaves:** crie a chave da Claude em [platform.claude.com](https://platform.claude.com), num workspace só do Forná com limite de gasto, e a do Gemini no [Google AI Studio](https://aistudio.google.com), num projeto com cobrança ligada e limite de gasto. O plano gratuito da API do Google não edita imagens.
+3. **Supabase → Edge Functions → Secrets:** `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` e, se quiser outro valor, `AGENTES_TETO_USD` (gasto máximo por dia de todas as contas juntas, em dólares; sem ele, 3). Não mande as chaves a ninguém. Sem a do Gemini, só as fotos ficam desligadas.
+4. **Deploy a new function → Via Editor:** nome exato `agentes`, com todo o arquivo `supabase/functions/agentes/index.ts`, e **Verify JWT with legacy secret** desligado. Publique de novo também a `assistente`, que explica a tela nova.
+5. **Colocar uma confeitaria no Pro**, enquanto não há cobrança automática. No SQL Editor, trocando o e-mail:
+
+```sql
+insert into plano_confeitaria (org_id, plano)
+select m.org_id, 'pro' from members m join auth.users u on u.id = m.user_id where u.email = 'EMAIL@AQUI' and m.role = 'dono'
+on conflict (org_id) do update set plano = 'pro', periodo_inicio = null, periodo_fim = null;
+```
+
+Para tirar, troque `'pro'` por `'free'` nos dois lugares. O gasto de cada mês, em dólares: `select date_trunc('month', created_at) as mes, cota, count(*), sum(custo_micros) / 1e6 as dolares from uso_cotas group by 1, 2 order by 1 desc;`
+
 ---
 
 ## Como a ficha é gravada
@@ -162,7 +182,7 @@ Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receit
 
 ## Segurança
 
-- As receitas coladas ou anexadas são lidas no aparelho. Só o que a pessoa escrever nos assistentes com IA vai para a Cloudflare, e a chave da Cloudflare fica só nos segredos do Supabase.
+- As receitas coladas ou anexadas são lidas no aparelho. Só o que a pessoa escrever nos assistentes com IA vai para a Cloudflare, e a chave da Cloudflare fica só nos segredos do Supabase. No plano Pro, o que a tela Criar posts envia vai para a Anthropic (texto) e o Google (foto), do mesmo jeito.
 - O acesso permanente ao Google fica cifrado no servidor e nunca chega ao site nem ao app. O aparelho recebe um acesso de cerca de uma hora, guardado só na memória. O app só vê a planilha escolhida ou criada por ele e o calendário que ele criou.
 - Suas configurações ficam em `%APPDATA%\Marbot Fichas`, fora da pasta do app. Por isso, ao trocar a pasta por uma versão nova, nada se perde. Para zerar tudo, apague essa pasta.
 

@@ -16,6 +16,20 @@ export default function AiConsent({ kind, onYes, onNo }) {
           <li>A foto é enviada para a IA da Cloudflare, uma empresa de fora do Forná. Vai tudo o que aparece nela, inclusive preços e o CPF na nota. Se preferir, cubra essa parte antes.</li>
           <li>O Forná não guarda a foto. Só entra no estoque o que você confirmar.</li>
         </ul>
+      ) : kind === 'posts' ? (
+        <ul>
+          <li>Quem escreve os posts é uma inteligência artificial (IA). Ela pode errar, e você confere antes de publicar.</li>
+          <li>São enviados para a IA da Anthropic, uma empresa de fora do Forná: o nome da confeitaria, os produtos do seu cardápio com preço, o prazo e a entrega, os mais vendidos, a quantidade de encomendas e o ticket médio dos últimos 90 dias, os títulos dos últimos posts e o que você responder ou escrever aqui.</li>
+          <li>Seus clientes, o seu extrato e as suas receitas não são enviados. Não escreva nome nem telefone de cliente.</li>
+          <li>Os posts prontos ficam guardados na sua conta. Você pode apagar.</li>
+        </ul>
+      ) : kind === 'photo' ? (
+        <ul>
+          <li>Quem edita a foto é uma inteligência artificial (IA). Ela pode mudar o doce sem querer: compare com a foto original antes de publicar.</li>
+          <li>A foto e o que você escrever são enviados para a IA do Google, uma empresa de fora do Forná.</li>
+          <li>Use só fotos dos seus doces, sem o rosto de ninguém e sem nome de cliente escrito.</li>
+          <li>O Forná não guarda a foto. Baixe a que gostar antes de sair da tela.</li>
+        </ul>
       ) : (
         <ul>
           <li>Quem escreve o rascunho é uma inteligência artificial (IA). Ela pode errar.</li>

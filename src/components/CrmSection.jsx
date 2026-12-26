@@ -15,6 +15,7 @@ import OrdersView from './OrdersView.jsx';
 import TeamView from './TeamView.jsx';
 import WorkView from './WorkView.jsx';
 import ShoppingView from './ShoppingView.jsx';
+import PostsView from './PostsView.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
 import { addDraft, dropDraft, readDrafts, sendDrafts, withDrafts } from '../lib/drafts.js';
@@ -29,7 +30,7 @@ import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, cleanOrder, isoDate, sameValue, savedNote, suggestRecipe, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onJoined, openAt, topSpot, newOrder, onNewOrder }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onPlan, onJoined, openAt, topSpot, newOrder, onNewOrder }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
@@ -95,6 +96,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   }, [readOnly, drafts, data]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { if (data) onTeam(data.team); }, [data?.team]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (data) onPlan(data.plan); }, [data?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data) onNotices(operator ? [] : notices({ ...data, stock })); }, [data, stock, operator, onNotices]);
   useEffect(() => {
     if (!data || operator) return undefined;
@@ -284,6 +286,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} onPay={setPay} />}
           {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} onStock={setStock} />}
+          {view === 'posts' && <PostsView {...data} store={store} readOnly={readOnly} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {done && (

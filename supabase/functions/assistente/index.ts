@@ -25,7 +25,7 @@ export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300
 const PATIENCE = 60_000;
 
 const SCREENS = {
-  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', shopping: 'Compras e estoque', finance: 'Dinheiro',
+  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', posts: 'Criar posts', shopping: 'Compras e estoque', finance: 'Dinheiro',
   sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados', team: 'Equipe', install: 'Instalar o app',
 };
 const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', review: 'Revisão', publish: 'guardando a receita', done: 'Pronto' };
@@ -116,6 +116,9 @@ No produto, «Categoria» é texto livre; as setas ao lado do nome da categoria 
 Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um tamanho», preços por tamanho.
 «Aparência»: logo, foto de capa, cores prontas ou «Usar as cores da minha marca» (códigos como #C2257A), topo, formato dos produtos e letras do Google Fonts. A prévia muda na hora; o link só muda ao salvar.
 «Dados da confeitaria»: nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário, Instagram e mostrar ou esconder os preços.
+
+# Criar posts
+Só no plano Pro. A IA dá duas ideias, «Quero esta» escreve o post e «Copiar legenda» copia. «Foto do doce» muda a luz e o fundo de uma foto. A pessoa confere e publica: nada é postado sozinho.
 
 # Compras e estoque
 Precisa da planilha conectada e de «Receita usada» e «Cada 1 usa» em cada produto da encomenda.

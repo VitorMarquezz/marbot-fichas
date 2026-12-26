@@ -5,6 +5,7 @@ import { balanceAt, markDuplicates } from './finance/statement.js';
 import { LOOK } from './menuLook.js';
 import { keyOf } from './shopping.js';
 import { connectFail } from './payments.js';
+import { MONTHLY, MONTHLY_PHOTOS, postProblem } from './posts.js';
 import { isOperator } from './team.js';
 import { assertOnline, cacheGet, cacheSet, isNetworkError, setOffline } from './net.js';
 
@@ -46,14 +47,15 @@ export class CrmStore {
     try {
       const older = (e) => { if (e.outdated) return null; throw e; };
       const [team, invites] = await Promise.all([this.run(this.db.rpc('team')).catch(older), this.run(this.db.rpc('my_invites')).catch(older)]);
-      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings] = await Promise.all([
+      const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings, plan] = await Promise.all([
         this.all('clients'),
         isOperator(team) ? this.run(this.db.rpc('work_orders')) : this.all('orders'), // a produção recebe as encomendas sem os valores
         this.run(this.db.from('crm_settings').select('*').maybeSingle()),
         ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills', 'order_requests', 'payments'].map(newer),
         this.paySettings(),
+        this.myPlan(),
       ]);
-      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
+      const data = { clients, orders: orders.map(fromDb), cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings, plan, team, invites, settings: { ...DEFAULT_CRM_SETTINGS, ...settings } };
       cacheSet(this.cacheKey, data);
       return data;
     } catch (e) {
@@ -148,6 +150,35 @@ export class CrmStore {
   payDisconnect() { return this.pay({ action: 'disconnect' }); }
   /** A cliente já foi avisada de que a encomenda paga está confirmada (migração 028). */
   payTold(order) { return this.rpc('pay_told', { p_order: order }); }
+  // ---------- Criar posts (migração 029) ----------
+  /** @returns {Promise<{plano:string, usados:number, fotos:number, renova_em:string}|null>} null = produção, ou banco sem a 029 */
+  myPlan() { return this.run(this.db.rpc('meu_plano')).catch((e) => { if (e.outdated) return null; throw e; }); }
+  /** @returns {Promise<{profile:object|null, posts:object[]}>} respostas da confeitaria e os últimos pedidos, do mais novo para o mais velho */
+  async posts() {
+    const [profile, posts] = await Promise.all([
+      this.run(this.db.from('perfil_confeitaria').select('dados, aceite_em, aceite_fotos_em').maybeSingle()),
+      this.run(this.db.from('historico_campanhas').select('*').order('created_at', { ascending: false }).limit(20)),
+    ]);
+    return { profile, posts };
+  }
+  /** Grava só o que veio. @param {{dados?:object, aceite_em?:string|null, aceite_fotos_em?:string|null}} row */
+  async savePostProfile(row) {
+    assertOnline();
+    return this.run(this.db.from('perfil_confeitaria').upsert(row, { onConflict: 'org_id' }).select('dados, aceite_em, aceite_fotos_em').single());
+  }
+  /** Fala com a IA pela função. O erro já vem com o aviso pronto para a tela. */
+  async askPosts(body, signal) {
+    assertOnline();
+    const { data, error } = await this.db.functions.invoke('agentes', { body, signal });
+    if (!error) return data;
+    if (error.name !== 'FunctionsHttpError') throw new Error(postProblem({ error: 'offline' }));
+    const answer = await error.context.json().catch(() => ({}));
+    // função ainda não publicada: o Supabase responde 404, sem o nosso código
+    throw new Error(postProblem(answer.error || error.context.status !== 404 ? answer : { error: 'not-configured' }));
+  }
+  postFeedback(id, value) { return this.rpc('campanha_feedback', { p_id: id, p_valor: value }); }
+  async removePost(id) { assertOnline(); await this.run(this.db.from('historico_campanhas').delete().eq('id', id)); }
+
   /** changes: { status, answer, told_at } */
   async answerRequest(id, changes) { assertOnline(); await this.run(this.db.from('order_requests').update(changes).eq('id', id)); }
 
@@ -303,7 +334,7 @@ export class DemoCrmStore {
     this.data.bank_lines = this.data.bank_lines.filter((l) => l.import_id !== id);
   }
   team = { org: 'Doceria Exemplo', role: 'dono', members: [{ user_id: 'u', email: 'voce@exemplo.com', role: 'dono', me: true }, { user_id: 'v', email: 'ajudante@exemplo.com', role: 'operador', me: false }], invites: [] };
-  async load() { return { ...structuredClone(this.data), team: structuredClone(this.team), invites: [] }; }
+  async load() { return { ...structuredClone(this.data), team: structuredClone(this.team), plan: { ...this.plan }, invites: [] }; }
   async inviteMember(email, role) { this.team.invites = [...this.team.invites.filter((i) => i.email !== email), { id: crypto.randomUUID(), email, role, created_at: new Date().toISOString() }]; }
   async cancelInvite(id) { this.team.invites = this.team.invites.filter((i) => i.id !== id); }
   async setMemberRole(user, role) { this.team.members.find((m) => m.user_id === user).role = role; }
@@ -382,6 +413,43 @@ export class DemoCrmStore {
     const m = this.stockMoves.find((x) => x.id === id);
     this.stockMoves.forEach((x) => { if (x === m || (m.kind === 'producao' && x.kind === 'producao' && x.order_id === m.order_id)) x.undone_at ||= new Date().toISOString(); });
   }
+
+  // Criar posts: textos prontos de exemplo, nada vai para a IA
+  plan = { plano: 'pro', usados: 0, fotos: 0, renova_em: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1).toISOString() };
+  postProfile = null;
+  postList = [];
+  async myPlan() { return { ...this.plan }; }
+  async posts() { return structuredClone({ profile: this.postProfile, posts: this.postList }); }
+  async savePostProfile(row) { this.postProfile = { dados: {}, aceite_em: null, aceite_fotos_em: null, ...this.postProfile, ...row }; return structuredClone(this.postProfile); }
+  async askPosts(body) {
+    await new Promise((done) => { setTimeout(done, 700); });
+    if (body.action === 'foto') { this.plan.fotos++; return { foto: body.foto, usados: this.plan.fotos, limite: MONTHLY_PHOTOS }; }
+    if (body.action === 'ideias') {
+      const produto = body.pedido.produto || 'Bolo de aniversário';
+      const opcoes = [
+        { titulo: 'O corte que dá fome', angulo: 'desejo', gancho: 'Olha o que acontece quando a faca entra.', oferta: `${produto}, por encomenda, com resposta pelo WhatsApp.`, por_que: 'Mostrar o doce por dentro desperta vontade antes de falar de preço.' },
+        { titulo: 'Uma mesa já resolvida', angulo: 'praticidade', gancho: 'O doce da festa já está resolvido.', oferta: `${produto}, por encomenda, combinando a data com antecedência.`, por_que: 'Quem organiza festa quer uma preocupação a menos.' },
+      ];
+      const post = { id: crypto.randomUUID(), agente: 'copywriter', status: 'ideias', pedido: body.pedido, opcoes, escolhida: null, resultado: null, feedback: null, created_at: new Date().toISOString() };
+      this.postList.unshift(post);
+      this.plan.usados++;
+      return { campanha: post.id, opcoes, usados: this.plan.usados, limite: MONTHLY };
+    }
+    const post = this.postList.find((p) => p.id === body.campanha);
+    const idea = post.opcoes[body.opcao];
+    const cta = 'Me chama no WhatsApp e me conta a data da festa.';
+    const slides = [
+      { titulo: idea.gancho, texto: '', foto: 'O doce inteiro, perto da janela, com o fundo arrumado.' },
+      { titulo: 'Feito para o dia da festa', texto: 'Você escolhe a data e eu preparo na véspera.', foto: 'Sua mão finalizando a decoração.' },
+      { titulo: 'Combine com antecedência', texto: 'Assim dá para escolher com calma o tamanho e o recheio.', foto: 'O corte, bem de perto, mostrando o recheio.' },
+      { titulo: 'Me chama no WhatsApp', texto: 'Me conta a data e quantas pessoas vão.', foto: 'A caixa fechada, pronta para sair.' },
+    ].slice(0, post.pedido.formato === 'post' ? 1 : 4);
+    const material = { gancho: idea.gancho, slides, legenda: `${idea.gancho}\n\n${idea.oferta}\n\n${cta}`, hashtags: ['confeitaria', 'bolodefesta', 'docesporencomenda'], cta, conferir: ['Confira se você tem vaga na agenda para estas datas.'], precos: [] };
+    Object.assign(post, { status: 'pronto', escolhida: body.opcao, resultado: material });
+    return { material };
+  }
+  async postFeedback(id, value) { this.postList.find((p) => p.id === id).feedback = value; }
+  async removePost(id) { this.postList = this.postList.filter((p) => p.id !== id); }
 
   deleted = { clients: [], orders: [] };
   changes = [];

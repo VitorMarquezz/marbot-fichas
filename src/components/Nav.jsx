@@ -2,9 +2,10 @@ import { useEffect, useState } from 'react';
 import logo from '../assets/logo.svg';
 import { isInstalled } from '../lib/install.js';
 import { isDesktop } from '../lib/google.js';
-import { IconDownload, IconBag, IconBook, IconCake, IconCart, IconCalendar, IconCoins, IconExit, IconFile, IconHome, IconJar, IconMenu, IconPencil, IconPlus, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
+import { IconDownload, IconBag, IconBook, IconCake, IconCart, IconCalendar, IconCoins, IconExit, IconFile, IconHome, IconJar, IconMegaphone, IconMenu, IconPencil, IconPlus, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
 
 const SERVICE = [['home', 'Início', IconHome], ['agenda', 'Agenda', IconCalendar], ['orders', 'Encomendas', IconBag], ['clients', 'Clientes', IconUsers], ['menu', 'Cardápio', IconCake], ['shopping', 'Compras e estoque', IconCart]];
+const POSTS = ['posts', 'Criar posts', IconMegaphone]; // só no plano Pro
 const COSTS = [['sheet', 'Minhas receitas', IconSheet], ['ingredients', 'Ingredientes', IconJar], ['params', 'Como calculo o preço', IconCoins], ['finance', 'Dinheiro', IconWallet]];
 const NEW = ['new', 'Nova receita', IconBook];
 const MINE = [['data', 'Meus dados', IconFile], ['team', 'Equipe', IconUsers]];
@@ -21,7 +22,7 @@ function Items({ items, view, onGo }) {
 }
 
 /** Menu lateral: aberto ou só com os ícones, no computador. No celular fica escondido e abre pelo botão de menu. */
-export function Sidebar({ view, crm, operator, open, slim, account, onSlim, onGo, onAnswers, onClose, onSignOut, onSignIn }) {
+export function Sidebar({ view, crm, operator, posts, open, slim, account, onSlim, onGo, onAnswers, onClose, onSignOut, onSignIn }) {
   const [mine, setMine] = useState(!account); // opções da conta, no rodapé; sem conta, "Entrar" já fica à vista
   useEffect(() => {
     if (!open) return undefined;
@@ -42,7 +43,7 @@ export function Sidebar({ view, crm, operator, open, slim, account, onSlim, onGo
           <button className="icon-btn side-close" onClick={onClose} aria-label="Fechar menu"><IconX /></button>
         </div>
         <nav className="side-nav" aria-label="Seções">
-          {crm && <><p>Atendimento</p><Items items={operator ? WORK : SERVICE} view={place} onGo={onGo} /></>}
+          {crm && <><p>Atendimento</p><Items items={operator ? WORK : posts ? [...SERVICE, POSTS] : SERVICE} view={place} onGo={onGo} /></>}
           {!operator && <><p>{crm ? 'Custos e dinheiro' : 'Custos'}</p><Items items={crm ? COSTS : GUEST} view={place} onGo={onGo} /></>}
         </nav>
         <div className="side-nav side-mine">
