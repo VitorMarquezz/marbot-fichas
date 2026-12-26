@@ -150,7 +150,7 @@ Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receit
 
 ### Criar posts (plano Pro)
 
-A tela **Criar posts** só aparece no menu da confeitaria que está no plano Pro. Ela sugere um assunto, a IA dá duas ideias e escreve a escolhida, e **Foto do doce** muda a luz e o fundo de uma foto. São 60 criações de texto e 30 fotos por mês, por confeitaria (`LIMITS` e `PHOTO_LIMITS`, no começo de `supabase/functions/agentes/index.ts`, e os mesmos números em `src/lib/posts.js`).
+A tela **Criar posts** só aparece no menu da confeitaria que está no plano Pro. Ela sugere um assunto, o **Cupi** (IA de texto) dá duas ideias e escreve a escolhida, e a **Lumi** (IA de foto) muda a luz e o fundo de uma foto. São 60 criações de texto e 30 fotos por mês, por confeitaria (`LIMITS` e `PHOTO_LIMITS`, no começo de `supabase/functions/agentes/index.ts`, e os mesmos números em `src/lib/posts.js`).
 
 Para ligar, uma vez só:
 

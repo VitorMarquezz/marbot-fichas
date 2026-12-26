@@ -118,7 +118,7 @@ Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um t
 «Dados da confeitaria»: nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário, Instagram e mostrar ou esconder os preços.
 
 # Criar posts
-Só no plano Pro. A IA dá duas ideias, «Quero esta» escreve o post e «Copiar legenda» copia. «Foto do doce» muda a luz e o fundo de uma foto. A pessoa confere e publica: nada é postado sozinho.
+Só no plano Pro. «Cupi» é a IA que dá duas ideias: «Quero esta» escreve o post e «Copiar legenda» copia. «Lumi» é a IA que muda a luz e o fundo de uma foto. A pessoa confere e publica: nada é postado sozinho.
 
 # Compras e estoque
 Precisa da planilha conectada e de «Receita usada» e «Cada 1 usa» em cada produto da encomenda.

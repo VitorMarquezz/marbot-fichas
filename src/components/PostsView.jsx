@@ -3,10 +3,12 @@ import { dateBr, isoDate } from '../lib/crm.js';
 import { money } from '../lib/costs.js';
 import { CHANNELS, DAYS, FEEDBACK, FORMATS, GOALS, MAX, MONTHLY, MONTHLY_PHOTOS, TONES, captionText, cleanRequest, occasions, postProducts, requestLabel, slideText, suggestions } from '../lib/posts.js';
 import AiConsent from './AiConsent.jsx';
+import Character, { Mini } from './PostArt.jsx';
 import PostPhoto from './PostPhoto.jsx';
+import { Talk, Waiting } from './PostTalk.jsx';
 import { IconArrowLeft, IconCopy, IconTrash } from './Icons.jsx';
 
-const WAIT = 'Pode levar até um minuto. Se você sair, elas ficam em “Seus posts”.';
+const HELPERS = [['text', 'cupi', 'Cupi', 'Escreve o post'], ['photo', 'lumi', 'Lumi', 'Cuida da foto']];
 
 /** Criar posts (plano Pro): a pessoa escolhe em botões, a IA dá duas ideias e escreve a que ela escolher. */
 export default function PostsView({ orders, menu_items, plan, store, readOnly }) {
@@ -29,17 +31,24 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
       <div className="browser-bar">
         <div>
           <h1 className="display browser-title">Criar posts</h1>
-          <p className="muted small">Você usou {Math.min(now, all)} de {all} {what} deste mês{plan?.renova_em && <>. Renova em {dateBr(isoDate(new Date(plan.renova_em))).slice(0, 5)}</>}.</p>
+          <p className="muted small">Quem vai ajudar você agora?</p>
         </div>
       </div>
-      <div className="segmented" role="group" aria-label="O que criar">
-        <button className={tab === 'text' ? 'on' : ''} aria-pressed={tab === 'text'} onClick={() => setTab('text')}>Texto do post</button>
-        <button className={tab === 'photo' ? 'on' : ''} aria-pressed={tab === 'photo'} onClick={() => setTab('photo')}>Foto do doce</button>
+      <div className="posts-team" role="group" aria-label="Quem vai ajudar">
+        {HELPERS.map(([id, who, name, about]) => (
+          <button key={id} className={`${who} ${tab === id ? 'on' : ''}`} aria-pressed={tab === id} onClick={() => setTab(id)}>
+            <Character who={who} /><span><strong>{name}</strong><small>{about}</small></span>
+          </button>
+        ))}
       </div>
       {error && <div className="callout bad" role="alert"><p>{error}</p><button className="btn small" onClick={load}>Tentar de novo</button></div>}
       {!saved && !error && <section className="panel"><p className="muted small"><span className="spinner" aria-hidden="true" /> Carregando…</p></section>}
       {saved && tab === 'text' && <TextPosts {...{ orders, menu_items, store, readOnly, saveProfile }} profile={saved.profile} posts={saved.posts} setPosts={(fn) => setSaved((s) => ({ ...s, posts: fn(s.posts) }))} onUsed={(n) => count('text', n)} />}
       {saved && tab === 'photo' && <PostPhoto store={store} readOnly={readOnly} agreed={!!saved.profile?.aceite_fotos_em} onAgree={(yes) => saveProfile({ aceite_fotos_em: yes ? new Date().toISOString() : null })} onUsed={(n) => count('photo', n)} />}
+      <div className="posts-used">
+        <i aria-hidden="true"><b style={{ width: `${Math.min(100, (now / all) * 100)}%` }} /></i>
+        <p className="muted small">Você usou {Math.min(now, all)} de {all} {what} deste mês{plan?.renova_em && <>. Renova em {dateBr(isoDate(new Date(plan.renova_em))).slice(0, 5)}</>}.</p>
+      </div>
     </div>
   );
 }
@@ -81,7 +90,8 @@ function TextPosts({ orders, menu_items, store, readOnly, profile, posts, setPos
     return <Setup key={String(!!profile?.aceite_em)} profile={profile} readOnly={readOnly} onDone={async (dados) => { await saveProfile({ dados: { ...profile?.dados, geral: dados }, aceite_em: profile?.aceite_em || new Date().toISOString() }); go('home'); }}
       onStop={profile?.aceite_em ? async () => { await saveProfile({ aceite_em: null }); go('home'); } : null} onBack={profile?.aceite_em ? () => go('home') : null} />;
   }
-  if (busy === 'ideias') return <section className="panel posts-step" role="status"><h2 className="display hero">Pensando em duas ideias…</h2><p className="lede"><span className="spinner" aria-hidden="true" /> {WAIT}</p></section>;
+  if (busy === 'ideias') return <Waiting who="cupi" lines={['Separando os ingredientes…', 'Batendo as ideias…', 'Provando o ponto…', 'Escolhendo as duas melhores…']} note="Pode levar até um minuto. Se você sair, elas ficam em “Seus posts”." />;
+  if (busy === 'material') return <Waiting who="cupi" lines={['Colocando a massa no forno…', 'Escrevendo a legenda…', 'Passando a cobertura…', 'Pondo a cereja…']} note="Pode levar até um minuto." />;
   if (stage.name === 'ask') return <>{problem}<Ask start={stage.pedido} step={stage.step} products={products} onDone={ideas} onBack={() => go('home')} /></>;
   if (stage.name === 'free') return <>{problem}<Free start={stage.start} onDone={ideas} onBack={() => go('home')} /></>;
   if (post) {
@@ -102,9 +112,11 @@ function TextPosts({ orders, menu_items, store, readOnly, profile, posts, setPos
     <>
       {problem}
       <section className="panel posts-today" aria-labelledby="posts-today">
-        <p className="muted small">Sugestão de hoje</p>
-        <h2 id="posts-today" className="display hero">{first.title}</h2>
-        <p className="lede">{first.why}</p>
+        <Talk who="cupi" pose="hello">
+          <p className="small">Oi! Hoje eu faria este:</p>
+          <h2 id="posts-today" className="display hero">{first.title}</h2>
+          <p>{first.why}</p>
+        </Talk>
         <button className="btn primary" disabled={readOnly} onClick={() => start(first)}>Criar este post</button>
         <div className="posts-more">
           {others.map((s) => <button key={s.title} className="btn soft" title={s.why} disabled={readOnly} onClick={() => start(s)}>{s.title}</button>)}
@@ -114,7 +126,7 @@ function TextPosts({ orders, menu_items, store, readOnly, profile, posts, setPos
       </section>
       <section className="panel" aria-labelledby="posts-mine">
         <h2 className="section-title" id="posts-mine">Seus posts</h2>
-        {!posts.length && <p className="muted small">Os posts que você criar ficam aqui, prontos para copiar de novo.</p>}
+        {!posts.length && <p className="muted small">A vitrine ainda está vazia. Os posts que você criar ficam aqui, prontos para copiar de novo.</p>}
         <ul className="posts-list">
           {posts.map((p) => (
             <li key={p.id}><button onClick={() => go('post', { id: p.id })}>
@@ -129,15 +141,15 @@ function TextPosts({ orders, menu_items, store, readOnly, profile, posts, setPos
 }
 
 /** Título da etapa, que recebe o foco quando ela muda. */
-function Title({ children, watch }) {
+function Title({ children, watch, pose = 'ask', more }) {
   const el = useRef(null);
   useEffect(() => { el.current?.focus({ preventScroll: true }); }, [watch]);
-  return <h2 className="display hero" ref={el} tabIndex={-1}>{children}</h2>;
+  return <Talk who="cupi" pose={pose}><h2 className="display hero" ref={el} tabIndex={-1}>{children}</h2>{more}</Talk>;
 }
 
 const Choices = ({ list, value, onPick, label }) => (
   <div className="posts-choices" role="group" aria-label={label}>
-    {list.map(([id, title, about]) => <button key={id} type="button" className={value === id ? 'on' : ''} aria-pressed={value === id} onClick={() => onPick(id)}><strong>{title}</strong>{about && <small>{about}</small>}</button>)}
+    {list.map(([id, title, about]) => <button key={id} type="button" className={value === id ? 'on' : ''} aria-pressed={value === id} onClick={() => onPick(id)}><Mini id={id} /><span><strong>{title}</strong>{about && <small>{about}</small>}</span></button>)}
   </div>
 );
 
@@ -151,7 +163,7 @@ function Setup({ profile, readOnly, onDone, onStop, onBack }) {
   const [error, setError] = useState('');
   const run = async (fn) => { setBusy(true); setError(''); try { await fn(); } catch (e) { setError(e.message); setBusy(false); } };
   if (later) return <section className="panel posts-step"><p>Tudo bem. Nada foi enviado para a IA.</p><button className="btn" onClick={() => setLater(false)}>Ver o aviso de novo</button></section>;
-  if (!ok) return <section className="panel posts-step"><AiConsent kind="posts" onYes={() => setOk(true)} onNo={() => setLater(true)} /></section>;
+  if (!ok) return <section className="panel posts-step"><Talk who="cupi" pose="hello"><p><strong>Oi! Eu sou o Cupi.</strong> Eu escrevo os posts da sua confeitaria.</p></Talk><AiConsent kind="posts" onYes={() => setOk(true)} onNo={() => setLater(true)} /></section>;
   const clean = { ...a, cidade: a.cidade.trim() };
   const pick = (k, v) => { setA((old) => ({ ...old, [k]: v })); if (k === 'canal') setN(2); };
   return (
@@ -236,8 +248,7 @@ function Ideas({ post, busy, readOnly, onPick, onRemove, onBack }) {
   const [sure, setSure] = useState(false);
   return (
     <section className="panel posts-step">
-      <Title>Qual você prefere?</Title>
-      <p className="muted small">{requestLabel(post.pedido)}. Escrever o post não gasta outra criação.</p>
+      <Title pose="done" more={<p className="small">{requestLabel(post.pedido)}. Escrever o post não gasta outra criação.</p>}>Saíram duas do forno! Qual você prefere?</Title>
       <div className="posts-ideas">
         {post.opcoes.map((o, n) => (
           <article key={o.titulo}>
@@ -249,7 +260,6 @@ function Ideas({ post, busy, readOnly, onPick, onRemove, onBack }) {
           </article>
         ))}
       </div>
-      {busy === 'material' && <p className="ai-wait" role="status"><span className="spinner" aria-hidden="true" /> Escrevendo o post. Pode levar até um minuto.</p>}
       <div className="actions">
         <button className="btn ghost" disabled={!!busy} onClick={onBack}><IconArrowLeft /> Voltar</button>
         <button className="btn text small danger-text" disabled={!!busy || readOnly} onClick={() => (sure ? onRemove() : setSure(true))}>{sure ? 'Apagar mesmo?' : 'Apagar estas ideias'}</button>
@@ -275,8 +285,7 @@ function Ready({ post, busy, onRate, onRemove, onBack }) {
   const check = [...(m.precos?.length ? [`O texto traz ${m.precos.map(money).join(' e ')}, que não ${m.precos.length === 1 ? 'está' : 'estão'} no seu cardápio. Confira antes de publicar.`] : []), ...m.conferir];
   return (
     <section className="panel posts-ready">
-      <Title>Seu post está pronto</Title>
-      <p className="muted small">{requestLabel(post.pedido)}</p>
+      <Title pose="done" more={<p className="small">{requestLabel(post.pedido)}</p>}>Prontinho! Seu post saiu do forno.</Title>
       {check.length > 0 && <div className="callout"><div><p><strong>Confira antes de publicar</strong></p><ul>{check.map((c) => <li key={c}>{c}</li>)}</ul></div></div>}
       <div className="section-head"><h3 className="section-title">Legenda</h3><Copy className="btn small primary" text={captionText(m)}>Copiar legenda</Copy></div>
       <p className="posts-caption">{captionText(m)}</p>
@@ -284,8 +293,7 @@ function Ready({ post, busy, onRate, onRemove, onBack }) {
       <ol className="posts-slides">
         {m.slides.map((s, n) => (
           <li key={n}>
-            <strong>{s.titulo}</strong>
-            {s.texto && <p>{s.texto}</p>}
+            <div className="posts-card"><strong>{s.titulo}</strong>{s.texto && <p>{s.texto}</p>}</div>
             <p className="muted small">Foto: {s.foto}</p>
             <Copy className="btn text small" text={slideText(s)}>Copiar texto <span className="sr-only">da foto {n + 1}</span></Copy>
           </li>
