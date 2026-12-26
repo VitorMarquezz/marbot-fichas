@@ -35,14 +35,15 @@ const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', r
  */
 export const GUIDE = `
 # Telas e menu
-No computador, o menu fica à esquerda. No celular, a barra de baixo tem «Início», «Agenda», «Encomendas», «Clientes» e «Menu». As outras telas ficam em «Menu»: «Cardápio», «Compras e estoque», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Nova receita», «Dinheiro», «Meus dados», «Equipe» e «Instalar o app».
+No computador, o menu fica à esquerda; o botão de três riscos deixa só os ícones. No celular, a barra de baixo tem «Início», «Agenda», o botão redondo com + (começa um «Novo orçamento»), «Encomendas» e «Menu». As outras telas ficam em «Menu»: «Clientes», «Cardápio», «Compras e estoque», «Minhas receitas», «Ingredientes», «Como calculo o preço» e «Dinheiro».
+«Meus dados», «Equipe», «Instalar o app», «Suas respostas» e «Sair» ficam em «Sua conta», no fim do menu.
 Sem internet, dá para consultar a cópia guardada no aparelho e anotar orçamentos novos, que são enviados quando a internet volta. O resto não grava.
 O sino no topo mostra os avisos; «Escolher quais aparecem» desliga um tipo.
-Esta ajuda abre no ícone de robô com um ponto de interrogação, no canto de baixo, à direita. As «Dúvidas comuns» aparecem ali, sem usar IA.
+Esta ajuda abre no botão «Ajuda», no topo da tela, ao lado do sino. As «Dúvidas comuns» aparecem ali, sem usar IA.
 
 # Nome da confeitaria
-Na tela «Início», ao lado da saudação: «Dizer o nome da confeitaria» ou «Mudar nome». O nome do cardápio é mudado à parte, na tela «Cardápio».
-«Suas respostas», no menu, troca as respostas das perguntas de boas-vindas. Elas só mudam os atalhos do «Início».
+Na tela «Início», embaixo da saudação: «Dizer o nome da confeitaria» ou «Mudar nome». O nome do cardápio é mudado à parte, na tela «Cardápio».
+«Suas respostas», em «Sua conta», troca as respostas das perguntas de boas-vindas. Elas só mudam os atalhos do «Início».
 
 # Clientes
 Cadastrar: tela «Clientes», «Novo cliente», preencher o nome e tocar em «Salvar». WhatsApp, endereço, aniversário, «Alergias e restrições» e «Preferências» são opcionais.
@@ -84,6 +85,7 @@ Se aparecer que a ligação venceu, conecte de novo com a mesma conta. As receit
 Trocar ou desligar: no fim da tela «Minhas receitas», em «Sua planilha», «Trocar de planilha» ou «Desconectar».
 
 # Nova receita
+Abre em «Minhas receitas», no botão «Nova receita aqui».
 Precisa da planilha conectada. Quatro etapas: Receita, Perguntas, Revisão e Pronto.
 1. Cole a receita e toque em «Ler receita». Também dá para «Anexar Word ou texto» (.docx ou .txt), «Prefiro preencher à mão» ou «Me ajude a criar a receita», que faz um rascunho com IA (até 5 por dia; pedir mudança também conta). Foto e PDF não são lidos.
 2. Confira nome, «Ingredientes» (um por linha) e «Modo de preparo (opcional)». Se aparecer «Onde ponho isto?», diga onde vai cada linha. Toque em «Continuar».
@@ -92,8 +94,8 @@ Precisa da planilha conectada. Quatro etapas: Receita, Perguntas, Revisão e Pro
 Rendeu diferente: «Corrigir rendimento».
 
 # Minhas receitas, ingredientes e embalagens
-Tela «Minhas receitas»: escolha o tipo de doce e toque na receita para ver custo, preço e lucro. «Editar receita» muda; termine em «Salvar receita». Os botões ½, 1x, 2x e 3x só mostram outras medidas.
-Apagar uma receita: abra a receita e toque na lixeira. Apagar um tipo de doce inteiro: escolha a aba, «Excluir aba» e «Sim, excluir a aba». As receitas dela saem junto e o app não desfaz.
+Tela «Minhas receitas»: escolha o tipo de doce e toque na receita para ver custo, preço e lucro. No computador, a lista fica à esquerda e a receita aberta, ao lado. «Editar receita» muda; termine em «Salvar receita». Os botões ½, 1x, 2x e 3x só mostram outras medidas.
+Apagar uma receita: abra a receita e toque na lixeira. Apagar um tipo de doce inteiro: escolha a aba, «Excluir aba», embaixo da lista, e «Sim, excluir a aba». As receitas dela saem junto e o app não desfaz.
 Tela «Ingredientes»: «Adicionar ingrediente» pede nome, o que vem no pacote e o preço. O lápis muda o preço. As embalagens ficam na mesma tela, em «Adicionar embalagem». Preço há mais de 60 dias sem conferir gera aviso: «Ver quais» e «Ainda vale».
 
 # Como o preço é calculado

@@ -28,11 +28,12 @@ export const orderBalance = (o) => (o.balance_paid || !isLive(o) ? 0 : Math.max(
 export const orderReceived = (o) => { const deposit = toNum(o.deposit); return cents(deposit + (o.balance_paid ? Math.max(0, orderTotal(o) - deposit) : 0)); };
 /** Produto ainda sem preço combinado. Zero é um preço (brinde); sem preço é null ou em branco. */
 export const isUnpriced = (i) => i.price == null || String(i.price).trim() === '';
+/** Falta dizer algum preço? Orçamento antigo sem preço gravava zero. */
+export const lacksPrice = (o) => (o.items || []).some(isUnpriced) || (o.status === QUOTE.id && orderTotal(o) === 0);
 /** Total para mostrar: enquanto faltar preço, não parece que é de graça. */
 export function totalLabel(o) {
   const total = orderTotal(o);
-  // orçamento antigo sem preço gravava zero
-  if (!(o.items || []).some(isUnpriced) && !(o.status === QUOTE.id && total === 0)) return brl(total);
+  if (!lacksPrice(o)) return brl(total);
   return total > 0 ? `${brl(total)} + a combinar` : 'A combinar';
 }
 export const orderUnits = (o) => (o.items || []).reduce((a, i) => a + toNum(i.qty), 0);
@@ -63,6 +64,21 @@ export function monthDays(ym) {
 // ---------- agenda ----------
 
 export const byDue = (a, b) => a.due_date.localeCompare(b.due_date) || (a.due_time || '99').localeCompare(b.due_time || '99');
+
+/** Hora curta para as listas: 14h ou 9h30. */
+export const shortTime = (t) => (t ? `${Number(t.slice(0, 2))}h${t.slice(3, 5) === '00' ? '' : t.slice(3, 5)}` : '');
+
+/** Encomendas separadas por quando são: atrasadas, hoje, amanhã e depois. `dated`: a data precisa aparecer em cada uma. */
+export function dueGroups(orders, today) {
+  const tomorrow = addDays(today, 1);
+  const day = (iso) => dateBr(iso).slice(0, 5);
+  return [
+    { id: 'late', label: 'Atrasadas', dated: true, has: (d) => d < today },
+    { id: 'today', label: `Hoje, ${day(today)}`, dated: false, has: (d) => d === today },
+    { id: 'tomorrow', label: `Amanhã, ${day(tomorrow)}`, dated: false, has: (d) => d === tomorrow },
+    { id: 'later', label: 'Depois', dated: true, has: (d) => d > tomorrow },
+  ].map(({ has, ...g }) => ({ ...g, list: orders.filter((o) => has(o.due_date)).sort(byDue) })).filter((g) => g.list.length);
+}
 
 /**
  * Quanto do dia está ocupado. O limite é opcional e só avisa: nunca impede de aceitar uma encomenda.
@@ -369,4 +385,14 @@ export function topProducts(orders, limit = 5) {
     map.set(key, { ...p, qty: p.qty + toNum(i.qty), total: cents(p.total + toNum(i.qty) * toNum(i.price)) });
   }));
   return [...map.values()].sort((a, b) => b.total - a.total).slice(0, limit);
+}
+
+/** "Mais vendidos" em rosca: até 5 produtos e o resto em "Outros", com a parte de cada um no total. Sem preço não entra. */
+export function salesShare(orders, limit = 5) {
+  const all = topProducts(orders, Infinity).filter((p) => p.total > 0);
+  const total = cents(all.reduce((a, p) => a + p.total, 0));
+  const list = all.slice(0, limit);
+  const rest = cents(all.slice(limit).reduce((a, p) => a + p.total, 0));
+  if (rest > 0) list.push({ name: 'Outros', total: rest, others: true });
+  return { total, list: list.map((p) => ({ ...p, part: p.total / total })) };
 }

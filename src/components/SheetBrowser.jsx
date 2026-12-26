@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { costParts, money, qtyFmt, unitSummary } from '../lib/costs.js';
+import { costParts, money, priceParts, qtyFmt, unitSummary } from '../lib/costs.js';
 import { lacksUnitProfit } from '../lib/browse.js';
 import { toNum } from '../lib/number.js';
 import { OLD_AFTER, ago, isOld, oldInRecipe, priceCheck } from '../lib/priceAge.js';
@@ -34,6 +34,16 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
   const [loading, setLoading] = useState(false);
   const [open, setOpen] = useState(() => new Set());
   const [query, setQuery] = useState('');
+  const [editing, setEditing] = useState(false); // receita em edição: trocar de receita ou de arrumação perderia o que foi escrito
+  const [wide, setWide] = useState(() => matchMedia(WIDE).matches); // lista de um lado e receita do outro
+  useEffect(() => {
+    if (editing) return undefined;
+    const m = matchMedia(WIDE);
+    const fit = () => setWide(m.matches);
+    fit();
+    m.addEventListener('change', fit);
+    return () => m.removeEventListener('change', fit);
+  }, [editing]);
 
   useEffect(() => {
     if (!catalog) loadCatalog().catch((e) => onError(e.message));
@@ -147,51 +157,39 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
 
   const fichas = cache[active] || [];
   const filtered = query ? fichas.filter((f) => norm(f.name).includes(norm(query))) : fichas;
-  const toggle = (key) => setOpen((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
+  const keyOf = (f) => `${active}:${f.row}`;
+  // em tela larga sempre há uma receita aberta: a escolhida ou a primeira da lista
+  const picked = wide ? fichas.find((f) => open.has(keyOf(f))) || fichas[0] : null;
+  const body = (f) => <FichaBody key={`${keyOf(f)}:${f.name}`} f={f} startEditing={editNow === f.name} onEditing={setEditing} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />;
+  const toggle = (key) => setOpen((s) => { if (wide) return new Set([key]); const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
   return (
-    <div className="browser">
-      {recipes && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Tipos de doce" />}
-
+    <div className={`browser ${recipes ? 'wide-view recipes-view' : ''}`}>
       <div className="browser-bar">
         <div>
-          <h1 className="display browser-title">{tab?.label || pretty(active || '')}</h1>
+          <h1 className="display browser-title">{recipes ? 'Minhas receitas' : tab?.label || pretty(active || '')}</h1>
           <p className="muted small">
             {tab?.isParams ? 'Margem, taxa do cartão, perda e custo fixo' : tab?.isIngredients
               ? `${catalog.ingredients.length} ingredientes · ${catalog.packaging.length} embalagens`
-              : loading && !cache[active] ? 'Carregando receitas…' : `${fichas.length} ${fichas.length === 1 ? 'receita' : 'receitas'}`}
+              : loading && !cache[active] ? 'Carregando receitas…' : `${fichas.length} ${fichas.length === 1 ? 'receita' : 'receitas'} em ${tab?.label || ''}, na sua planilha do Google`}
           </p>
         </div>
         <div className="browser-tools">
-          {!tab?.isParams && <label className="search">
+          {tab?.isIngredients && <label className="search">
             <span className="sr-only">Buscar</span>
-            <input type="search" placeholder={tab?.isIngredients ? 'Buscar ingrediente' : 'Buscar receita'} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input type="search" placeholder="Buscar ingrediente" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>}
           <button className="btn small ghost" onClick={refresh} disabled={loading}>{loading ? 'Atualizando…' : 'Atualizar'}</button>
           {sheetUrl && tab && (
             <a className="btn small ghost" href={sheetUrl(tab.sheetId)} target="_blank" rel="noreferrer"><IconExternal width={16} height={16} /> Abrir planilha</a>
           )}
           {tab && !tab.isIngredients && !tab.isParams && (
-            <button className="btn small primary" onClick={() => onNewInTab(tab.title)} disabled={readOnly}><IconPlus width={16} height={16} /> Nova receita aqui</button>
-          )}
-          {tab && recipes && !asking && (
-            <button className="btn small ghost danger-text" onClick={() => setAsking(tab.title)} disabled={readOnly || loading || !cache[active]}><IconTrash width={16} height={16} /> Excluir aba</button>
+            <button className="btn primary" onClick={() => onNewInTab(tab.title)} disabled={readOnly}><IconPlus width={16} height={16} /> Nova receita aqui</button>
           )}
         </div>
       </div>
 
-      {tab && asking === tab.title && (
-        <div className="callout bad tab-remove" role="group" aria-label="Confirmar exclusão da aba" tabIndex={-1} ref={askBox}>
-          <p>
-            <strong>{fichas.length === 0 ? `Excluir a aba “${tab.label}”?` : `Excluir a aba “${tab.label}” e ${fichas.length === 1 ? 'a receita que está nela' : `as ${fichas.length} receitas que estão nela`}?`}</strong>{' '}
-            Tudo o que estiver nessa aba sai da sua planilha do Google. O app não tem como desfazer.
-          </p>
-          <span className="confirm-del">
-            <button className="btn small ghost" onClick={() => setAsking('')} disabled={removing}>Cancelar</button>
-            <button className="btn small danger" onClick={removeTab} disabled={removing || loading}>{removing ? 'Excluindo…' : 'Sim, excluir a aba'}</button>
-          </span>
-        </div>
-      )}
+      {recipes && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Tipos de doce" disabled={editing} />}
 
       {tab?.isParams ? (
         <ParamsView params={catalog.params} tabs={catalog.tabs} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} storageKey={settings.demo ? 'demo' : settings.spreadsheetId} />
@@ -204,45 +202,78 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
             <button className="btn small" onClick={addUnitProfit} disabled={adding || loading}>{adding ? 'Colocando…' : 'Colocar em todas as receitas'}</button>
           </div>
         )}
-        <ul className="fichas">
-          {filtered.map((f) => {
-            const key = `${active}:${f.row}`;
-            const isOpen = open.has(key);
-            return (
-              <li key={key} className={`ficha ${isOpen ? 'open' : ''}`}>
-                <button className="ficha-head" aria-expanded={isOpen} onClick={() => toggle(key)}>
-                  <span className="ficha-name">{f.name}</span>
-                  {f.hasErrors && <span className="tag bad">com erro</span>}
-                  <span className="ficha-price">
-                    {f.totals.unitPrice != null && <>{money(f.totals.unitPrice)}<small>/un.</small></>}
-                    <UnitProfit v={unitSummary(f.totals).profit} />
-                  </span>
-                  <span className="ficha-toggle" aria-hidden="true" />
-                </button>
-                {isOpen && <FichaBody f={f} startEditing={editNow === f.name} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />}
-              </li>
-            );
-          })}
-          {!loading && cache[active] && filtered.length === 0 && (
-            <li className="browser-empty muted">
-              {query ? 'Nenhuma receita com esse nome aqui.' : 'Ainda não há receitas deste tipo. Use “Nova receita aqui” para cadastrar a primeira.'}
-            </li>
+        <div className={wide ? 'recipes' : 'recipes narrow'}>
+          <section className="recipes-list" aria-label="Receitas">
+            {(fichas.length > 3 || query) && <label className="search">
+              <span className="sr-only">Buscar receita</span>
+              <input type="search" placeholder="Buscar receita" value={query} onChange={(e) => setQuery(e.target.value)} />
+            </label>}
+            {wide && editing && <p className="muted small">Salve ou cancele a edição para abrir outra receita.</p>}
+            <ul className="fichas">
+              {filtered.map((f) => {
+                const key = keyOf(f);
+                const isOpen = wide ? f === picked : open.has(key);
+                return (
+                  <li key={key} className={`ficha ${isOpen ? 'open' : ''}`}>
+                    <button className="ficha-head" aria-expanded={wide ? undefined : isOpen} aria-current={wide && isOpen ? 'true' : undefined} disabled={wide && editing && !isOpen} onClick={() => toggle(key)}>
+                      <span className="ficha-name">{f.name}{f.totals.yieldUnits > 0 && <small>Rende {qtyFmt(f.totals.yieldUnits)} {f.totals.yieldUnits === 1 ? 'unidade' : 'unidades'}</small>}</span>
+                      {f.hasErrors && <span className="tag bad">com erro</span>}
+                      <span className="ficha-price">
+                        {f.totals.unitPrice != null && <>{money(f.totals.unitPrice)}<small>/un.</small></>}
+                        <UnitProfit v={unitSummary(f.totals).profit} />
+                      </span>
+                      {!wide && <span className="ficha-toggle" aria-hidden="true" />}
+                    </button>
+                    {!wide && isOpen && body(f)}
+                  </li>
+                );
+              })}
+              {!loading && cache[active] && filtered.length === 0 && (
+                <li className="browser-empty muted">
+                  {query ? 'Nenhuma receita com esse nome aqui.' : 'Ainda não há receitas deste tipo. Use “Nova receita aqui” para cadastrar a primeira.'}
+                </li>
+              )}
+              {loading && !cache[active] && <li className="browser-empty"><span className="spinner" aria-hidden="true" /> Carregando receitas…</li>}
+            </ul>
+          </section>
+          {picked && (
+            <section className="recipe-open" aria-label={picked.name}>
+              <h2>{picked.name}</h2>
+              {body(picked)}
+            </section>
           )}
-          {loading && !cache[active] && <li className="browser-empty"><span className="spinner" aria-hidden="true" /> Carregando receitas…</li>}
-        </ul>
+        </div>
+        {tab && asking === tab.title && (
+          <div className="callout bad tab-remove" role="group" aria-label="Confirmar exclusão da aba" tabIndex={-1} ref={askBox}>
+            <p>
+              <strong>{fichas.length === 0 ? `Excluir a aba “${tab.label}”?` : `Excluir a aba “${tab.label}” e ${fichas.length === 1 ? 'a receita que está nela' : `as ${fichas.length} receitas que estão nela`}?`}</strong>{' '}
+              Tudo o que estiver nessa aba sai da sua planilha do Google. O app não tem como desfazer.
+            </p>
+            <span className="confirm-del">
+              <button className="btn small ghost" onClick={() => setAsking('')} disabled={removing}>Cancelar</button>
+              <button className="btn small danger" onClick={removeTab} disabled={removing || loading}>{removing ? 'Excluindo…' : 'Sim, excluir a aba'}</button>
+            </span>
+          </div>
+        )}
+        {tab && !asking && (
+          <button className="btn small text quiet remove-tab" onClick={() => setAsking(tab.title)} disabled={readOnly || loading || editing || !cache[active]}><IconTrash width={16} height={16} /> Excluir aba</button>
+        )}
       </>)}
     </div>
   );
 }
 
+const WIDE = '(min-width: 1100px)';
 const TIMES = [[0.5, '½', 'Meia receita'], [1, '1x', 'Uma receita'], [2, '2x', 'Duas receitas'], [3, '3x', 'Três receitas']];
 
-function FichaBody({ f, startEditing = false, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly }) {
+function FichaBody({ f, startEditing = false, onEditing, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly }) {
   const t = f.totals;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [editing, setEditing] = useState(startEditing);
+  useEffect(() => { if (startEditing) setEditing(true); }, [startEditing]); // a receita pode já estar na tela
+  useEffect(() => { onEditing?.(editing); return () => onEditing?.(false); }, [editing, onEditing]);
   const [times, setTimes] = useState(1); // fazer mais ou menos receita: só na tela, nada é gravado
   const x = (v) => (v == null ? v : v * times);
   const unitOf = (name) => {
@@ -255,10 +286,11 @@ function FichaBody({ f, startEditing = false, tab, sheetUrl, sheetId, catalog, o
     setErr('');
     try {
       await onDelete();
+      setConfirm(false); // em tela larga, a próxima receita pode ocupar este mesmo lugar
     } catch (e) {
       setErr(e.message);
-      setBusy(false);
     }
+    setBusy(false);
   }
 
   if (editing) {
@@ -273,6 +305,7 @@ function FichaBody({ f, startEditing = false, tab, sheetUrl, sheetId, catalog, o
   return (
     <div className="ficha-body">
       {old.length > 0 && <p className="limit-note small">{old.length === 1 ? 'Um preço desta receita pode ter mudado' : 'Alguns preços desta receita podem ter mudado'}: {old.join(', ')}. Confira em Ingredientes.</p>}
+      <FichaSum t={t} times={times} />
       <div className="ficha-times">
         <span className="small" id={`times-${f.row}`}>Quanto vai fazer?</span>
         <div className="segmented mini" role="radiogroup" aria-labelledby={`times-${f.row}`}>
@@ -282,8 +315,7 @@ function FichaBody({ f, startEditing = false, tab, sheetUrl, sheetId, catalog, o
         </div>
         {times !== 1 && <p className="muted small" role="status">Conta só para olhar: a planilha não muda. As observações e o modo de preparo continuam com as medidas de 1 receita, e o tempo de forno pode ser outro.</p>}
       </div>
-      <div className="ficha-cols">
-        <div className="ficha-ings">
+      <div className="ficha-ings">
           <table className="mini-table">
             <thead>
               <tr><th scope="col" className="num">Medida</th><th scope="col">Ingrediente</th><th scope="col" className="num">Custo</th></tr>
@@ -314,8 +346,6 @@ function FichaBody({ f, startEditing = false, tab, sheetUrl, sheetId, catalog, o
               )))}
             </tbody>
           </table>
-        </div>
-        <FichaSum t={t} times={times} />
       </div>
       {f.method && (
         <details className="method">
@@ -351,24 +381,27 @@ const UnitProfit = ({ v }) => (v == null ? null : <span className={`ficha-gain $
 
 const shown = (v) => (v == null ? '—' : money(v));
 
-/** Quadro de valores da receita: cada unidade, o lucro total e, só para quem abrir, de onde vem o custo. */
+/** Quadro de valores da receita: por quanto vende, para onde vai esse dinheiro e, só para quem abrir, a conta completa. */
 function FichaSum({ t, times }) {
   const u = unitSummary(t);
   const x = (v) => (v == null ? v : v * times);
-  const gain = (label, v, big) => (
-    <div className={`gain ${big ? 'big' : ''} ${v < 0 ? 'loss' : ''}`}><dt>{v < 0 ? label.replace('Lucro', 'Prejuízo') : label}</dt><dd>{shown(v == null ? v : Math.abs(v))}</dd></div>
-  );
+  const loss = u.profit < 0;
+  const parts = priceParts(t);
   return (
-    <div className="ficha-sum">
-      <h3>Cada unidade</h3>
-      <dl>
-        <div><dt>Custo</dt><dd>{shown(u.cost)}</dd></div>
-        <div><dt>Venda</dt><dd>{shown(u.price)}</dd></div>
-        {u.cardFee != null && <div><dt>Taxa do cartão</dt><dd>{money(u.cardFee)}</dd></div>}
-        {gain('Lucro', u.profit)}
-      </dl>
-      <h3>Receita inteira{t.yieldUnits != null && ` (${qtyFmt(x(t.yieldUnits))} un.)`}</h3>
-      <dl>{gain('Lucro total', x(t.profit), true)}</dl>
+    <div className="ficha-values">
+      <div className="ficha-sell">
+        <span>Você vende cada um por</span>
+        <strong>{shown(u.price)}</strong>
+        {u.profit != null && <p className={loss ? 'loss' : ''}>{loss ? 'Prejuízo' : 'Lucro'} de {money(Math.abs(u.profit))} em cada um</p>}
+        <p className="muted small">Custa {shown(u.cost)} para fazer</p>
+      </div>
+      <div className="ficha-parts">
+        {parts.length > 0 && <>
+          <div className="part-bar" aria-hidden="true">{parts.map((p) => <i key={p.id} className={`p-${p.id}`} style={{ flexGrow: p.value }} />)}</div>
+          <ul>{parts.map((p) => <li key={p.id}><i className={`p-${p.id}`} aria-hidden="true" /><span>{p.label}</span><strong>{money(p.value)}</strong></li>)}</ul>
+        </>}
+        <p className={`ficha-total ${t.profit < 0 ? 'loss' : ''}`}><span>{t.profit < 0 ? 'Prejuízo total' : 'Lucro total'}{t.yieldUnits != null && `, ${qtyFmt(x(t.yieldUnits))} un.`}</span><strong>{shown(t.profit == null ? null : Math.abs(x(t.profit)))}</strong></p>
+      </div>
       <details>
         <summary>Ver a conta completa</summary>
         <dl>
@@ -377,8 +410,8 @@ function FichaSum({ t, times }) {
           <div className="total"><dt>Venda da receita</dt><dd>{shown(x(t.recipePrice))}</dd></div>
           {u.cardFee != null && <div><dt>Taxa do cartão</dt><dd>{money(x(t.card))}</dd></div>}
         </dl>
+        <p className="muted small">Lucro estimado: não desconta seu tempo de trabalho, impostos, entrega nem taxa de aplicativo.</p>
       </details>
-      <p>Lucro estimado: não desconta seu tempo de trabalho, impostos, entrega nem taxa de aplicativo.</p>
     </div>
   );
 }

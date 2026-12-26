@@ -27,3 +27,13 @@ test('ficha antiga ou incompleta: não inventa valor', () => {
   assert.equal(unitSummary({ total: 20, yieldUnits: 10, unitPrice: 5, card: 4, profit: 28 }).cardFee, null);
   assert.equal(unitSummary({ total: 50, yieldUnits: 10, unitPrice: 4, profit: -10 }).profit, -1);
 });
+
+test('para onde vai o preço de uma unidade: as partes somam o preço', async () => {
+  const { priceParts } = await import('../src/lib/costs.js');
+  const t = { yieldUnits: 10, ingredients: 5, packaging: 1, total: 8, unitPrice: 2, profit: 11, card: 1 };
+  const parts = priceParts(t);
+  assert.deepEqual(parts.map((p) => [p.label, Math.round(p.value * 100)]), [['Ingredientes', 50], ['Embalagem', 10], ['Outros custos', 20], ['Taxa do cartão', 10], ['Lucro', 110]]);
+  assert.deepEqual(priceParts({ ...t, profit: -1 }), []); // prejuízo não cabe na barra
+  assert.deepEqual(priceParts({ ...t, unitPrice: 5 }), []); // a conta não fecha
+  assert.deepEqual(priceParts({ ...t, yieldUnits: null }), []);
+});

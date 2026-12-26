@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { dayDeliveries, routeLink } from '../lib/delivery.js';
-import { QUOTE, birthdaysOn, byDue, dayLoad, isLive, isoDate, monthDays, parseDate, shiftMonth, toPrepare, weekOf } from '../lib/crm.js';
+import { QUOTE, birthdaysOn, byDue, dayLoad, isLive, isoDate, monthDays, parseDate, shiftMonth, shortTime, toPrepare, weekOf } from '../lib/crm.js';
 import { IconPlus } from './Icons.jsx';
 import { OrderCard } from './OrdersView.jsx';
 import GoogleAgenda, { useMyEvents } from './GoogleAgenda.jsx';
@@ -10,12 +10,13 @@ const WEEK = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const long = (iso) => parseDate(iso).toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
 const monthName = (ym) => parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }).replace(' de ', ' ');
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const SHOWN = 2; // encomendas escritas em cada dia do calendário
 const br = (n) => String(n).replace('.', ',');
 
-export default function AgendaView({ clients, orders, settings, store, readOnly, agenda, openOrder, openCancel, openClient, patchOrder, saveSettings }) {
+export default function AgendaView({ clients, orders, settings, store, readOnly, agenda, openOrder, openCancel, openClient, patchOrder, saveSettings, startDay }) {
   const today = isoDate();
-  const [month, setMonth] = useState(today.slice(0, 7));
-  const [day, setDay] = useState(today);
+  const [month, setMonth] = useState((startDay || today).slice(0, 7));
+  const [day, setDay] = useState(startDay || today);
   const byId = new Map(clients.map((c) => [c.id, c]));
   const list = orders.filter((o) => isLive(o) && o.due_date === day).sort(byDue);
   const quotes = orders.filter((o) => o.status === QUOTE.id && o.due_date === day).sort(byDue);
@@ -29,7 +30,6 @@ export default function AgendaView({ clients, orders, settings, store, readOnly,
   /** No celular o dia escolhido fica abaixo do calendário: rola até ele aparecer, com parte do calendário ainda à vista. */
   const pickDay = (d) => {
     setDay(d);
-    if (!matchMedia('(max-width: 900px)').matches) return;
     requestAnimationFrame(() => {
       const top = dayBox.current?.getBoundingClientRect().top;
       if (top > window.innerHeight * 0.55) window.scrollBy({ top: top - window.innerHeight * 0.45, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -38,13 +38,13 @@ export default function AgendaView({ clients, orders, settings, store, readOnly,
   const go = (ym) => { setMonth(ym); setDay(ym === today.slice(0, 7) ? today : `${ym}-01`); };
 
   return (
-    <div className="browser">
+    <div className="browser wide-view agenda-view">
       <div className="browser-bar">
         <div>
           <h1 className="display browser-title">Agenda</h1>
           <p className="muted small">Entregas e retiradas de cada dia</p>
         </div>
-        <button className="btn small primary" onClick={() => openOrder({ due_date: day })}><IconPlus width={16} height={16} /> Novo orçamento</button>
+        <button className="btn primary" onClick={() => openOrder({ due_date: day })}><IconPlus width={16} height={16} /> Novo orçamento</button>
       </div>
 
       <div className="agenda">
@@ -59,23 +59,26 @@ export default function AgendaView({ clients, orders, settings, store, readOnly,
             {WEEK.map((w) => <span key={w} className="cal-week" aria-hidden="true">{w}</span>)}
             {monthDays(month).map((d) => {
               const l = dayLoad(orders, d, settings);
+              const all = orders.filter((o) => o.due_date === d && (isLive(o) || o.status === QUOTE.id)).sort(byDue);
+              const waiting = all.length - l.count;
+              const names = all.length > SHOWN + 1 ? all.slice(0, SHOWN) : all;
               const bday = birthdaysOn(clients, d).length > 0;
               const busyDay = myEventsOn(mine.events, d).length > 0;
               const state = l.over ? 'over' : l.full ? 'full' : '';
-              const spoken = `${long(d)}, ${l.count} ${l.count === 1 ? 'encomenda' : 'encomendas'}${l.over ? ', passou do limite' : l.full ? ', no limite' : ''}${bday ? ', aniversário de cliente' : ''}${busyDay ? ', compromisso no Google Agenda' : ''}`;
+              const spoken = `${long(d)}, ${l.count} ${l.count === 1 ? 'encomenda' : 'encomendas'}${waiting ? `, ${waiting} ${waiting === 1 ? 'orçamento' : 'orçamentos'}` : ''}${l.over ? ', passou do limite' : l.full ? ', no limite' : ''}${bday ? ', aniversário de cliente' : ''}${busyDay ? ', compromisso no Google Agenda' : ''}`;
               return (
-                <button key={d} className={`cal-day ${d.slice(0, 7) !== month ? 'out' : ''} ${d === today ? 'today' : ''} ${d === day ? 'on' : ''} ${state}`} aria-pressed={d === day} aria-label={spoken} onClick={() => pickDay(d)}>
-                  <span>{Number(d.slice(8))}{bday && <i className="cal-bday" />}{busyDay && <i className="cal-bday mine" />}</span>
-                  {l.count > 0 && <b>{l.limit != null ? `${br(l.used)}/${l.limit}` : l.count}</b>}
+                <button key={d} className={`cal-day ${d.slice(0, 7) !== month ? 'out' : ''} ${d === today ? 'today' : d < today ? 'past' : ''} ${d === day ? 'on' : ''} ${state}`} aria-pressed={d === day} aria-label={spoken} onClick={() => pickDay(d)}>
+                  <span className="cal-top"><span>{Number(d.slice(8))}</span>{bday && <i className="cal-bday" />}{busyDay && <i className="cal-bday mine" />}{l.count > 0 && <b className={l.limit != null ? 'limited' : ''}>{l.limit != null ? `${br(l.used)}/${l.limit}` : l.count}</b>}</span>
+                  {names.map((o) => <span key={o.id} className={`cal-order ${isLive(o) ? '' : 'quote'}`}>{shortTime(o.due_time) && <strong>{shortTime(o.due_time)} </strong>}{(byId.get(o.client_id)?.name || 'Cliente').split(' ')[0]}</span>)}
+                  {names.length < all.length && <small>mais {all.length - names.length}</small>}
                 </button>
               );
             })}
           </div>
-          <p className="muted small cal-key"><i className="cal-bday" /> aniversário de cliente{agenda?.canRead && <> <i className="cal-bday mine" /> compromisso no Google</>}</p>
-          <LimitSettings settings={settings} onSave={saveSettings} readOnly={readOnly} />
-          {agenda && <GoogleAgenda {...agenda} readOnly={readOnly} />}
+          <p className="muted small cal-key"><span className="cal-key-orders"><i className="cal-box" /> encomenda <i className="cal-box quote" /> orçamento</span> <i className="cal-bday" /> aniversário de cliente{agenda?.canRead && <> <i className="cal-bday mine" /> compromisso no Google</>}</p>
         </section>
 
+        <div className="agenda-side">
         <section className="agenda-day" ref={dayBox} aria-label="Encomendas do dia">
           <h2 className="section-title">{cap(long(day))}</h2>
           {load.limit != null && <p className={load.full ? 'limit-note small' : 'muted small'}>{br(load.used)} de {load.limit} {settings.limit_kind}{load.over ? ': passou do seu limite.' : load.full ? ': chegou no seu limite.' : '.'}</p>}
@@ -89,15 +92,20 @@ export default function AgendaView({ clients, orders, settings, store, readOnly,
           )}
           {route && <p><a className="btn small" href={route} target="_blank" rel="noreferrer">Rota das {deliveries.length} entregas no mapa</a></p>}
           <Prepare orders={orders} day={day} />
-          {list.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
+          {list.map((o) => <OrderCard key={o.id} o={o} dated={false} showStage client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
           {list.length === 0 && <p className="muted">Nenhuma encomenda neste dia.</p>}
           {quotes.length > 0 && (
             <>
               <h3 className="section-title">Orçamentos esperando resposta</h3>
-              {quotes.map((o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
+              {quotes.map((o) => <OrderCard key={o.id} o={o} dated={false} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} />)}
             </>
           )}
         </section>
+        <section className="panel agenda-setup" aria-label="Avisos e Google Agenda">
+          {agenda && <GoogleAgenda {...agenda} readOnly={readOnly} />}
+          <LimitSettings settings={settings} onSave={saveSettings} readOnly={readOnly} />
+        </section>
+        </div>
       </div>
     </div>
   );

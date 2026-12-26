@@ -137,3 +137,8 @@ export function monthTips(items, lines, ym, today, friendly = (s) => s) {
   return tips;
 }
 
+/** De cada R$ 100 que entraram, quantos ficaram. null quando nada entrou, faltou dinheiro ou nada saiu. */
+export function keptOf100(income, spent) {
+  if (!(income > 0) || !(spent > 0) || spent > income) return null;
+  return Math.round(((income - spent) / income) * 100);
+}

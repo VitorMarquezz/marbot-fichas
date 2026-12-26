@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { CANCELED, QUOTE, STATUS, byDue, dateBr, deliverChanges, isLive, isoDate, nextStatus, orderBalance, orderMessage, orderReceived, repeatOrder, statusOf, totalLabel, whatsappLink } from '../lib/crm.js';
+import { CANCELED, QUOTE, STATUS, byDue, dateBr, deliverChanges, dueGroups, isLive, isoDate, lacksPrice, nextStatus, orderBalance, orderMessage, orderReceived, repeatOrder, shortTime, statusOf, totalLabel, whatsappLink } from '../lib/crm.js';
 import { norm } from '../lib/match.js';
 import { mapLink } from '../lib/delivery.js';
 import { channelName } from '../lib/channels.js';
@@ -23,7 +23,8 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
   useEffect(() => { if (quotes > before.current) setStage(QUOTE.id); before.current = quotes; }, [quotes]);
   const byId = new Map(clients.map((c) => [c.id, c]));
   const found = orders.filter((o) => !query.trim() || norm(`${byId.get(o.client_id)?.name} ${o.items.map((i) => i.name).join(' ')}`).includes(norm(query)));
-  const owed = orders.reduce((a, o) => a + orderBalance(o), 0);
+  const unpaid = orders.filter((o) => orderBalance(o) > 0);
+  const owed = unpaid.reduce((a, o) => a + orderBalance(o), 0);
   const column = (id) => {
     const list = found.filter((o) => o.status === id).sort(byDue);
     return id === 'entregue' || id === CANCELED.id ? list.reverse() : list;
@@ -43,24 +44,24 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
       </div>
     );
   };
-  const card = (o) => <OrderCard key={o.id} o={o} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} dropDraft={dropDraft} />;
+  const card = (o, dated = true) => <OrderCard key={o.id} o={o} dated={dated} client={byId.get(o.client_id)} store={store} readOnly={readOnly} openOrder={openOrder} openCancel={openCancel} openClient={openClient} patchOrder={patchOrder} dropDraft={dropDraft} />;
 
   return (
-    <div className="browser">
+    <div className="browser wide-view orders-view">
       <div className="browser-bar">
         <div>
           <h1 className="display browser-title">Encomendas</h1>
-          <p className="muted small">Saldo a receber: <strong>{money(owed)}</strong></p>
+          <p className="muted small">{owed > 0 ? <>Falta receber <strong>{money(owed)}</strong> de {unpaid.length} {unpaid.length === 1 ? 'encomenda' : 'encomendas'}</> : 'Nenhum valor para receber'}</p>
         </div>
         <div className="browser-tools">
           <label className="search"><span className="sr-only">Buscar encomenda</span><input type="search" placeholder="Cliente ou produto" value={query} onChange={(e) => setQuery(e.target.value)} /></label>
-          <button className="btn small primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Novo orçamento</button>
+          <button className="btn primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Novo orçamento</button>
         </div>
       </div>
       <RequestsPanel order_requests={order_requests} orders={orders} readOnly={readOnly} onAccept={(r) => openOrder(requestToOrder(r, clients))} onAnswer={answerRequest} />
       <div className="segmented stage-tabs" role="radiogroup" aria-label="Etapa">
         {COLUMNS.map((s) => (
-          <button key={s.id} role="radio" aria-checked={stage === s.id} className={stage === s.id ? 'on' : ''} onClick={() => setStage(s.id)}>{s.plural} ({column(s.id).length})</button>
+          <button key={s.id} role="radio" aria-checked={stage === s.id} className={stage === s.id ? 'on' : ''} onClick={() => setStage(s.id)}><b>{column(s.id).length}</b>{s.plural}</button>
         ))}
       </div>
       <div className="board">
@@ -68,9 +69,14 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
           const list = column(s.id);
           const cut = s.id === 'entregue' && !all ? list.slice(0, SHOWN) : list;
           return (
-            <section key={s.id} className={`board-col ${stage === s.id ? 'current' : ''}`} aria-label={s.plural}>
+            <section key={s.id} className={`board-col c-${s.id} ${stage === s.id ? 'current' : ''}`} aria-label={s.plural}>
               <h2>{s.plural} <span>{list.length}</span></h2>
-              {cut.map(card)}
+              {s.id === 'confirmada' ? dueGroups(cut, isoDate()).map((g) => (
+                <div key={g.id} className="due-group">
+                  <h3 className={g.id === 'late' ? 'late' : ''}>{g.label}</h3>
+                  {g.list.map((o) => card(o, g.dated))}
+                </div>
+              )) : cut.map((o) => card(o))}
               {list.length === 0 && nothing(s)}
               {cut.length < list.length && <button className="btn text" onClick={() => setAll(true)}>Ver todas as {list.length}</button>}
             </section>
@@ -80,7 +86,7 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
       {canceled.length > 0 && (
         <section className="canceled-orders" aria-label="Canceladas">
           <button className="btn text" aria-expanded={showCanceled} onClick={() => setShowCanceled(!showCanceled)}>{showCanceled ? 'Esconder canceladas' : `Ver canceladas (${canceled.length})`}</button>
-          {showCanceled && <div className="board">{canceled.map(card)}</div>}
+          {showCanceled && <div className="board">{canceled.map((o) => card(o))}</div>}
         </section>
       )}
     </div>
@@ -90,7 +96,8 @@ export default function OrdersView({ clients, orders, store, readOnly, openOrder
 /** No celular, os botões da pergunta podiam ficar atrás da barra de baixo. */
 const showAsk = (el) => el?.scrollIntoView({ block: 'center' });
 
-export function OrderCard({ o, client, store, readOnly, openOrder, openCancel, openClient, patchOrder, dropDraft }) {
+/** Uma encomenda. `dated` mostra a data (fora da lista de um dia só); `showStage`, a etapa (fora do quadro por etapas). */
+export function OrderCard({ o, dated = true, showStage = false, client, store, readOnly, openOrder, openCancel, openClient, patchOrder, dropDraft }) {
   const [dropping, setDropping] = useState(false);
   const [busy, setBusy] = useState(false);
   const [asking, setAsking] = useState(false); // entregou: o cliente pagou o que faltava?
@@ -114,29 +121,37 @@ export function OrderCard({ o, client, store, readOnly, openOrder, openCancel, o
       </article>
     );
   }
+  const time = shortTime(o.due_time);
+  const noPrice = quote && lacksPrice(o);
   return (
-    <article className={`order-card s-${o.status}`}>
+    <article className={`order-card timed s-${o.status}`}>
+      <p className={`order-when ${late ? 'late' : ''}`}>
+        {dated && <strong>{dateBr(o.due_date).slice(0, 5)}</strong>}
+        {time && (dated ? <span>{time}</span> : <strong>{time}</strong>)}
+        {!time && !dated && <span>sem hora</span>}
+        <span>{o.delivery ? 'entrega' : 'retira'}</span>
+      </p>
+      <div className="order-body">
       <header>
         <strong>{client?.name || 'Cliente'}</strong>
-        <span className={`pill s-${o.status}`}>{status.label}</span>
+        {showStage && <span className={`pill s-${o.status}`}>{status.label}</span>}
+        {late && <span className="pill late">Atrasada</span>}
         <button className="icon-btn" aria-label={`${canceled ? 'Abrir' : 'Editar'} ${quote ? 'orçamento' : 'encomenda'} de ${client?.name || 'cliente'}`} onClick={() => openOrder(o)} disabled={readOnly}><IconPencil width={15} height={15} /></button>
       </header>
-      <p className="small">
-        {dateBr(o.due_date)}{o.due_time && ` às ${o.due_time}`} · {o.delivery ? 'Entrega' : 'Retirada'}
-        {late && <span className="tag bad">atrasada</span>}
-      </p>
-      {o.delivery && o.address && <p className="muted small">{o.address} <a href={mapLink(o.address)} target="_blank" rel="noreferrer">Ver no mapa</a></p>}
       <ul>{o.items.map((i, k) => <li key={k}>{String(i.qty).replace('.', ',')} × {i.name}</li>)}</ul>
+      {o.delivery && o.address && <p className="muted small">{o.address} <a href={mapLink(o.address)} target="_blank" rel="noreferrer">Ver no mapa</a></p>}
       {client?.allergies && <p className="allergy small"><strong>Alergias:</strong> {client.allergies}</p>}
-      {o.channel && <p className="muted small">Veio de: {channelName(o.channel)}</p>}
       {o.notes && <p className="muted small">{o.notes}</p>}
+      {o.channel && <p className="muted small">Veio de: {channelName(o.channel)}</p>}
       {o.photo && <PhotoButton store={store} path={o.photo} who={client?.name || 'cliente'} />}
-      <dl className="order-money">
-        <div><dt>Total</dt><dd>{totalLabel(o)}</dd></div>
-        {isLive(o) && <div><dt>Sinal pago</dt><dd>{money(o.deposit)}</dd></div>}
-        {isLive(o) && <div className={balance > 0 ? 'owed' : ''}><dt>Saldo a receber</dt><dd>{balance > 0 ? money(balance) : 'Pago'}</dd></div>}
-        {canceled && orderReceived(o) > 0 && <div><dt>{Number(o.refund) > 0 ? 'Devolvido ao cliente' : 'Ficou com você'}</dt><dd>{money(Number(o.refund) || orderReceived(o))}</dd></div>}
-      </dl>
+      <p className="order-owed">
+        {quote && (noPrice ? <span className="pill late">Falta dizer o preço</span> : <>Total <strong>{totalLabel(o)}</strong></>)}
+        {canceled && <>Total {totalLabel(o)}{orderReceived(o) > 0 && <>. {Number(o.refund) > 0 ? 'Devolvido ao cliente' : 'Ficou com você'}: <strong>{money(Number(o.refund) || orderReceived(o))}</strong></>}</>}
+        {isLive(o) && (balance > 0 ? <>
+          <span>Falta <strong>{money(balance)}</strong>{Number(o.deposit) > 0 && <> de <span className="nowrap">{totalLabel(o)}</span></>}</span>
+          {!asking && <button className="btn text small" disabled={busy || readOnly} onClick={() => change({ balance_paid: true, balance_on: isoDate() })}>Recebi o saldo</button>}
+        </> : <span className="paid">Pago, {totalLabel(o)}</span>)}
+      </p>
       {asking ? (
         <div className="order-ask" ref={showAsk} role="group" aria-label="Recebeu o que faltava?">
           <p><strong>Recebeu os {money(balance)}?</strong></p>
@@ -146,15 +161,16 @@ export function OrderCard({ o, client, store, readOnly, openOrder, openCancel, o
             <button className="btn small text" disabled={busy} onClick={() => setAsking(false)}>Voltar</button>
           </div>
         </div>
-      ) : <div className="inline">
-        {quote && <button className="btn small primary" disabled={readOnly} onClick={() => openOrder({ ...o, status: 'confirmada', approved: true })}>{status.next}</button>}
-        {next && <button className="btn small primary" disabled={busy || readOnly} onClick={() => (next === 'entregue' && balance > 0 ? setAsking(true) : change({ status: next }))}>{status.next}</button>}
-        {balance > 0 && <button className="btn small" disabled={busy || readOnly} onClick={() => change({ balance_paid: true, balance_on: isoDate() })}>Recebi o saldo</button>}
-        {wa && <a className="btn small ghost" href={wa} target="_blank" rel="noreferrer" title={message.text ? 'Abre o WhatsApp com a mensagem pronta. Você confere e envia.' : undefined}>{message.label}</a>}
-        {!wa && client && !canceled && <button className="btn small ghost" disabled={readOnly} onClick={() => openClient({ ...client, focus: 'whatsapp' })}>{client.whatsapp?.trim() ? 'Corrigir WhatsApp' : 'Adicionar WhatsApp'}</button>}
-        {(o.status === 'entregue' || canceled) && <button className="btn small ghost" disabled={readOnly} onClick={() => openOrder(repeatOrder(o))}>Pedir de novo</button>}
-        {(quote || next) && <button className="btn small text danger-text" disabled={busy || readOnly} onClick={() => openCancel(o)}>{quote ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
+      ) : <div className="inline order-actions">
+        {noPrice && <button className="btn small soft" disabled={readOnly} onClick={() => openOrder(o)}>Colocar o preço</button>}
+        {quote && <button className={`btn small ${noPrice ? '' : 'soft'}`} disabled={readOnly} onClick={() => openOrder({ ...o, status: 'confirmada', approved: true })}>{status.next}</button>}
+        {next && <button className="btn small soft" disabled={busy || readOnly} onClick={() => (next === 'entregue' && balance > 0 ? setAsking(true) : change({ status: next }))}>{status.next}</button>}
+        {(o.status === 'entregue' || canceled) && <button className="btn small soft" disabled={readOnly} onClick={() => openOrder(repeatOrder(o))}>Pedir de novo</button>}
+        {wa && <a className="btn small" href={wa} target="_blank" rel="noreferrer" title={message.text ? 'Abre o WhatsApp com a mensagem pronta. Você confere e envia.' : undefined}>{message.label}</a>}
+        {!wa && client && !canceled && <button className="btn small" disabled={readOnly} onClick={() => openClient({ ...client, focus: 'whatsapp' })}>{client.whatsapp?.trim() ? 'Corrigir WhatsApp' : 'Adicionar WhatsApp'}</button>}
+        {(quote || next) && <button className="btn small text quiet" disabled={busy || readOnly} onClick={() => openCancel(o)}>{quote ? 'Cliente não quis' : 'Cancelar encomenda'}</button>}
       </div>}
+      </div>
     </article>
   );
 }

@@ -7,7 +7,7 @@ const Chevron = ({ dir }) => (
 );
 
 /** Abas da planilha num carrossel: setas dos lados, rolagem suave e a aba ativa sempre visível. */
-export default function TabCarousel({ tabs, active, onPick, label }) {
+export default function TabCarousel({ tabs, active, onPick, label, disabled = false }) {
   const track = useRef(null);
   const [edges, setEdges] = useState({ start: true, end: true });
 
@@ -38,6 +38,7 @@ export default function TabCarousel({ tabs, active, onPick, label }) {
   };
 
   function onKey(e) {
+    if (disabled) return;
     const i = tabs.findIndex((t) => t.title === active);
     if (e.key === 'ArrowRight' && i < tabs.length - 1) { e.preventDefault(); onPick(tabs[i + 1].title); }
     if (e.key === 'ArrowLeft' && i > 0) { e.preventDefault(); onPick(tabs[i - 1].title); }
@@ -52,6 +53,7 @@ export default function TabCarousel({ tabs, active, onPick, label }) {
             key={t.title}
             role="tab"
             aria-selected={t.title === active}
+            disabled={disabled && t.title !== active}
             tabIndex={t.title === active ? 0 : -1}
             className={`sheet-tab ${t.title === active ? 'on' : ''} ${t.kind ? `is-${t.kind}` : ''}`}
             onClick={() => onPick(t.title)}

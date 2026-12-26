@@ -72,3 +72,24 @@ test('início: semana e meses do gráfico, vendas do período e produtos mais ve
   assert.deepEqual(salesBetween([], '2026-01-01', '2026-01-31').average, 0);
   assert.deepEqual(topProducts(orders), [{ name: 'Brigadeiro', qty: 100, total: 250 }, { name: 'Bolo', qty: 2, total: 180 }]);
 });
+
+test('mais vendidos em rosca: cinco produtos, o resto em Outros e as partes somando o total', async () => {
+  const { salesShare } = await import('../src/lib/crm.js');
+  const order = (...items) => ({ items: items.map(([name, qty, price]) => ({ name, qty, price })) });
+  const seven = salesShare([order(['A', 1, 70], ['B', 1, 60], ['C', 1, 50]), order(['D', 1, 40], ['E', 1, 30], ['F', 1, 20], ['G', 2, 5], ['Sem preço', 3, null])]);
+  assert.equal(seven.total, 280);
+  assert.deepEqual(seven.list.map((p) => [p.name, p.total]), [['A', 70], ['B', 60], ['C', 50], ['D', 40], ['E', 30], ['Outros', 30]]);
+  assert.ok(Math.abs(seven.list.reduce((a, p) => a + p.part, 0) - 1) < 1e-9);
+  assert.deepEqual(salesShare([order(['A', 2, 10])]).list.map((p) => [p.name, p.part, !!p.others]), [['A', 1, false]]);
+  assert.deepEqual(salesShare([]), { total: 0, list: [] });
+});
+
+test('encomendas por dia: atrasadas, hoje, amanhã e depois, na ordem da hora', async () => {
+  const { dueGroups, lacksPrice, shortTime } = await import('../src/lib/crm.js');
+  const o = (id, due_date, due_time) => ({ id, due_date, due_time });
+  const groups = dueGroups([o('a', '2027-01-02', ''), o('b', '2026-12-31', '16:30'), o('c', '2026-12-31', '09:00'), o('d', '2026-12-30', ''), o('e', '2027-01-01', '')], '2026-12-31');
+  assert.deepEqual(groups.map((g) => [g.label, g.dated, g.list.map((x) => x.id).join()]), [['Atrasadas', true, 'd'], ['Hoje, 31/12', false, 'c,b'], ['Amanhã, 01/01', false, 'e'], ['Depois', true, 'a']]);
+  assert.deepEqual(dueGroups([], '2026-12-31'), []);
+  assert.deepEqual([shortTime('09:30'), shortTime('14:00:00'), shortTime('')], ['9h30', '14h', '']);
+  assert.deepEqual([lacksPrice({ status: 'orcamento', items: [{ qty: 1, price: null }] }), lacksPrice({ status: 'orcamento', items: [{ qty: 1, price: 0 }] }), lacksPrice({ status: 'confirmada', items: [{ qty: 1, price: 0 }] })], [true, true, false]);
+});

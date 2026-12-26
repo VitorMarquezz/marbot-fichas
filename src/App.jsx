@@ -8,7 +8,7 @@ import CrmSection from './components/CrmSection.jsx';
 import ConnectSheet from './components/ConnectSheet.jsx';
 import SheetLink from './components/SheetLink.jsx';
 import { PublishStep, ResultStep } from './components/PublishStep.jsx';
-import { IconAlert, IconBot, IconMenu, IconX } from './components/Icons.jsx';
+import { IconAlert, IconBot, IconMenu, IconPlus, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
 import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, readGoogle, refreshGoogle, signOutGoogle } from './lib/google.js';
@@ -69,6 +69,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   const [history, setHistory] = useState(loadHistory);
   const [view, setView] = useState(() => (account || settings.demo ? 'home' : 'sheet'));
   const [menuOpen, setMenuOpen] = useState(false); // menu lateral no celular
+  const [slim, setSlim] = useState(() => { try { return localStorage.getItem('marbot.menu') === 'slim'; } catch { return false; } }); // menu recolhido no computador
+  const [newOrder, setNewOrder] = useState(false); // tocou em "Novo" na barra do celular
+  const [topSpot, setTopSpot] = useState(null); // lugar no topo onde o Início põe a saudação
   const [presetTab, setPresetTab] = useState(null);
   const [dataVersion, setDataVersion] = useState(0);
   const [offline, setOfflineState] = useState(isOffline());
@@ -379,6 +382,8 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     setOpenAt(null);
     recipeCache.current.at = 0; setOpenRecipe(null); setView(k); setMenuOpen(false); window.scrollTo(0, 0); };
 
+  const toggleSlim = () => { setSlim(!slim); try { localStorage.setItem('marbot.menu', slim ? 'open' : 'slim'); } catch { /* só não lembra da escolha */ } };
+
   /** Abre Minhas receitas na receita que acabou de ser guardada. */
   function seeRecipe(edit) {
     try { localStorage.setItem('marbot.tab', result.tab); } catch { /* ignore */ }
@@ -427,12 +432,13 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   }
 
   return (
-    <div className="app">
-      <Sidebar view={view} crm={!!crm} operator={operator} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={askSignOut} onSignIn={onSignIn} />
+    <div className={`app ${slim ? 'slim' : ''}`}>
+      <Sidebar slim={slim} onSlim={toggleSlim} view={view} crm={!!crm} operator={operator} open={menuOpen} account={account} onGo={go} onAnswers={crm && welcome.edit && !readOnly ? () => { setMenuOpen(false); welcome.edit(); } : null} onClose={() => setMenuOpen(false)} onSignOut={askSignOut} onSignIn={onSignIn} />
       <div className="content">
       <header className="topbar">
         <button className="icon-btn menu-btn" onClick={() => setMenuOpen(true)} aria-label="Abrir menu"><IconMenu /></button>
         <span className="topbar-name">Forná</span>
+        <div className="top-page" ref={setTopSpot} />
         <div className="top-status">
           {demo ? (
             <>
@@ -446,6 +452,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
             </>
           )}
         </div>
+        <button className="btn help-open" aria-label="Abrir a ajuda" title="Tirar dúvidas" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={20} height={20} /><span>Ajuda</span></button>
         {crm && !operator && <NoticeBell list={notices} onOpen={(n) => { go(n.view); if (n.stage) setOpenAt({ stage: n.stage, n: Date.now() }); }} />}
       </header>
 
@@ -467,7 +474,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. {crm && !operator ? 'Dá para consultar tudo e anotar orçamentos novos. As outras mudanças voltam com a conexão.' : 'Dá para consultar tudo. As mudanças voltam com a conexão.'}
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} onTeam={setTeam} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} topSpot={topSpot} newOrder={newOrder} onNewOrder={() => setNewOrder(false)} onTeam={setTeam} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
 
       {view === 'install' && <InstallView />}
 
@@ -498,6 +505,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
               onSyntax={(syntax) => save({ ...settings, formulaSyntax: syntax })}
               onNewInTab={(tab) => { setPresetTab(tab); reset(); setPresetTab(tab); setView('new'); }}
             />
+          )}
+          {view === 'sheet' && !catalog?.tabs?.length && !linking && (
+            <p className="new-recipe"><button className="btn" onClick={() => go('new')}><IconPlus width={16} height={16} /> Nova receita</button></p>
           )}
           {view === 'sheet' && !demo && googleOn && !linking && !shouldFind && (
             <SheetLink
@@ -578,8 +588,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
       </main>
       </>)}
       </div>
-      <BottomNav view={view} crm={!!crm} operator={operator} onGo={go} onMenu={() => setMenuOpen(true)} />
-      <button className="help-open" aria-label="Abrir a ajuda" title="Tirar dúvidas" aria-expanded={helpOpen} onClick={() => setHelpOpen(true)}><IconBot width={28} height={28} /><span aria-hidden="true">?</span></button>
+      <BottomNav view={view} crm={!!crm} operator={operator} onGo={go} onNew={() => { if (!isCrm) go('orders'); setNewOrder(true); }} onMenu={() => setMenuOpen(true)} />
       {helpOpen && <HelpChat name={shop} where={context({ view, step, error: step === 'publish' ? publishError : error })} off={aiOff} onSignIn={account ? null : onSignIn} onClose={() => setHelpOpen(false)} />}
     </div>
   );

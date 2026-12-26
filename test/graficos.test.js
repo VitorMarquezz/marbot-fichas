@@ -83,3 +83,8 @@ test('frases: compara só meses fechados e com extrato', () => {
   // mês corrente nunca é comparado
   assert.ok(!monthTips(items, lines, '2026-12', '2026-12-21').some((t) => /novembro/.test(t.text)));
 });
+
+test('de cada R$ 100 que entraram, quantos ficaram', async () => {
+  const { keptOf100 } = await import('../src/lib/finance/insights.js');
+  assert.deepEqual([keptOf100(4260, 2330), keptOf100(100, 100), keptOf100(0, 50), keptOf100(100, 120), keptOf100(100, 0)], [45, 0, null, null, null]);
+});

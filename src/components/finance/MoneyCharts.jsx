@@ -21,7 +21,7 @@ export function MonthsChart({ months, current, onPick }) {
   const max = niceMax(Math.max(...shown.map((m) => Math.max(m.income, m.spent))));
   const note = (m) => (m.partial ? `até dia ${m.partial}` : m.count === 0 ? 'sem dados' : !m.hasBank ? 'sem extrato' : '');
   return (
-    <section className="panel">
+    <section className="panel money-months">
       <h2 className="section-title">Entrou e saiu nos últimos meses</h2>
       <p className="chart-help">Toque num mês para ver o que aconteceu nele.</p>
       <div className="flow-legend" aria-hidden="true"><span className="in">Entrou</span><span className="out">Saiu</span></div>
@@ -62,7 +62,7 @@ export function SharesChart({ shares, monthLabel, friendly }) {
     <section className="panel">
       <h2 className="section-title">Para onde foi o dinheiro em {monthLabel}</h2>
       <p className="chart-help">Gastos de {brl(shares.total)}, divididos por tipo.</p>
-      <ul className="top-list">
+      <ul className="top-list spend-list">
         {shares.parts.map((p) => (
           <li key={p.name}>
             <span>{friendly(p.name)}<small>{p.pct}%</small></span><strong>{brl(p.value)}</strong>

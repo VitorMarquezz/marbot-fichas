@@ -89,7 +89,7 @@ export default function Welcome({ first, answers, onSave, onClose }) {
             </button>
           ))}
         </div>
-        <p className="muted small">Usamos as respostas só para escolher os atalhos da tela Início. Você pode trocar depois, no menu, em Suas respostas.</p>
+        <p className="muted small">Usamos as respostas só para escolher os atalhos da tela Início. Você pode trocar depois, no menu, em Sua conta e depois Suas respostas.</p>
         <div className="welcome-foot">
           {n > 0 && <button type="button" className="btn ghost" disabled={busy} onClick={() => { setError(''); setN(n - 1); }}><IconArrowLeft /> Voltar</button>}
           {given[q.id] !== undefined && <button type="button" className="btn primary" disabled={busy} onClick={() => next(given)}>{busy ? 'Guardando…' : last ? 'Guardar' : 'Continuar'}</button>}

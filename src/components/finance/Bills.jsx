@@ -35,7 +35,7 @@ export function BillsPanel({ bills, orders, clients, have, readOnly, openDrawer,
     <section className="panel bills" aria-labelledby="bills-title">
       <div className="section-head">
         <h2 className="section-title" id="bills-title">Contas</h2>
-        <button className="btn primary" onClick={() => openDrawer('bill', { kind: side })} disabled={readOnly}><IconPlus width={15} height={15} /> Nova conta</button>
+        <button className="btn small soft" onClick={() => openDrawer('bill', { kind: side })} disabled={readOnly}><IconPlus width={15} height={15} /> Nova conta</button>
       </div>
       <div className="chips">
         {[['pagar', 'A pagar'], ['receber', 'A receber']].map(([k, l]) => <button key={k} className={`chip ${side === k ? 'on' : ''}`} aria-pressed={side === k} onClick={() => { setSide(k); setAll(false); }}>{l} ({list[k].length})</button>)}

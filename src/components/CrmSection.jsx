@@ -24,12 +24,13 @@ import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, isoDate, savedNote, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onJoined, openAt }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onJoined, openAt, topSpot, newOrder, onNewOrder }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
   const [done, setDone] = useState(null); // aviso do que acabou de mudar: { text, undo }; só com `undo` aparece "Desfazer"
   const [startStage, setStartStage] = useState(''); // etapa pedida por um link ("Ver orçamentos"): vale só para a próxima abertura de Encomendas
+  const [startDay, setStartDay] = useState(''); // dia tocado no calendário do Início
   const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
   const [shop, setShop] = useState({ days: 7, edits: {}, extras: [] }); // lista de compras em andamento: não se perde ao trocar de tela
   const loadedAt = useRef(0);
@@ -133,7 +134,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     const t = setTimeout(() => setDone(null), 10_000);
     return () => clearTimeout(t);
   }, [done]);
-  useEffect(() => { if (view === 'orders') setStartStage(''); }, [view]);
+  useEffect(() => { if (view === 'orders') setStartStage(''); if (view === 'agenda') setStartDay(''); }, [view]);
   const saveSettings = (s) => attempt(async () => { await store.saveSettings(s); writes.current++; setData((d) => ({ ...d, settings: s })); });
 
   // pedido novo pelo cardápio aparece sem recarregar a página
@@ -166,6 +167,12 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     setDrawer({ kind: row.id && row.status === CANCELED.id ? 'canceled' : 'order', row });
     loadRecipes?.().then(setRecipes).catch(() => { /* sem as receitas, o orçamento sugere o cardápio e o que já vendeu */ });
   };
+  // "Novo", na barra do celular: abre o orçamento assim que os dados chegam
+  useEffect(() => {
+    if (!newOrder || !data) return;
+    onNewOrder();
+    if (!operator) openOrder();
+  }, [newOrder, data]); // eslint-disable-line react-hooks/exhaustive-deps
   const openCancel = (row) => setDrawer({ kind: 'cancel', row });
   const openClient = (row = {}) => setDrawer({ kind: 'client', row });
   const openEntry = (row = {}) => setDrawer({ kind: 'entry', row });
@@ -188,8 +195,8 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
         <>
           {operator && view === 'home' && <WorkView {...data} store={store} readOnly={readOnly} reload={load} onJoined={onJoined} onStatus={(id, status) => attempt(async () => { await store.workStatus(id, status); put('orders', { ...data.orders.find((o) => o.id === id), status }); })} />}
           {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
-          {!operator && view === 'home' && <HomeView reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { setStartStage(stage); onGo(v); }} />}
-          {view === 'agenda' && <AgendaView {...shared} agenda={agenda} saveSettings={saveSettings} />}
+          {!operator && view === 'home' && <HomeView topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
+          {view === 'agenda' && <AgendaView {...shared} startDay={startDay} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} />}

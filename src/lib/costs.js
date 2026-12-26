@@ -52,6 +52,22 @@ export function unitSummary(t) {
   return { cost, price, profit, cardFee };
 }
 
+/** Para onde vai o preço de uma unidade: ingredientes, embalagem, outros custos, taxa do cartão e lucro. Vazio quando a conta não fecha ou dá prejuízo. */
+export function priceParts(t) {
+  const u = unitSummary(t);
+  const y = t.yieldUnits > 0 ? t.yieldUnits : null;
+  if (!y || [t.ingredients, u.cost, u.price, u.profit].some((v) => v == null) || u.profit < 0) return [];
+  const ingredients = t.ingredients / y;
+  const packaging = (t.packaging ?? 0) / y;
+  const fee = u.cardFee ?? 0;
+  const parts = [
+    { id: 'ing', label: 'Ingredientes', value: ingredients }, { id: 'pack', label: 'Embalagem', value: packaging },
+    { id: 'other', label: 'Outros custos', value: u.cost - ingredients - packaging }, { id: 'fee', label: 'Taxa do cartão', value: fee }, { id: 'profit', label: 'Lucro', value: u.profit },
+  ];
+  if (Math.abs(u.price - u.cost - u.profit - fee) > 0.011 || parts.some((p) => p.value < -0.005)) return [];
+  return parts.filter((p) => p.value >= 0.005);
+}
+
 /** Aviso depois de salvar os parâmetros: diz quais abas têm valor próprio e por isso não seguem o geral que mudou. */
 export function savedNotice(before, after, tabTitles) {
   const real = new Set(tabTitles.map((t) => t.toLowerCase()));
