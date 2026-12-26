@@ -17,10 +17,11 @@
   --ink: #2b3a42;
   --ink-2: #4a5961;
   --ink-3: #5c6b73;
-  --bg: #fbf9f5;
-  --bg-2: #f0ece4;
+  --bg: #f1ede4;
+  --bg-2: #e7e1d5;
   --card: #ffffff;
-  --line: #e6e2d9;
+  --line: #d6cebf;
+  --control: #8c8373; /* borda de botões e campos: 3:1 sobre o branco */
   --ok: #0d7a54;
   --ok-soft: #dcf5e9;
   --ok-light: #b6f5d6;
@@ -35,7 +36,7 @@
   --r-lg: 12px;
   --r-md: 10px;
   --r-sm: 8px;
-  --shadow: 0 1px 2px rgba(35, 37, 59, 0.04), 0 8px 24px -16px rgba(35, 37, 59, 0.22);
+  --shadow: 0 1px 2px rgba(43, 58, 66, 0.10), 0 10px 24px -14px rgba(43, 58, 66, 0.35);
   --focus: 0 0 0 3px rgba(65, 99, 115, 0.45);
 }
 
