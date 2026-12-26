@@ -1,7 +1,7 @@
 -- Fornada 025: taxa de entrega do cardápio. A confeitaria escolhe: a combinar, valor fixo ou por bairro.
 -- Rode depois do 024: cole tudo no SQL Editor do Supabase e clique em Run. Pode rodar de novo sem perder dados.
 -- Se um dia rodar o 022 de novo, rode este logo depois: os dois criam send_order_request() e public_menu().
--- Se você já rodou uma versão antiga deste arquivo, o 026 ou o 027, rode este de novo: ele tira a taxa por distância, o pagamento pela InfinitePay e o WhatsApp enviado sozinho.
+-- Se você já rodou uma versão antiga deste arquivo ou o 027, rode este de novo: ele tira a taxa por distância e o WhatsApp enviado sozinho.
 begin;
 
 /* Bairros e valores da taxa: [{ name, cents }]. */
@@ -22,15 +22,13 @@ alter table public.menus add column if not exists delivery_fee_cents integer not
 alter table public.menus add column if not exists delivery_zones jsonb not null default '[]';
 alter table public.menus drop constraint if exists menus_delivery_check;
 
--- a versão antiga: distância pelo Google Maps, pagamento pela InfinitePay e WhatsApp enviado sozinho, que saíram do app antes de ir ao ar
+-- a versão antiga: distância pelo Google Maps e WhatsApp enviado sozinho, que saíram do app antes de ir ao ar
 update public.menus set delivery_kind = 'combinar' where delivery_kind = 'distancia';
 alter table public.menus drop column if exists delivery_ranges, drop column if exists delivery_origin;
 alter table public.order_requests drop column if exists km;
-drop table if exists public.delivery_quotes, public.whatsapp_connections, public.payments, public.pay_settings;
+drop table if exists public.delivery_quotes, public.whatsapp_connections;
 drop function if exists public.valid_fees(jsonb, text), public.range_fee(jsonb, numeric), public.quote_open(text, text), public.quote_close(uuid, numeric),
-  public.pay_start(uuid), public.pay_link(uuid, text), public.pay_info(uuid), public.pay_done(uuid, text, bigint, text, integer, text), public.due_cents(public.orders, text), public.order_cents(public.orders),
   public.owned_org(uuid), public.whatsapp_answer(uuid, uuid), public.whatsapp_told(uuid);
-alter table public.orders drop column if exists pay_until;
 
 alter table public.menus add constraint menus_delivery_check check (
   delivery_kind in ('combinar', 'fixa', 'bairro') and delivery_fee_cents between 0 and 9999999 and public.valid_zones(delivery_zones)
@@ -42,23 +40,6 @@ alter table public.order_requests add column if not exists fee_cents bigint; -- 
 alter table public.order_requests add column if not exists zone text not null default '';
 
 -- ---------- o link ----------
--- igual à do 023: a versão com o pagamento saiu
-/* Situação do pedido, para quem tem o código dele (só a cliente que pediu). Sem nome, telefone, endereço nem valores. null = não existe mais. */
-create or replace function public.request_status(p_id uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object(
-    'status', case when r.status = 'novo' and o.id is not null then 'aceito' else r.status end,
-    'answer', case when r.status = 'recusado' then r.answer else '' end,
-    'due_date', coalesce(o.due_date, r.due_date),
-    'step', coalesce(o.status, '')
-  )
-  from public.order_requests r
-  left join public.orders o on o.id = r.id and o.org_id = r.org_id and o.deleted_at is null and r.status <> 'recusado'
-  where r.id = p_id
-$$;
-revoke all on function public.request_status(uuid) from public, anon, authenticated;
-grant execute on function public.request_status(uuid) to anon, authenticated;
-
 /* Pedido da cliente, sem conta. Não vira encomenda: fica esperando a confeiteira. O preço é o do banco, nunca o que veio do aparelho. */
 create or replace function public.send_order_request(p_slug text, p_id uuid, p_request jsonb) returns void
 language plpgsql security definer set search_path = '' as $$

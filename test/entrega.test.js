@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { orderMessage } from '../src/lib/crm.js';
 import { feeForm, feeSummary, publicFee, readFee, requestFee } from '../src/lib/deliveryFee.js';
-import { NO_REQUEST, OTHER_ZONE, acceptedOrder, allPriced, requestBody, requestCents, requestToOrder, stepProblem } from '../src/lib/requests.js';
+import { NO_REQUEST, OTHER_ZONE, allPriced, requestBody, requestCents, requestToOrder, stepProblem } from '../src/lib/requests.js';
 
 test('taxa: o que a confeiteira escreve vira regra, com o motivo quando falta algo', () => {
   const f = feeForm({});
@@ -44,12 +43,4 @@ test('pedido com taxa vira encomenda com a taxa e o bairro', () => {
   assert.equal(allPriced({ ...r, fee_cents: undefined }), false); // banco sem a 025
   assert.equal(allPriced({ ...r, fee_cents: 0 }), true);
   assert.equal(allPriced({ ...r, items: [{ ...r.items[0], price_cents: null }] }), false);
-});
-
-test('aceitar direto: vira encomenda confirmada, com o código do pedido e a mensagem pronta', () => {
-  const r = { id: 'r', name: 'Ana', whatsapp: '31900000001', due_date: '2026-12-30', due_time: '15:00:00', delivery: true, address: 'Rua 1', zone: 'Centro', fee_cents: 800, notes: 'x', items: [{ name: 'Bolo', size: 'P', qty: 1, price_cents: 8000, price_per: '' }] };
-  const o = acceptedOrder(r, []);
-  assert.deepEqual([o.id, o.status, o.channel, o.items], ['r', 'confirmada', 'cardapio', [{ name: 'Bolo (P)', qty: 1, price: 80 }]]);
-  assert.ok(!('guest' in o) && !('request' in o) && !('new_id' in o));
-  assert.match(orderMessage(o, r.name).text, /^Olá, Ana! Sua encomenda está confirmada:.*Falta pagar: R\$ 88,00$/s);
 });

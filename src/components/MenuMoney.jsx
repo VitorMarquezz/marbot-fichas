@@ -1,18 +1,30 @@
 import { useState } from 'react';
 import { FEE_KINDS, feeForm, feeSummary, readFee } from '../lib/deliveryFee.js';
+import { cleanHandle, settingsProblem } from '../lib/payments.js';
 import FormDrawer from './FormDrawer.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
-/** Quanto custa a entrega dos pedidos feitos pelo link. */
-export function MenuMoney({ menu, readOnly, openDrawer }) {
+/** Regras dos pedidos pelo link que envolvem dinheiro: quanto custa a entrega e se a cliente paga pelo link. */
+export function MenuMoney({ menu, pay_settings, team, readOnly, openDrawer }) {
+  const owner = !team || team.role === 'dono';
+  const on = !!pay_settings?.active;
   return (
     <section className="panel" aria-labelledby="menu-money-title">
-      <h2 className="section-title" id="menu-money-title">Taxa de entrega</h2>
+      <h2 className="section-title" id="menu-money-title">Entrega e pagamento dos pedidos</h2>
       <ul className="cash-list menu-money">
         <li>
-          <span>{feeSummary(menu)}</span>
+          <span><strong>Taxa de entrega</strong><small className="muted">{feeSummary(menu)}</small></span>
           <button className="btn small" disabled={readOnly} onClick={() => openDrawer('menu_fee', menu)}>Mudar a taxa</button>
         </li>
+        {pay_settings !== undefined && team?.role !== 'operador' && (
+          <li>
+            <span>
+              <strong>Pagamento pelo link</strong>
+              <small className="muted">{on ? `Ligado. A cliente paga ${pay_settings.part === 'metade' ? 'metade como sinal' : 'o total'} por Pix ou cartão, na conta $${pay_settings.handle}.` : 'Desligado. Ligue para a cliente pagar por Pix ou cartão e a encomenda se confirmar sozinha.'}{!owner && ' Só o dono pode mudar.'}</small>
+            </span>
+            {owner && <button className={`btn small ${on ? '' : 'primary'}`} disabled={readOnly} onClick={() => openDrawer('menu_pay', pay_settings || {})}>{on ? 'Mudar o pagamento' : 'Receber pagamento'}</button>}
+          </li>
+        )}
       </ul>
     </section>
   );
@@ -54,6 +66,32 @@ export function DeliveryFeeForm({ row, onSave, onClose }) {
           <p className="muted small">A cliente escolhe o bairro nesta lista. Se o dela não estiver, o pedido chega com a taxa a combinar.</p>
         </>
       )}
+    </FormDrawer>
+  );
+}
+
+export function PaySettingsForm({ row, store, onSaved, onClose }) {
+  const [f, setF] = useState(() => ({ handle: row.handle || '', part: row.part || 'total', active: row.active ?? true }));
+  const patch = (x) => setF((old) => ({ ...old, ...x }));
+  async function save() {
+    const next = { ...f, handle: cleanHandle(f.handle) };
+    const problem = settingsProblem(next);
+    if (problem) throw new Error(problem);
+    onSaved(await store.savePaySettings(next));
+  }
+  return (
+    <FormDrawer title="Pagamento pelo link" onSave={save} onClose={onClose}>
+      <p className="muted small">A cliente paga por Pix ou cartão numa página da InfinitePay. O dinheiro vai direto para a sua conta de lá, e a encomenda se confirma sozinha. A taxa do cartão é descontada pela InfinitePay.</p>
+      <label className="field"><span>Qual é a sua InfiniteTag?</span><input value={f.handle} maxLength={100} onChange={(e) => patch({ handle: e.target.value })} placeholder="Ex.: $docesdaana" autoComplete="off" autoCapitalize="none" spellCheck={false} /><small>É o seu nome no app da InfinitePay, depois do $. Confira bem: é para essa conta que o dinheiro vai.</small></label>
+      <fieldset className="choices">
+        <legend>Quanto a cliente paga para confirmar?</legend>
+        <Choice name="pay-part" checked={f.part === 'total'} onChange={() => patch({ part: 'total' })} title="O total" />
+        <Choice name="pay-part" checked={f.part === 'metade'} onChange={() => patch({ part: 'metade' })} title="Metade, como sinal">O resto você cobra depois, pelo link ou na entrega.</Choice>
+      </fieldset>
+      <div className="limit-note small">
+        <strong>Antes do primeiro pedido,</strong> ligue o Checkout Integrado no app da InfinitePay: Vendas, Seu negócio, Checkout, Configurações. Sem isso, a página de pagamento não abre.
+      </div>
+      <label className="toggle"><input type="checkbox" checked={f.active} onChange={(e) => patch({ active: e.target.checked })} /><span>Receber pagamento pelo link</span></label>
     </FormDrawer>
   );
 }

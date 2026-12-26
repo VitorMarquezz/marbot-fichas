@@ -147,14 +147,20 @@ export function whatsappLink(phone, text = '') {
 }
 
 /** Final da mensagem quando o pagamento foi pedido. */
+const payLines = ({ cents, half, url }, quote) => [
+  quote ? `Para confirmar, pague ${brl(cents / 100)}${half ? ' de sinal (metade)' : ''} por Pix ou cartão neste link:` : `Falta pagar ${brl(cents / 100)}. Pode ser por Pix ou cartão, neste link:`,
+  url,
+  `O link vale por 24 horas.${quote ? ' Quando o pagamento cair, a encomenda fica confirmada.' : ''}`,
+];
 const brl = (v) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Mensagem pronta para o cliente, conforme a etapa; a pessoa confere no WhatsApp antes de enviar.
  * Alergias, observações e endereço ficam de fora de propósito: são anotações internas ou dados pessoais.
+ * `pay`: pagamento pedido pelo link (veja charge, em payments.js); com ele, a mensagem leva o valor e o endereço para pagar.
  * @returns {{ label:string, text:string }} text vazio = só abre a conversa
  */
-export function orderMessage(o, clientName = '') {
+export function orderMessage(o, clientName = '', pay = null) {
   if (o.status === CANCELED.id) return { label: 'WhatsApp', text: '' };
   if (o.status === 'entregue') return { label: 'Agradecer', text: `Olá${clientName ? `, ${clientName}` : ''}! Espero que tenha gostado da encomenda. Agradeço a confiança! Se puder, me conta o que achou?` };
   const quote = o.status === QUOTE.id;
@@ -164,14 +170,15 @@ export function orderMessage(o, clientName = '') {
   const when = `${dateBr(o.due_date)}${o.due_time ? ` às ${o.due_time}` : ''}`;
   const open = quote && (o.items.some(isUnpriced) || orderTotal(o) === 0);
   const lines = [
-    `Olá${clientName ? `, ${clientName}` : ''}! ${quote ? 'Segue o seu orçamento:' : ready ? (o.delivery ? 'Sua encomenda está pronta para a entrega:' : 'Sua encomenda está pronta:') : 'Sua encomenda está confirmada:'}`,
+    `Olá${clientName ? `, ${clientName}` : ''}! ${quote ? (pay ? 'Aceitei o seu pedido:' : 'Segue o seu orçamento:') : ready ? (o.delivery ? 'Sua encomenda está pronta para a entrega:' : 'Sua encomenda está pronta:') : 'Sua encomenda está confirmada:'}`,
     ...o.items.map((i) => `• ${String(i.qty).replace('.', ',')} × ${i.name}${open && !toNum(i.price) ? ' (preço a combinar)' : ''}`),
     `${o.delivery ? 'Entrega' : 'Retirada'}: ${when}`,
     `Total: ${totalLabel(o).replace(/^A /, 'a ')}`,
     ...(deposit > 0 && balance > 0 ? [`Sinal recebido: ${brl(deposit)}`] : []),
-    open ? 'Já te passo o preço que falta.' : quote ? 'Posso confirmar a encomenda?' : balance > 0 ? `Falta pagar: ${brl(balance)}` : 'Já está tudo pago.',
+    ...(pay && o.delivery && toNum(o.delivery_fee) > 0 ? [`Já com a entrega: ${brl(toNum(o.delivery_fee))}`] : []),
+    ...(pay ? payLines(pay, quote) : [open ? 'Já te passo o preço que falta.' : quote ? 'Posso confirmar a encomenda?' : balance > 0 ? `Falta pagar: ${brl(balance)}` : 'Já está tudo pago.']),
   ];
-  return { label: quote ? 'Enviar orçamento' : ready ? 'Avisar que está pronta' : 'Enviar confirmação', text: lines.join('\n') };
+  return { label: pay && !ready ? 'Enviar link para pagar' : quote ? 'Enviar orçamento' : ready ? 'Avisar que está pronta' : 'Enviar confirmação', text: lines.join('\n') };
 }
 
 /** Mensagem do que falta no cadastro, ou ''. */
@@ -345,6 +352,7 @@ export const undoChanges = (o, changes) => Object.fromEntries(Object.keys(change
 export function changeNote(changes) {
   if (changes.status === 'entregue') return changes.balance_paid ? 'Entregue e paga. Foi para Entregues.' : 'Entregue. Foi para Entregues.';
   if (changes.status === 'pronta') return 'Pronta. Foi para Prontas.';
+  if (changes.pay_until) return 'Pagamento pedido. Agora envie o link no WhatsApp.';
   return changes.balance_paid ? 'Saldo recebido.' : '';
 }
 

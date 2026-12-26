@@ -157,4 +157,7 @@ a.ask-back { display: grid; place-items: center; text-decoration: none; }
 .my-requests small { font-size: 14px; }
 .my-requests strong { font-size: 20px; line-height: 1.25; }
 .my-requests p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
-.my-requests button { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.my-requests .menu-cta { justify-self: start; margin-top: 8px; }
+.my-requests button:not(.menu-cta) { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -8px 0 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+
+.pay-note { margin: 0 0 12px; padding: 12px 16px; border-radius: 12px; background: #e9f7ef; color: #2b1d21; }

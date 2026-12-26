@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { money } from '../lib/costs.js';
 import { cleanOrder, dateBr, isoDate, orderMessage, whatsappLink } from '../lib/crm.js';
 import { feeText } from '../lib/deliveryFee.js';
+import { charge, payUntil } from '../lib/payments.js';
 import { mapLink } from '../lib/delivery.js';
 import { acceptedOrder, allPriced, answerText, openRequests, refuseText, requestCents, requestItemName, untoldRequests } from '../lib/requests.js';
 
@@ -9,17 +10,20 @@ import { acceptedOrder, allPriced, answerText, openRequests, refuseText, request
  * Pedidos que chegaram pelo link do cardápio. Nada vira encomenda sozinho: ela confere e decide.
  * Aceito ou recusado, o pedido só sai daqui depois que a cliente é avisada.
  */
-export default function RequestsPanel({ order_requests, orders, readOnly, onAccept, onAnswer, clients = [], onDirect, showsPrices }) {
+export default function RequestsPanel({ order_requests, orders, readOnly, onAccept, onAnswer, clients = [], onDirect, settings, menuLink }) {
   const [refusing, setRefusing] = useState(null); // { id, text }
   const [accepting, setAccepting] = useState('');
   const list = openRequests(order_requests, orders);
   const untold = untoldRequests(order_requests, orders);
   if (!list.length && !untold.length) return null;
-  /** Preços e taxa conhecidos, e a cliente já viu os preços: um toque confirma a encomenda e abre o WhatsApp com o aviso. */
+  const payOf = (o) => { const pay = o && charge(o, settings, menuLink); return pay?.state === 'waiting' ? pay : null; };
+  /** Preços e taxa conhecidos e pagamento ligado: um toque aceita e abre o WhatsApp com o link para pagar. */
   const acceptButton = (r) => {
-    if (!showsPrices || !allPriced(r)) return null;
-    const link = whatsappLink(r.whatsapp, orderMessage(cleanOrder(acceptedOrder(r, clients)), r.name).text);
-    if (!link || readOnly || accepting) return <button className="btn small primary" disabled={readOnly || !!accepting} onClick={() => accept(r)}>{accepting === r.id ? 'Aceitando…' : 'Aceitar'}</button>;
+    if (!allPriced(r) || !settings?.active) return null;
+    const o = { ...cleanOrder(acceptedOrder(r, clients)), pay_until: payUntil() };
+    const pay = payOf(o);
+    const link = pay && whatsappLink(r.whatsapp, orderMessage(o, r.name, pay).text);
+    if (!link || readOnly || accepting) return pay && <button className="btn small primary" disabled={readOnly || !!accepting} onClick={() => accept(r)}>{accepting === r.id ? 'Aceitando…' : 'Aceitar'}</button>;
     return <a className="btn small primary" href={link} target="_blank" rel="noreferrer" onClick={() => accept(r)}>Aceitar e avisar no WhatsApp</a>;
   };
   const accept = (r) => { setTimeout(async () => { setAccepting(r.id); await onDirect(r); setAccepting(''); }); }; // depois do toque: o link precisa abrir antes de sair da tela
@@ -39,7 +43,7 @@ export default function RequestsPanel({ order_requests, orders, readOnly, onAcce
           <h2 className="section-title" id="untold-title">Falta avisar a cliente</h2>
           <div className="work-cards">
             {untold.map((r) => {
-              const link = whatsappLink(r.whatsapp, answerText(r, orders));
+              const link = whatsappLink(r.whatsapp, answerText(r, orders, payOf(orders.find((o) => o.id === r.id))));
               const no = r.status === 'recusado';
               return (
                 <article className="order-card request untold" key={r.id}>
