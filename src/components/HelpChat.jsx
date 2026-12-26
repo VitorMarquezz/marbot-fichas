@@ -6,7 +6,7 @@ import { TOPICS, plainAnswer, screenIn, topicFaq, topicOf } from '../lib/helpTop
 import { hello } from '../lib/shop.js';
 import AiConsent from './AiConsent.jsx';
 import HelpArt from './HelpArt.jsx';
-import { IconArrowRight, IconBag, IconBot, IconCake, IconCheck, IconCopy, IconGrid, IconSend, IconSheet, IconUsers, IconWallet, IconX } from './Icons.jsx';
+import { IconArrowRight, IconBag, IconBot, IconCake, IconCheck, IconCopy, IconDown, IconGrid, IconSend, IconSheet, IconUp, IconUsers, IconWallet, IconX } from './Icons.jsx';
 
 const ICONS = { orders: IconBag, recipes: IconSheet, money: IconWallet, menu: IconCake, account: IconUsers };
 const THIS_SCREEN = 'Preciso de ajuda com esta tela';
@@ -74,6 +74,7 @@ export default function HelpChat({ name, where, off, canOpen, onGo, onSignIn, on
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [mini, setMini] = useState(false); // só a barra do título, no computador; a conversa continua
   const box = useRef(null);
   const body = useRef(null);
   const field = useRef(null);
@@ -177,11 +178,12 @@ export default function HelpChat({ name, where, off, canOpen, onGo, onSignIn, on
   const label = contextLabel(where);
 
   return (
-    <aside className="help-chat" role="dialog" aria-label="Ajuda" ref={box} tabIndex={-1} onKeyDown={keys}>
+    <aside className={`help-chat ${mini ? 'mini' : ''}`} role="dialog" aria-label="Ajuda" ref={box} tabIndex={-1} onKeyDown={keys}>
       <header>
-        {topic && !intro ? <button className="icon-btn" onClick={() => setTopic('')} aria-label="Ver os assuntos" title="Ver os assuntos"><IconGrid /></button> : <span className="help-face"><IconBot width={20} height={20} /></span>}
+        {topic && !intro && !mini ? <button className="icon-btn" onClick={() => setTopic('')} aria-label="Ver os assuntos" title="Ver os assuntos"><IconGrid /></button> : <span className="help-face"><IconBot width={20} height={20} /></span>}
         <h2>Ajuda</h2>
-        {messages.length > 0 && <button className="btn text small" onClick={restart}>Começar de novo</button>}
+        {messages.length > 0 && !mini && <button className="btn text small" onClick={restart}>Começar de novo</button>}
+        <button className="icon-btn help-min" onClick={() => setMini(!mini)} aria-expanded={!mini} aria-label={mini ? 'Abrir a janela da ajuda' : 'Minimizar a ajuda'} title={mini ? 'Abrir' : 'Minimizar'}>{mini ? <IconUp /> : <IconDown />}</button>
         <button className="icon-btn" onClick={onClose} aria-label="Fechar ajuda"><IconX /></button>
       </header>
 
