@@ -438,7 +438,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
   const [removing, setRemoving] = useState(null);
   const [busy, setBusy] = useState(false);
 
-  const startEdit = (i) => { setEditing(i.row); setForm({ name: i.name, pack: String(i.pack), unit: i.unit || 'g', price: String(i.price).replace('.', ',') }); setRemoving(null); };
+  const startEdit = (i) => { setEditing(i.row); setForm({ name: i.name, pack: String(i.pack).replace('.', ','), unit: i.unit || 'g', price: String(i.price).replace('.', ',') }); setRemoving(null); };
   const valid = form.name.trim() && toNum(form.pack) > 0 && toNum(form.price) > 0;
   const dup = (name, row) => catalog.ingredients.some((i) => i.row !== row && norm(i.name) === norm(name));
 

@@ -6,7 +6,7 @@ import { BillsPanel } from './finance/Bills.jsx';
 import ChannelPanel from './finance/ChannelPanel.jsx';
 import ReportPanel from './finance/ReportPanel.jsx';
 import { CARD_BILL, ORDERS, active, categoryFor, categoryNames, groupsFor, missingCategories, newCategory } from '../lib/finance/base.js';
-import { linkChanges, unpaid } from '../lib/finance/bills.js';
+import { FEE_BILL, isFeeBill, linkChanges, restOf, unpaid } from '../lib/finance/bills.js';
 import { cardFee, fitsOrders, friendly, inOrderChanges, isCardBill, isInOrder, joinBank, namesFor, quickCategories, readable, shortBank, twinOf } from '../lib/finance/join.js';
 import { norm } from '../lib/match.js';
 import { balanceDays, keptOf100, lastMonths, longMonth, monthTips, outsideNotes, spendingShares } from '../lib/finance/insights.js';
@@ -57,6 +57,7 @@ export default function CashView(props) {
   useEffect(() => { if (focus) ask.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [focus]);
   // Na primeira vez, o app já deixa prontos os gastos mais comuns de uma confeitaria, sem perguntar nada.
   const started = useRef(false);
+  const feeIds = useRef({}); // código do gasto com taxa de cada depósito
   useEffect(() => {
     const org = organizations?.[0];
     if (!org || org.onboarded_at || readOnly || started.current) return;
@@ -162,15 +163,15 @@ export default function CashView(props) {
   async function answerFee(line, { item, fee }) {
     if (busy) return;
     setBusy(true);
-    const id = crypto.randomUUID();
+    const id = (feeIds.current[line.id] ||= crypto.randomUUID()); // tentar de novo, depois de uma queda, não cria outra
     try {
       const kinds = [ORDERS, 'Taxas de cartão e vale'].map((n) => categoryFor(n, categories));
       const missing = kinds.filter((k) => k.isNew).map((k) => k.category);
       if (missing.length) await onSaveMany('categories', missing);
-      await onSaveMany('bills', [{ id, kind: 'pagar', description: 'Taxa da maquininha', category: 'Taxas de cartão e vale', amount_cents: fee, due_date: line.date, paid_on: line.date, paid_cents: fee, line_id: line.id, note: item.description.slice(0, 200) }]);
+      await onSaveMany('bills', [{ id, kind: 'pagar', description: FEE_BILL, category: 'Taxas de cartão e vale', amount_cents: fee, due_date: line.date, paid_on: line.date, paid_cents: fee, line_id: line.id, note: item.description.slice(0, 200) }]);
       putLine(await store.patch('bank_lines', line.id, inOrderChanges(kinds[0].category.id)));
       setFocus(null); setError('');
-      setNote({ text: `Certo! Anotei ${money(fee / 100)} de taxa da maquininha.`, undo: { id: line.id, changes: { status: line.status, category_id: line.category_id }, back: () => onPatch('bills', id, { deleted_at: new Date().toISOString(), line_id: null }) } });
+      setNote({ text: `Certo! Anotei ${money(fee / 100)} de taxa da maquininha.`, undo: { id: line.id, changes: { status: line.status, category_id: line.category_id }, back: () => onPatch('bills', id, { deleted_at: new Date().toISOString(), line_id: null }).then(() => { delete feeIds.current[line.id]; }) } });
     } catch (e) { setError(e.message); }
     setBusy(false);
   }
@@ -182,10 +183,14 @@ export default function CashView(props) {
   /** Desfaz o pagamento; a linha do banco volta a ser perguntada. */
   async function undoPay(bill) {
     try {
-      await onPatch('bills', bill.id, unpaid);
+      const rest = restOf(bill, bills);
+      if (rest?.paid_on) throw new Error(`O resto desta conta (${money(rest.amount_cents / 100)}) já está marcado como pago. Desfaça primeiro o pagamento dele.`);
+      const gone = { deleted_at: new Date().toISOString() };
+      await onPatch('bills', bill.id, isFeeBill(bill) ? { ...gone, line_id: null } : unpaid);
+      if (rest) await onPatch('bills', rest.id, gone);
       const line = bill.line_id && bank.lines.find((l) => l.id === bill.line_id);
       if (bill.line_id) { const row = await store.patch('bank_lines', bill.line_id, { status: 'pendente', category_id: null }); if (line) putLine(row); }
-      setNote({ text: `${bill.description} voltou para as contas em aberto.` });
+      setNote({ text: isFeeBill(bill) ? 'Tirei a taxa. O depósito volta a ser perguntado.' : `${bill.description} voltou para as contas em aberto.` });
     } catch (e) { setError(e.message); }
   }
 

@@ -223,7 +223,14 @@ export function resolveDraft(a, answers, questions, catalog = []) {
       const ex = a.extra[Number(q.id.slice(2))];
       if (ex.ingIndex < 0) continue;
       const qty = ans.value === '__other__' ? toNum(ans.other) : ex.options[Number(ans.value)]?.qty;
-      if (Number.isFinite(qty) && qty > 0) ingredients[ex.ingIndex].qty = round(qty);
+      if (!(Number.isFinite(qty) && qty > 0)) continue;
+      const target = ingredients[ex.ingIndex];
+      const src = a.items[ex.ingIndex].src;
+      const toUnits = target.newIng ? target.newIng.unit === 'un.' : isUnitBased(catalog.find((x) => x.name === target.name));
+      // a resposta é o peso em gramas; o cadastro pode contar em unidades (240 g de suco → limões)
+      const fit = src?.unit === 'g' && toUnits ? fitUnit({ ...src, qty }, true, target.name) : null;
+      target.qty = fit ? fit.qty : round(qty);
+      if (fit) target.note = fit.note;
     }
   }
 

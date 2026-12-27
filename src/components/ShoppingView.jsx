@@ -66,7 +66,7 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
       {left.length > 0 && <NotDeducted orders={left} names={names} openOrder={openOrder} readOnly={readOnly} />}
       {tab === 'list' && kitchen && <ShoppingList {...{ orders, names, recipes, items, stock: now.items, shop, setShop, openOrder, readOnly }} from={today} />}
       {tab === 'stock' && stock && <StockPanel store={store} stock={stock} items={items} orders={orders} clients={clients} readOnly={readOnly} reload={loadStock}
-        forecast={stockForecast(orders, stock.items, recipes, items, today)} connected={!!kitchen} auto={operator || !orders.length || 'usage' in orders[0]} />}
+        forecast={stockForecast(orders, stock.items, recipes, items)} connected={!!kitchen} auto={operator || !orders.length || 'usage' in orders[0]} />}
       {reading && <ReceiptChat store={store} stock={now.items} items={items} reload={loadStock} onClose={() => setReading(false)} />}
     </div>
   );

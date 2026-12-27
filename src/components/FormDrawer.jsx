@@ -53,6 +53,14 @@ export default function FormDrawer({ title, children, onSave, onRemove, removeTe
     document.addEventListener('keydown', on);
     return () => document.removeEventListener('keydown', on);
   }, []);
+  // recarregar ou sair da página também perderia o que foi escrito: o navegador pergunta antes
+  const unsaved = keep && !!(dirty ?? touched);
+  useEffect(() => {
+    if (!unsaved) return undefined;
+    const ask = (e) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', ask);
+    return () => window.removeEventListener('beforeunload', ask);
+  }, [unsaved]);
   const edited = () => { setTouched(true); setError(''); }; // corrigiu alguma coisa: o erro antigo sai da tela
 
   async function run(fn) {

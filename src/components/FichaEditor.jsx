@@ -5,7 +5,7 @@ import { toNum } from '../lib/number.js';
 import Combo from './Combo.jsx';
 import { IconPlus, IconTrash } from './Icons.jsx';
 
-const toRow = (l) => ({ type: l.type || 'item', qty: l.qty ?? '', name: l.name });
+const toRow = (l) => ({ type: l.type || 'item', qty: typeof l.qty === 'number' ? String(l.qty).replace('.', ',') : l.qty ?? '', name: l.name });
 
 /** Edição de uma ficha já gravada: nome, rendimento, ingredientes (com subtítulos) e embalagens. */
 export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
@@ -42,7 +42,10 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
 
   const badIng = ings.filter((x) => x.type === 'item' && x.name.trim() && !ingNames.has(x.name.trim())).length;
   const badPack = packs.filter((x) => x.type === 'item' && x.name.trim() && !packNames.has(x.name.trim())).length;
-  const valid = name.trim() && y > 0 && items(ings).length > 0 && !badIng && !badPack;
+  const all = [...items(ings), ...items(packs)];
+  const negative = all.some((x) => x.qty < 0);
+  const free = all.filter((x) => x.qty === 0).length;
+  const valid = !negative && name.trim() && y > 0 && items(ings).length > 0 && !badIng && !badPack;
 
   async function save() {
     setBusy(true);
@@ -138,6 +141,8 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
       </div>
 
       {(badIng > 0 || badPack > 0) && <p className="warn-text small">Use nomes cadastrados em Ingredientes (a lista aparece ao digitar).</p>}
+      {negative && <p className="warn-text small">A quantidade não pode ser negativa.</p>}
+      {!negative && free > 0 && <p className="warn-text small">{free === 1 ? '1 item está sem quantidade e não entra' : `${free} itens estão sem quantidade e não entram`} no custo.</p>}
       {err && <p className="warn-text small" role="alert">{err}</p>}
       <div className="fe-actions">
         <button className="btn small ghost" onClick={onCancel} disabled={busy}>Cancelar</button>

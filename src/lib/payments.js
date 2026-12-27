@@ -53,6 +53,7 @@ export const connectFail = (code) => CONNECT[code] || 'Não consegui conectar ao
 const NOTE = {
   atrasado: 'O pagamento caiu depois do prazo. A encomenda foi confirmada: veja se ainda dá para fazer.',
   cancelada: 'A encomenda já estava cancelada. Combine a devolução.',
+  maior: 'O preço tinha baixado depois que a cliente abriu o link. A encomenda está paga, e sobrou dinheiro: combine a devolução da diferença.',
   repetido: 'Foi pago a mais, e esse valor não entrou na encomenda. Combine a devolução.',
   menor: 'O valor foi menor que o combinado. A encomenda ainda espera a sua confirmação.',
 };

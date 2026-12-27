@@ -146,11 +146,20 @@ export function mappingProblem(m) {
   return '';
 }
 
-/** Aplica as colunas escolhidas. @returns {{ rows, ignored, balance }} */
+/** Extrato de um dia só, do mais novo para o mais antigo: o saldo de cada linha é o da linha de baixo mais o valor dela. */
+function fallsBack(rows) {
+  const pairs = rows.slice(1).map((r, i) => [rows[i], r]).filter(([a, b]) => a.balance !== null && b.balance !== null);
+  const closes = (from, to) => to.balance - from.balance === to.cents;
+  const up = pairs.filter(([a, b]) => closes(b, a)).length;
+  return up > pairs.filter(([a, b]) => closes(a, b)).length;
+}
+
+/** Aplica as colunas escolhidas. `unread` = linhas com cara de movimentação que não deu para ler. @returns {{ rows, ignored, unread, balance }} */
 export function applyMapping(cells, m) {
   const at = (r, i) => (i >= 0 ? r[i] ?? '' : '');
   const rows = [];
   let ignored = 0;
+  let unread = 0;
   for (const r of cells) {
     const date = parseDay(at(r, m.date));
     const description = at(r, m.description).replace(/\s+/g, ' ') || 'Sem descrição';
@@ -164,13 +173,18 @@ export function applyMapping(cells, m) {
       const debit = parseCents(at(r, m.debit));
       if (credit !== null || debit !== null) cents = Math.abs(credit || 0) - Math.abs(debit || 0);
     }
-    if (!date || !cents || isBalanceLine(description)) { ignored++; continue; }
+    if (!date || !cents || isBalanceLine(description)) {
+      ignored++;
+      const written = [m.amount, m.credit, m.debit].some((i) => /[1-9]/.test(at(r, i)));
+      if (written && /\d/.test(at(r, m.date)) && !isBalanceLine(description) && (!date || cents === null)) unread++;
+      continue;
+    }
     rows.push({ date, description, cents: m.invert ? -cents : cents, fitid: at(r, m.id) || null, balance: parseCents(at(r, m.balance)) });
   }
   // o saldo final é o da última linha do dia mais novo; há banco que lista do mais novo para o mais antigo
-  const newestFirst = rows.length > 1 && rows[0].date > rows.at(-1).date;
+  const newestFirst = rows.length > 1 && (rows[0].date === rows.at(-1).date ? fallsBack(rows) : rows[0].date > rows.at(-1).date);
   const last = (newestFirst ? rows : [...rows].reverse()).find((r) => r.balance !== null);
-  return { rows: rows.map(({ balance, ...r }) => r), ignored, balance: last ? { cents: last.balance, date: last.date } : null };
+  return { rows: rows.map(({ balance, ...r }) => r), ignored, unread, balance: last ? { cents: last.balance, date: last.date } : null };
 }
 
 // ---------- repetidos ----------

@@ -1,5 +1,5 @@
 // Financeiro do Forná: recebimentos das encomendas + lançamentos feitos à mão (sem tela e sem banco).
-import { CANCELED, orderTotal, receivedOn } from './crm.js';
+import { CANCELED, dateProblem, orderTotal, receivedOn } from './crm.js';
 import { billsFlow } from './finance/bills.js';
 import { toNum } from './number.js';
 
@@ -52,5 +52,5 @@ export function entryProblem(e) {
   if (!(e.amount > 0)) return 'Escreva o valor.';
   if (!e.description) return 'Escolha o que foi.';
   if (!e.date) return 'Escolha a data.';
-  return '';
+  return dateProblem(e.date);
 }

@@ -6,7 +6,7 @@ export const FAQ = [
   ['Como faço um orçamento?', 'Toque em «Novo orçamento», na tela «Início» ou «Encomendas». Escolha o cliente, a data, os produtos e o preço. Em «O cliente já aprovou?», deixe «Ainda não» enquanto espera a resposta.'],
   ['O cliente aprovou. E agora?', 'Em «Encomendas», abra «Orçamentos» e toque em «Cliente aprovou». O orçamento vira encomenda, entra na agenda e deixa anotar o sinal.'],
   ['Como anoto que o cliente pagou?', 'O sinal fica no campo «Sinal pago», dentro da encomenda. O restante, no botão «Recebi o saldo». Os dois aparecem sozinhos em «Dinheiro».'],
-  ['O cliente desistiu. O que faço?', 'Na encomenda, toque em «Cancelar encomenda». Se ele já pagou alguma coisa, o app pergunta se você vai devolver. Ela fica em «Ver canceladas», no fim da tela.'],
+  ['Como cancelo uma encomenda?', 'Se o cliente desistiu, abra a encomenda e toque em «Cancelar encomenda». Se ele já pagou alguma coisa, o app pergunta se você vai devolver. Ela fica em «Ver canceladas», no fim da tela.'],
   ['Excluí um cliente ou uma encomenda sem querer', 'Abra «Meus dados», no menu, e toque em «Recuperar» ao lado do que foi excluído. A encomenda volta com o cliente e com os valores.'],
   ['Como guardo uma cópia de tudo?', 'Abra «Meus dados», no menu. Dá para baixar tabelas que abrem no Excel ou «Tudo num arquivo só». As receitas não vão junto: elas já ficam na sua planilha do Google.'],
   ['Como calculo o preço de um doce?', 'Em «Minhas receitas», toque em «Nova receita aqui», cole a receita e responda às perguntas. O app soma ingredientes, embalagem e custo fixo e mostra o preço por unidade. A margem é mudada em «Como calculo o preço».'],

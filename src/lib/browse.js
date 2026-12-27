@@ -96,7 +96,7 @@ export function parseFichas(rows) {
       const list = inPack ? packaging : ingredients;
       // subtítulo dentro da ficha ("Massa Sablée", "Ganache"…): texto em B, nada em C
       if (!c) {
-        if (txt(b) && num(b) == null) list.push({ type: 'section', name: txt(b), row: r + 1 });
+        if (/\p{L}/u.test(txt(b))) list.push({ type: 'section', name: txt(b), row: r + 1 });
         continue;
       }
       // observação: texto em C sem medida em B

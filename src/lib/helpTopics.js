@@ -5,7 +5,7 @@ import { FAQ } from './faq.js';
 /** `screens`: telas em que o assunto aparece marcado. `asks`: começo das perguntas de faq.js que entram nele. */
 export const TOPICS = [
   { id: 'orders', title: 'Encomendas', about: 'Orçamento, sinal, entrega e cancelamento.', screens: ['agenda', 'orders', 'clients'],
-    asks: ['Como faço um orçamento', 'O cliente aprovou', 'Como anoto que o cliente pagou', 'O cliente desistiu', 'Excluí um cliente'] },
+    asks: ['Como faço um orçamento', 'O cliente aprovou', 'Como anoto que o cliente pagou', 'Como cancelo uma encomenda', 'Excluí um cliente'] },
   { id: 'recipes', title: 'Receitas e preço', about: 'Custo, preço, ingredientes e compras.', screens: ['sheet', 'ingredients', 'params', 'new', 'shopping'],
     asks: ['Como calculo o preço', 'Trabalho em casa', 'O preço de um ingrediente', 'O preço da receita', 'Como faço a lista de compras', 'O app pede para conectar'] },
   { id: 'money', title: 'Dinheiro', about: 'O que entrou, o que saiu e as contas para pagar.', screens: ['finance'],

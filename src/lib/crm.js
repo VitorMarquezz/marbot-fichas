@@ -50,6 +50,11 @@ const pad = (n) => String(n).padStart(2, '0');
 export const isoDate = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const parseDate = (iso) => { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d); };
 export const addDays = (iso, n) => { const d = parseDate(iso); return isoDate(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)); };
+/** Data escrita pela metade ("26" no lugar de 2026) ou longe demais. '' = tudo certo. */
+export function dateProblem(iso, today = isoDate()) {
+  const year = Number(String(iso).split('-')[0]);
+  return year >= 2000 && year <= Number(today.slice(0, 4)) + 10 ? '' : `Confira o ano da data: está ${year || 'em branco'}.`;
+}
 export const dateBr = (iso) => (iso ? iso.split('-').reverse().join('/') : '');
 export const shiftMonth = (ym, n) => { const [y, m] = ym.split('-').map(Number); return isoDate(new Date(y, m - 1 + n, 1)).slice(0, 7); };
 
@@ -272,6 +277,7 @@ export const changedFields = (before, now) => Object.fromEntries(Object.entries(
 
 export function orderProblem(o) {
   if (!o.due_date) return 'Escolha a data em “Para quando é?”.';
+  if (dateProblem(o.due_date)) return dateProblem(o.due_date);
   if (!o.items.length) return 'Coloque pelo menos um produto.';
   if (o.items.some((i) => !(i.qty > 0))) return 'A quantidade de cada produto precisa ser maior que zero.';
   if (o.items.some((i) => i.price < 0) || o.delivery_fee < 0 || o.deposit < 0) return 'Os valores não podem ser negativos.';
@@ -293,6 +299,7 @@ export function cancelChanges(o, giveBack, refundOn, today = isoDate()) {
   if (received > 0 && giveBack == null) throw new Error('Diga se você vai devolver o dinheiro.');
   const refund = giveBack ? received : 0;
   if (refund > 0 && !refundOn) throw new Error('Escolha o dia da devolução.');
+  if (refund > 0 && dateProblem(refundOn)) throw new Error(dateProblem(refundOn));
   return { status: CANCELED.id, canceled_on: today, refund, refund_on: refund > 0 ? refundOn : null };
 }
 /** Etapas para onde uma cancelada pode voltar. O banco não guarda a de antes, então a pessoa confirma; a primeira é a mais provável. */

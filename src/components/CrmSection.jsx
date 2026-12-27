@@ -40,6 +40,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const [stock, setStock] = useState([]); // o que ela acompanha, para avisar quando falta
   const [shop, setShop] = useState({ days: 7, edits: {}, extras: [] }); // lista de compras em andamento: não se perde ao trocar de tela
   const loadedAt = useRef(0);
+  const loaded = useRef(null); // o que veio da última leitura, que já foi guardado no aparelho
   const writes = useRef(0); // uma leitura iniciada antes de uma gravação não pode apagar o resultado dela
 
   const load = useCallback(async () => {
@@ -47,7 +48,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     loadedAt.current = Date.now();
     try {
       const fresh = await store.load();
-      if (started === writes.current) setData(fresh);
+      if (started === writes.current) { loaded.current = fresh; setData(fresh); }
       setError('');
     } catch (e) {
       setError(e.message);
@@ -56,6 +57,8 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   }, [store, onUse]);
 
   useEffect(() => { load(); }, [load]);
+  // a cópia do aparelho acompanha o que foi salvo: sem isso, sem internet, uma encomenda cancelada voltaria como confirmada
+  useEffect(() => { if (data && data !== loaded.current && !store.demo && !readOnly) store.remember(data); }, [data, store, readOnly]);
   useEffect(() => { if (data) onShopName(shopName(data)); }, [data, onShopName]); // a ajuda, fora daqui, também cumprimenta pelo nome
   useEffect(() => {
     // o que foi mudado no celular aparece ao voltar para esta janela
@@ -159,9 +162,11 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
 
   const patchOrder = (id, changes) => attempt(async () => {
     const before = data.orders.find((o) => o.id === id);
-    await patch('orders', id, changes);
+    // compara antes de gravar: a encomenda pode ter mudado em outro aparelho ou pelo pagamento do link
+    const step = async (was, next) => { const r = await store.change('orders', was, next).catch((e) => { if (e.changed) load(); throw e; }); put('orders', r); return r; };
+    const now = await step(before, changes);
     const text = changeNote(changes);
-    setDone(text && before ? { text, undo: () => patch('orders', id, undoChanges(before, changes)) } : null);
+    setDone(text ? { text, undo: () => step(now, undoChanges(before, changes)) } : null);
   });
   const undo = () => { const back = done.undo; setDone(null); attempt(back); };
   useEffect(() => {
@@ -180,7 +185,8 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     if (!listens) return undefined;
     const t = setInterval(() => {
       if (document.visibilityState !== 'visible') return;
-      store.requests().then((order_requests) => setData((d) => ({ ...d, order_requests }))).catch(() => { /* fica para a próxima */ });
+      const started = writes.current;
+      store.requests().then((order_requests) => { if (started === writes.current) setData((d) => ({ ...d, order_requests })); }).catch(() => { /* fica para a próxima */ });
     }, 120_000);
     return () => clearInterval(t);
   }, [listens, store]);
@@ -213,33 +219,54 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const answerRequest = (id, changes) => attempt(async () => {
     const row = data.order_requests.find((r) => r.id === id);
     const known = 'told_at' in row ? changes : { status: changes.status };
-    await store.answerRequest(id, known);
+    await store.answerRequest(id, known).catch((e) => { if (e.changed) load(); throw e; });
+    writes.current++;
     setData((d) => ({ ...d, order_requests: d.order_requests.map((r) => (r.id === id ? { ...r, ...known } : r)) }));
   });
   const tellPaid = (id) => attempt(async () => {
     await store.payTold(id);
+    writes.current++;
     setData((d) => ({ ...d, payments: d.payments.map((p) => (p.order_id === id ? { ...p, told_at: p.told_at || new Date().toISOString() } : p)) }));
   });
+  const reread = (e) => { if (e.changed) load(); throw e; };
+  const TAKEN = 'Este pedido já virou encomenda, talvez em outro aparelho. Nada foi mudado: feche sem salvar e abra a encomenda.';
+  /** Grava a encomenda de um pedido sem passar por cima da que outro aparelho já criou. */
+  const fromRequest = async (row) => {
+    const r = await store.acceptOrder(row).catch(reread);
+    put('orders', r.row);
+    return r;
+  };
   /** Orçamento que nasceu de um pedido: salvo, o pedido sai dos novos e passa para “Falta avisar”. */
   const saveOrder = async (table, row, opts) => {
     // com o pagamento pelo link ligado, o orçamento de um pedido já sai cobrando
     const ask = table === 'orders' && drawer.row.request && row.status === 'orcamento' && charge(row, data.pay_settings, menuLink);
-    const r = await save(table, ask ? { ...row, pay_until: payUntil() } : row, opts);
-    if (table === 'orders' && drawer.row.request) {
-      answerRequest(drawer.row.request, { status: 'aceito' });
-    }
+    const { request } = drawer.row;
+    if (request && table === 'clients' && await store.requestOrder(request).catch(reread)) { load(); throw new Error(TAKEN); } // antes de criar o cliente
+    if (table !== 'orders' || !request) return save(table, row, opts);
+    const { row: r, added } = await fromRequest(ask ? { ...row, pay_until: payUntil() } : row);
+    // tentou de novo depois de uma queda: a primeira vez já tinha gravado isto mesmo
+    if (!added && Object.keys(changedFields(r, row)).some((k) => k !== 'pay_until')) { answerRequest(request, { status: 'aceito' }); throw new Error(TAKEN); }
+    setDone({ text: savedNote(null, r) });
+    answerRequest(request, { status: 'aceito' });
     return r;
   };
 
   /** Aceitar direto, quando os preços e a taxa já são conhecidos: vira orçamento esperando o pagamento ou, sem o pagamento pelo link, encomenda confirmada. */
   const acceptRequest = (r) => attempt(async () => {
+    const old = await store.requestOrder(r.id).catch(reread);
+    if (old) {
+      put('orders', old);
+      setDone({ text: `O pedido de ${r.name} já tinha sido aceito. A encomenda ficou como estava.` });
+      await answerRequest(r.id, { status: 'aceito' });
+      return;
+    }
     const ask = !!charge(cleanOrder(acceptedOrder(r, data.clients, true)), data.pay_settings, menuLink);
     const o = acceptedOrder(r, data.clients, ask);
     const recipes = await Promise.resolve(loadRecipes?.()).catch(() => null) || [];
     o.items = o.items.map((i) => { const recipe = suggestRecipe(i.name, data.orders, recipes); return recipe ? { ...i, recipe } : i; });
     const client_id = o.client_id || (await save('clients', { id: crypto.randomUUID(), name: r.name, whatsapp: r.whatsapp, address: r.delivery ? o.address : '', birth_day: null, birth_month: null, allergies: '', preferences: '' })).id;
-    await save('orders', { ...cleanOrder(o), client_id, ...(ask && { pay_until: payUntil() }) });
-    setDone({ text: `Pedido de ${r.name} aceito. Está em ${ask ? 'Orçamentos, esperando o pagamento' : 'Confirmadas'}.` });
+    const { added } = await fromRequest({ ...cleanOrder(o), client_id, ...(ask && { pay_until: payUntil() }) });
+    setDone({ text: !added ? `O pedido de ${r.name} já tinha sido aceito. A encomenda ficou como estava.` : `Pedido de ${r.name} aceito. Está em ${ask ? 'Orçamentos, esperando o pagamento' : 'Confirmadas'}.` });
     await answerRequest(r.id, { status: 'aceito' });
   });
 

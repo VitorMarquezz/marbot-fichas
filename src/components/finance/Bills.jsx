@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { money } from '../../lib/costs.js';
-import { addDays, dateBr, isoDate, orderBalance } from '../../lib/crm.js';
+import { addDays, dateBr, dateProblem, isoDate, orderBalance } from '../../lib/crm.js';
 import { CARD_BILL, categoryNames, centsToInput, toCents } from '../../lib/finance/base.js';
-import { REPEATS, billAlerts, billProblem, billRows, dueText, laterOnes, openBills, outlook, payBill, splitCents } from '../../lib/finance/bills.js';
+import { REPEATS, billAlerts, billProblem, billRows, dueText, laterOnes, openBills, outlook, payBill, splitCents, stepDate, stopSeries } from '../../lib/finance/bills.js';
 import { invoiceBills, invoiceThere, parseInvoice, priceRises } from '../../lib/finance/invoice.js';
 import { friendly, namesFor, quickCategories } from '../../lib/finance/join.js';
 import { decode } from '../../lib/finance/statement.js';
@@ -86,9 +86,11 @@ export function BillForm({ row, bills, cash_entries: entries, categories, store,
   const pay = row.kind !== 'receber';
   const [ids] = useState(() => newIds(120));
   const [f, setF] = useState(() => ({
-    kind: row.kind || 'pagar', description: row.description || '', category: row.category || '', amount: centsToInput(row.amount_cents), due_date: row.due_date || isoDate(),
+    kind: row.kind || 'pagar', description: row.description || '', category: row.category || '', amount: centsToInput(row.paid_on ? row.paid_cents : row.amount_cents), due_date: row.due_date || isoDate(),
     repeat: row.repeat || '', estimated: !!row.estimated, times: '2', note: row.note || '', photo: row.photo || '',
   }));
+  const [typed] = useState(f.amount);
+  const paid = !!row.paid_on; // já paga: o valor que conta em Dinheiro é o que saiu
   const [every, setEvery] = useState(false); // mudar também as próximas
   const [blob, setBlob] = useState(null);
   const set = (patch) => setF((old) => ({ ...old, ...patch }));
@@ -107,28 +109,36 @@ export function BillForm({ row, bills, cash_entries: entries, categories, store,
     try {
       if (isNew) await onSaveMany('bills', billRows({ ...f, photo }, ids).map((b, i) => (i ? { ...b, photo: '' } : b)));
       else {
-        const same = { description: f.description.trim(), category: f.category, amount_cents: toCents(f.amount) };
-        const changes = { ...same, id: row.id, due_date: f.due_date, note: f.note.trim(), photo, estimated: !!f.repeat && f.estimated, repeat: f.repeat, ...(f.repeat && !row.series_id && { series_id: ids[0], series_no: 1 }) };
+        const same = { description: f.description.trim(), category: f.category };
+        const cents = f.amount !== typed ? toCents(f.amount) : null; // null = não mexeu no valor
+        const changes = { ...same, ...(cents && { [paid ? 'paid_cents' : 'amount_cents']: cents }), id: row.id, due_date: f.due_date, note: f.note.trim(), photo, estimated: !!f.repeat && f.estimated, repeat: f.repeat, ...(f.repeat && (!row.series_id || !row.repeat) && { series_id: ids[0], series_no: 1 }) };
         await onSave('bills', changes, { was: row });
-        const mine = bills.filter((b) => b.series_id && b.series_id === row.series_id && b.id !== row.id && !b.deleted_at);
-        if (row.repeat && !f.repeat) { // parou de repetir: as próximas saem
-          for (const b of later) await onArchive('bills', b.id);
-          for (const b of mine.filter((x) => x.repeat && !later.includes(x))) await onPatch('bills', b.id, { repeat: '' });
-        } else if (every) for (const b of later) await onPatch('bills', b.id, { ...same, ...(b.series_of ? { amount_cents: same.amount_cents } : { estimated: changes.estimated }) });
+        if (row.repeat && !f.repeat) await stop(); // parou de repetir: as próximas saem
+        else if (every) {
+          const moved = f.due_date !== row.due_date;
+          for (const b of later) {
+            await onPatch('bills', b.id, {
+              ...same, ...(cents && { amount_cents: cents }), ...(!b.series_of && { estimated: changes.estimated }),
+              ...(moved && { due_date: stepDate(f.due_date, b.series_of ? 'mes' : b.repeat || f.repeat, b.series_no - row.series_no) }),
+            });
+          }
+        }
       }
     } catch (e) { if (blob) store.removePhoto(photo, 'notas'); throw e; }
     if (row.photo && row.photo !== photo) store.removePhoto(row.photo, 'notas');
   }
+  async function stop() { for (const { id, changes } of stopSeries(row, bills)) await onPatch('bills', id, changes); }
   async function removeIt() {
-    if (every) for (const b of later) await onArchive('bills', b.id);
-    if (every && row.repeat) await onPatch('bills', row.id, { repeat: '' });
+    const ends = every || !later.length; // sem próximas, excluir também encerra a repetição
+    if (ends) await stop();
+    if (ends && row.repeat) await onPatch('bills', row.id, { repeat: '' });
     await onArchive('bills', row.id);
   }
   const choices = isNew ? REPEATS : REPEATS.filter(([k]) => k !== 'parcelas');
   const parts = parcel && toCents(f.amount) > 0 && f.times >= 2 && f.times <= 120 ? splitCents(toCents(f.amount), Math.floor(f.times)) : null;
   return (
     <FormDrawer title={isNew ? (pay ? 'Nova conta a pagar' : 'Novo valor a receber') : pay ? 'Conta a pagar' : 'Valor a receber'} onSave={save} onClose={onClose} onRemove={isNew ? null : removeIt} removeText={every ? 'Excluir esta e as próximas?' : row.repeat && !later.length ? 'Excluir? Esta conta para de se repetir.' : 'Excluir só esta?'}>
-      <label className="field"><span>{parcel ? 'Valor total' : 'Valor'}</span><input inputMode="decimal" placeholder="0,00" value={f.amount} onChange={(e) => set({ amount: e.target.value })} autoFocus={isNew} /></label>
+      <label className="field"><span>{parcel ? 'Valor total' : paid ? (pay ? 'Quanto pagou' : 'Quanto recebeu') : 'Valor'}</span><input inputMode="decimal" placeholder="0,00" value={f.amount} disabled={!!row.line_id} onChange={(e) => set({ amount: e.target.value })} autoFocus={isNew} />{row.line_id && <small>É o valor que aparece no banco.</small>}</label>
       <label className="field"><span>O que é</span><input value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder={pay ? 'Ex.: Aluguel, conta de luz' : 'Ex.: Festa da escola'} maxLength={120} autoComplete="off" />{pay && <small>Se for um lugar, escreva o nome como aparece no banco. Assim o app reconhece o pagamento.</small>}</label>
       <div className="field"><span>Tipo</span>
         <div className="picks">
@@ -163,6 +173,7 @@ export function PayForm({ row, onPatch, onSaveMany, onClose }) {
   async function save() {
     if (!(cents > 0)) throw new Error('Escreva o valor.');
     if (!f.date) throw new Error('Escolha a data.');
+    if (dateProblem(f.date)) throw new Error(dateProblem(f.date));
     if (f.date > isoDate()) throw new Error('A data ainda não chegou. Marque quando o dinheiro sair ou entrar.');
     const { changes, extra } = payBill(row, { ...f, rest: less && f.rest }, restId);
     if (extra) await onSaveMany('bills', [extra]); // primeiro o que falta: se a conexão cair no meio, nada some

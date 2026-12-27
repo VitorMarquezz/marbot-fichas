@@ -101,7 +101,7 @@ test('quais encomendas precisam da conta: as prontas de antes da 024 ficam como 
 
 test('previsto fica separado do que tem agora', () => {
   const orders = [order('a', today, 'pronta', [bolo]), order('b', '2026-12-28', 'confirmada', [bolo])];
-  const of = (x) => stockForecast(orders, [stockItem(x)], recipes, items, today)[0];
+  const of = (x) => stockForecast(orders, [stockItem(x)], recipes, items)[0];
   const s = of({ balance: 900 });
   assert.deepEqual([s.balance, s.planned, s.after, s.low], [900, 600, 300, '']);
   assert.equal(of({ balance: 900, min_qty: 400 }).low, 'soon');
