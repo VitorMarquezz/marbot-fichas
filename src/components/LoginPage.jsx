@@ -9,7 +9,7 @@ export default function LoginPage(props) {
   return <main className="login-page"><LoginCard {...props} /></main>;
 }
 
-/** Uma opção só, que entra na conta ou cria uma no primeiro acesso. */
+/** Entrar na conta. Criar uma começa pela escolha do plano (Signup.jsx). */
 export function LoginCard({ title = 'Entre no Forná', notice, onEnter, onEntered, onDemo }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(notice || linkError);
@@ -43,7 +43,7 @@ export function LoginCard({ title = 'Entre no Forná', notice, onEnter, onEntere
           ) : (
             <button className="btn login-google" disabled={busy} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
           )}
-          <p className="muted small">Primeira vez aqui? A sua conta é criada na hora. Já tem conta? O botão é o mesmo. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
+          <p className="muted small">Use a mesma conta Google de sempre. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
         </>
       ) : (
         <>
@@ -51,6 +51,7 @@ export function LoginCard({ title = 'Entre no Forná', notice, onEnter, onEntere
           <p className="muted">O passo a passo está no LEIAME, em “Contas, clientes e encomendas”. Enquanto isso, dá para ver o app com dados de exemplo.</p>
         </>
       )}
+      <p className="login-new">Ainda não tem conta? <a href="#planos">Escolha um plano</a></p>
       <button className="btn text login-demo" disabled={busy} onClick={onDemo}>Só quero ver um exemplo, sem conta</button>
     </section>
   );

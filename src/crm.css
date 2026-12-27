@@ -11,6 +11,7 @@
 .login-wait { display: grid; gap: 12px; }
 .login-demo { justify-self: center; }
 .btn.text.login-demo { color: var(--ink-2); }
+.login-new a { color: var(--brand); font-weight: 600; }
 
 /* ---------- avisos ---------- */
 .allergy { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--bad-soft); color: #8a1733; overflow-wrap: anywhere; }
