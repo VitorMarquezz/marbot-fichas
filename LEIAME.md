@@ -308,6 +308,8 @@ A cliente abre o link, vê fotos e preços e toca em **Fazer encomenda**. Esse b
 
 **Prazo de cada produto** (em **Cardápio**, no lápis do produto): mesmo dia, dias de antecedência ou o prazo geral. Vale o maior prazo do pedido. Precisa da migração `027_prazo_por_produto.sql`.
 
+**Limite contra pedido falso:** em 24 horas, cada confeitaria recebe até 5 pedidos do mesmo telefone e 10 do mesmo endereço de internet. Com 60 pedidos sem resposta, cada endereço ainda manda 2, até o máximo de 300. Responder aos pedidos libera a fila. Precisa da migração `032_limite_de_pedidos.sql`.
+
 **Taxa de entrega** (em **Cardápio**, **Mudar a taxa**): a combinar, fixa ou por bairro. Precisa da migração `025_taxa_de_entrega.sql`.
 
 **Pagamento pelo link** (em **Cardápio**, **Conectar Mercado Pago**): Pix ou cartão, direto na conta da confeitaria. Com ele ligado, **Aceitar e avisar no WhatsApp** já manda o link para pagar; pagou, a encomenda se confirma e o valor entra em **Dinheiro**. Precisa da migração `026_pagamento.sql` e da função `pagamento` (`supabase/functions/pagamento/index.ts`), publicada com **Verify JWT with legacy secret** desligado. Uma vez só, quem cuida do app cria uma aplicação no [Mercado Pago Developers](https://www.mercadopago.com.br/developers/panel/app), de Checkout Pro com a API de Orders, com o endereço de volta `https://SEU-PROJETO.supabase.co/functions/v1/pagamento`, o PKCE ligado e, em Webhooks, o mesmo endereço com `?aviso=1` no fim e o evento **Order**, e guarda em Edge Functions → Secrets: `MP_CLIENT_ID`, `MP_CLIENT_SECRET` e `MP_TOKEN_KEY` (32 bytes sorteados, em base64). A função confere cada pagamento no Mercado Pago antes de confirmar.

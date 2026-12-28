@@ -198,12 +198,36 @@ test('notinha: só a foto vai para a IA, foto ruim não gasta a do dia, e linha 
 });
 
 test('contatos e documentos são retirados antes de enviar; quantidades de receita não', () => {
-  const gone = 'Fale com ana@exemplo.com, (31) 98765-4321, 31987654321, +55 31 98765 4321, 98765-4321, 123.456.789-09, 12.345.678/0001-90 ou https://x.co/a?b=1';
+  const gone = 'Fale com ana@exemplo.com, (31) 98765-4321, 31987654321, +55 31 98765 4321, 98765-4321, 31.98765.4321, (031) 98765-4321, 98765 4321, 987654321, 123.456.789-09, 12.345.678/0001-90 ou https://x.co/a?b=1';
   assert.doesNotMatch(scrub(gone), /\d{3}|@|x\.co/);
-  for (const keep of ['395 g de leite condensado', '1000 g de farinha e 2000 ml de leite', 'forno a 180 graus por 35-40 minutos', 'R$ 1.250,00', '2 ovos (100 g)']) assert.equal(scrub(keep), keep);
+  for (const keep of ['395 g de leite condensado', '1000 g de farinha e 2000 ml de leite', 'forno a 180 graus por 35-40 minutos', 'R$ 1.250,00', '2 ovos (100 g)', '1000 1500 2000 g', '28/12/2026 às 14:30', '90 g e 9000 g']) assert.equal(scrub(keep), keep);
   assert.equal(recipeBody({ idea: 'bolo ana@exemplo.com' }).idea, 'bolo (retirado)');
   assert.equal(recipeBody({ idea: 'bolo', units: 'vinte' }).units, 0);
   assert.equal('draft' in recipeBody({ idea: 'bolo', draft: DRAFT }), false);
+});
+
+test('a função limpa de novo o que recebe: quem chama sem passar pela tela também não manda contato para a IA', async () => {
+  const secret = 'Beatriz, bia@exemplo.com, (31) 98765-4321, 31.98765.4321, CPF 123.456.789-09, https://x.co/bia';
+  const leaked = /bia@|98765|4321|456\.789|x\.co/;
+  for (const body of [
+    { action: 'help', messages: [{ from: 'me', text: secret }, { from: 'ai', text: secret }, { from: 'me', text: `Como cadastro ${secret}?` }], screen: 'new', problem: secret },
+    { action: 'recipe', idea: secret, ingredients: secret, draft: secret, change: secret },
+    { action: 'day', facts: secret },
+  ]) {
+    const r = await call(body, { ai: () => says(DRAFT) });
+    assert.equal(r.sent.length, 1, body.action);
+    assert.doesNotMatch(r.sent[0][1].body, leaked, body.action);
+    assert.match(r.sent[0][1].body, /\(retirado\)/, body.action);
+  }
+  // telefone bem no corte da mensagem antiga: não sobra um pedaço
+  const [, cut] = fn.helpMessages({ messages: [{ from: 'me', text: `${'x'.repeat(MAX.turn - 9)} 31987654321` }, { from: 'me', text: 'oi' }] });
+  assert.doesNotMatch(cut.content, /\d/);
+  // o e-mail do Forná, que a própria Ajuda ensina, continua na conversa
+  assert.equal(scrub('Escreva para forna.app@gmail.com.'), 'Escreva para forna.app@gmail.com.');
+  assert.equal(scrub('xforna.app@gmail.com'), '(retirado)');
+  // as três cópias da limpeza são a mesma
+  const of = (path) => fs.readFileSync(new URL(path, import.meta.url), 'utf8').match(/const scrub = [\s\S]*?GONE\);(?=\r?\n\r?\n)/)[0].replaceAll('\r', '');
+  for (const path of ['../supabase/functions/assistente/index.ts', '../supabase/functions/agentes/index.ts']) assert.equal(of(path), of('../src/lib/assistant.js'), path);
 });
 
 test('o contexto é só a tela aberta; aviso de cliente, encomenda ou dinheiro nunca vai', () => {

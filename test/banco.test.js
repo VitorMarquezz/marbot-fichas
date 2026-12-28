@@ -738,6 +738,54 @@ test('022: pedido pelo cardápio: só com a opção ligada, preço do banco, sem
   assert.equal((await as(A, 'select * from order_requests')).length, 0);
 });
 
+test('032: robô que troca de telefone é barrado pelo endereço, e a cliente de verdade continua pedindo', async () => {
+  const as = await database();
+  await as(A, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-a', 'Doce A', '31900000000', true, true)");
+  await as(B, "insert into menus (slug, title, whatsapp, published, take_orders) values ('doce-b', 'Doce B', '31900000000', true, true)");
+  const cake = {};
+  for (const [who, slug] of [[A, 'doce-a'], [B, 'doce-b']]) cake[slug] = (await as(who, "insert into menu_items (name, price_cents) values ('Bolo', 9000) returning id"))[0].id;
+  const due = new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10);
+  let n = 0;
+  /** Um pedido, sempre com telefone novo. `headers`: o que chega no servidor. */
+  const send = async (headers, slug = 'doce-a') => {
+    n += 1;
+    await as.db.query("select set_config('request.headers', $1, false)", [typeof headers === 'string' ? headers : JSON.stringify(headers)]);
+    return as(null, 'select send_order_request($1, $2, $3)', [slug, `33333333-3333-4333-8333-${String(n).padStart(12, '0')}`, { name: 'Ana', whatsapp: String(31900000000 + n), due_date: due, items: [{ id: cake[slug], qty: 1 }] }]);
+  };
+  const ip = (v) => ({ 'cf-connecting-ip': v });
+  const full = /Muitos pedidos/;
+
+  // um endereço só: 10 por dia, mesmo trocando de telefone e inventando o x-forwarded-for
+  for (let i = 0; i < 10; i++) await send({ ...ip('203.0.113.1'), 'x-forwarded-for': `198.51.100.${i}` });
+  await assert.rejects(send({ ...ip('203.0.113.1'), 'x-forwarded-for': '198.51.100.99' }), full);
+  await send(ip('203.0.113.1'), 'doce-b'); // a conta é de cada confeitaria
+  // no IPv6, trocar o fim do endereço não adianta
+  for (let i = 0; i < 10; i++) await send(ip(`2001:db8:1:2${i}::${i + 1}`));
+  await assert.rejects(send(ip('2001:db8:1:2f::1')), full);
+  // mais quatro endereços enchem os 60 sem resposta: eles ficam de fora, e quem não pediu ainda passa
+  for (let a = 2; a <= 5; a++) for (let i = 0; i < 10; i++) await send(ip(`203.0.113.${a}`));
+  await assert.rejects(send(ip('203.0.113.5')), full);
+  await send(ip('192.0.2.7'));
+  await send(ip('192.0.2.7'));
+  await assert.rejects(send(ip('192.0.2.7')), full); // com a fila cheia, 2 por endereço
+  for (const unknown of ['', '{}', 'x', ip('x')]) await assert.rejects(send(unknown), full); // sem saber de onde veio, vale o limite antigo
+  // o limite final, para o banco não encher
+  await as.db.exec(`insert into order_requests (id, org_id, name, whatsapp, due_date, items) select gen_random_uuid(), org_id, 'Robô', '3190000', current_date, '[]' from order_requests cross join generate_series(1, 4) where whatsapp = '31900000001'`);
+  await as.db.exec(`insert into order_requests (id, org_id, name, whatsapp, due_date, items) select gen_random_uuid(), r.org_id, 'Robô', '3190000', current_date, '[]' from (select org_id from order_requests where whatsapp = '31900000001') r cross join generate_series(1, 234)`);
+  await assert.rejects(send(ip('192.0.2.8')), full);
+  // a confeiteira respondeu: a fila anda
+  await as(A, "update order_requests set status = 'recusado'");
+  await send(ip('192.0.2.8'));
+  // depois de 24 horas, o endereço volta a pedir, e o registro velho some
+  await assert.rejects(send(ip('203.0.113.1')), full);
+  await as.db.exec("update request_origins set created_at = now() - interval '25 hours'; update order_requests set created_at = now() - interval '25 hours'");
+  await send(ip('203.0.113.1'));
+  const kept = (await as.db.query('select * from request_origins')).rows;
+  assert.equal(kept.length, 1);
+  assert.match(kept[0].origin, /^[0-9a-f]{64}$/); // nunca o endereço
+  for (const u of [A, null]) for (const q of ['select * from request_origins', 'select * from request_salt', 'select request_origin()']) await assert.rejects(as(u, q), /permission denied/);
+});
+
 test('lembrete: começa vazio e aceita só o que o Google aceita', async () => {
   const as = await database();
   const [client] = await as(A, "insert into clients (name) values ('Ana') returning *");

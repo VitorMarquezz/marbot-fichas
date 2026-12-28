@@ -1,6 +1,6 @@
 -- Forná 027: prazo do pedido em cada produto do cardápio: para o mesmo dia, com alguns dias de antecedência ou o prazo geral.
 -- Rode depois do 025 e do 026: cole tudo no SQL Editor do Supabase e clique em Run. Pode rodar de novo sem perder dados.
--- Se um dia rodar o 022 ou o 025 de novo, rode este por último: eles também criam send_order_request() e public_menu().
+-- Se um dia rodar o 022 ou o 025 de novo, rode este logo depois, e o 032 por último: eles também criam send_order_request() e public_menu().
 begin;
 
 alter table public.menu_items add column if not exists min_days integer; -- dias de antecedência; 0 = mesmo dia; vazio = o prazo geral do cardápio

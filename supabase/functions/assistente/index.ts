@@ -214,12 +214,22 @@ Antes da lista, se o nome do mercado aparecer no topo, escreva uma linha "MERCAD
 /** Erro com um código que a tela entende. */
 const fail = (status, code) => Object.assign(new Error(code), { status, code });
 
-/** Texto que veio do app: sem caracteres de controle e dentro do tamanho. Vazio quando não é texto. */
+const GONE = '(retirado)';
+/** Tira e-mail, link, CPF, CNPJ e telefone de tudo o que a pessoa escreveu, venha do app ou não. Cópia de src/lib/assistant.js: o teste confere. Nomes não dá para reconhecer. */
+export const scrub = (text) => String(text || '')
+  .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, (mail) => (/^forna\.app@gmail\.com\W*$/i.test(mail) ? mail : GONE)) // o e-mail do próprio Forná aparece nas respostas da Ajuda
+  .replace(/https?:\/\/\S+/gi, GONE)
+  .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, GONE)
+  .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, GONE)
+  .replace(/(?:\+?55[\s.-]?)?(?:\(0?\d{2}\)|\b0?\d{2})[\s.-]?9?[\s.-]?\d{4}[\s.-]?\d{4}\b/g, GONE)
+  .replace(/\b9?\d{4}-\d{4}\b|\b9[\s.-]?\d{4}[\s.-]?\d{4}\b/g, GONE);
+
+/** Texto que veio do app: sem caracteres de controle, dentro do tamanho e sem contatos nem documentos. Vazio quando não é texto. */
 const words = (v, max) => {
   if (typeof v !== 'string') return '';
   const text = v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim();
   if (text.length > max) throw fail(400, 'too-long');
-  return text;
+  return scrub(text);
 };
 
 /** O que a IA recebe na ajuda. Só tela e etapa conhecidas passam; qualquer outro campo é ignorado. */
@@ -227,8 +237,8 @@ export function helpMessages(body) {
   const list = Array.isArray(body.messages) ? body.messages.slice(-(MAX.turns + 1)) : [];
   const turns = list.map((m, i) => ({
     role: m?.from === 'ai' ? 'assistant' : 'user',
-    // mensagem antiga comprida é cortada, não recusada: o app do Windows de uma versão anterior manda textos maiores
-    content: i === list.length - 1 ? words(m?.text, MAX.question) : words(typeof m?.text === 'string' ? m.text.slice(0, MAX.turn) : '', MAX.turn),
+    // mensagem antiga comprida é cortada depois da limpeza (um telefone pela metade escaparia), não recusada: o app do Windows de uma versão anterior manda textos maiores
+    content: i === list.length - 1 ? words(m?.text, MAX.question) : words(typeof m?.text === 'string' ? m.text.slice(0, MAX.turn * 2) : '', MAX.turn * 2).slice(0, MAX.turn),
   }));
   while (turns[0]?.role === 'assistant') turns.shift();
   if (turns.at(-1)?.role !== 'user' || turns.some((t) => !t.content)) throw fail(400, 'bad-request');

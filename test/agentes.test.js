@@ -265,6 +265,16 @@ test('sugestões: sempre três, com pedidos que a função aceita, e o dia parad
   }
 });
 
+test('a função limpa de novo o que a pessoa escreveu, mesmo sem passar pela tela', () => {
+  const secret = 'Bia (11) 99999-8888 bia@b.com';
+  const asked = [
+    fn.readRequest({ objetivo: 'encomendas', formato: 'post', produto: secret, ocasiao: secret, livre: secret }),
+    fn.readScript({ quem: 'eu', semana: '2026-12-28', dias: [{ dia: '2026-12-28', tema: secret }] }),
+    fn.buildPhoto({ cenario: 'data', formato: '4:5', ocasiao: secret, livre: secret }, 'data:image/jpeg;base64,AAAA'),
+  ].map((x) => JSON.stringify(x));
+  for (const text of asked) { assert.doesNotMatch(text, /99999|8888|bia@/); assert.match(text, /\(retirado\)/); }
+});
+
 test('o pedido sai limpo, e a legenda vai com as hashtags', () => {
   assert.deepEqual(cleanRequest({ objetivo: 'encomendas', formato: 'post', dia_fraco: 'terça', data: '2026-01-01', ocasiao: 'x', produto: ' ', livre: 'liga (11) 99999-8888 ou a@b.com' }), { objetivo: 'encomendas', formato: 'post', livre: 'liga (retirado) ou (retirado)' });
   assert.equal(captionText({ legenda: 'Oi', hashtags: ['bolo', 'festa'] }), 'Oi\n\n#bolo #festa');

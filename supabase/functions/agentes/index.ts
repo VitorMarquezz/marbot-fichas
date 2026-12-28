@@ -40,11 +40,21 @@ const DAYS = ['segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domi
 
 const fail = (status, code, more) => Object.assign(new Error(code), { status, code, more });
 
+const GONE = '(retirado)';
+/** Tira e-mail, link, CPF, CNPJ e telefone de tudo o que a pessoa escreveu, venha do app ou não. Cópia de src/lib/assistant.js: o teste confere. Nomes não dá para reconhecer. */
+export const scrub = (text) => String(text || '')
+  .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, (mail) => (/^forna\.app@gmail\.com\W*$/i.test(mail) ? mail : GONE)) // o e-mail do próprio Forná aparece nas respostas da Ajuda
+  .replace(/https?:\/\/\S+/gi, GONE)
+  .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, GONE)
+  .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, GONE)
+  .replace(/(?:\+?55[\s.-]?)?(?:\(0?\d{2}\)|\b0?\d{2})[\s.-]?9?[\s.-]?\d{4}[\s.-]?\d{4}\b/g, GONE)
+  .replace(/\b9?\d{4}-\d{4}\b|\b9[\s.-]?\d{4}[\s.-]?\d{4}\b/g, GONE);
+
 const words = (v, max) => {
   if (typeof v !== 'string') return '';
   const text = v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim();
   if (text.length > max) throw fail(400, 'too-long');
-  return text;
+  return scrub(text);
 };
 
 /** Só passa o que o app conhece. Qualquer outro campo é ignorado. */

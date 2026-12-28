@@ -14,14 +14,14 @@ const STEPS = { recipe: 'Receita', questions: 'Perguntas', review: 'Revisão', p
 const SAFE_PROBLEM = ['sheet', 'ingredients', 'params', 'new']; // só destas telas o aviso vai junto: nas outras pode haver nome de cliente ou valor
 
 const GONE = '(retirado)';
-/** Tira e-mail, link, CPF, CNPJ e telefone antes de enviar. Nomes o app não reconhece: por isso a tela pede para não escrever. */
+/** Tira e-mail, link, CPF, CNPJ e telefone antes de enviar. As funções `assistente` e `agentes` têm uma cópia e limpam de novo; o teste confere se são iguais. Nomes o app não reconhece: por isso a tela pede para não escrever. */
 export const scrub = (text) => String(text || '')
-  .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, GONE)
+  .replace(/[^\s@]+@[^\s@]+\.[^\s@]+/g, (mail) => (/^forna\.app@gmail\.com\W*$/i.test(mail) ? mail : GONE)) // o e-mail do próprio Forná aparece nas respostas da Ajuda
   .replace(/https?:\/\/\S+/gi, GONE)
   .replace(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, GONE)
   .replace(/\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, GONE)
-  .replace(/(?:\+?55[\s-]?)?(?:\(\d{2}\)|\b\d{2})[\s-]?9?[\s-]?\d{4}[\s-]?\d{4}\b/g, GONE)
-  .replace(/\b9?\d{4}-\d{4}\b/g, GONE);
+  .replace(/(?:\+?55[\s.-]?)?(?:\(0?\d{2}\)|\b0?\d{2})[\s.-]?9?[\s.-]?\d{4}[\s.-]?\d{4}\b/g, GONE)
+  .replace(/\b9?\d{4}-\d{4}\b|\b9[\s.-]?\d{4}[\s.-]?\d{4}\b/g, GONE);
 
 /**
  * O pouco que a ajuda recebe sobre onde a pessoa está agora. Nada do que ela viu antes é guardado.
