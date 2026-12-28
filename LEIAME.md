@@ -352,14 +352,6 @@ A lista sai das encomendas **confirmadas** do período, das receitas da sua plan
 - O Forná não se liga ao iFood nem à 99Food. Anote essas vendas à mão.
 - **Ver no mapa** abre o endereço no Google Maps. Na Agenda, com duas ou mais entregas no dia, aparece a rota com todas as paradas, na ordem do horário.
 
-## Resumo da semana
-
-Uma tela com quanto entrou em cada dia (de domingo a sábado), os produtos mais vendidos e o que comprar. As setas mostram até 12 semanas para trás; a compra só aparece na semana atual.
-
-- **Entrou** usa a mesma conta da tela Dinheiro, com encomendas, anotações e extrato, sem contar em dobro.
-- **Mais vendidos** conta as encomendas da semana pela data de entrega, também as agendadas.
-- **Comprar** é a lista de Compras e estoque, com o período escolhido lá e o que você já mudou.
-
 ## Dinheiro
 
 A tela mostra quanto **sobrou** no mês, o que entrou e o que saiu. Sinais e saldos das encomendas entram sozinhos.

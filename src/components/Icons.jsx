@@ -6,7 +6,6 @@ export const IconBot = (p) => (<svg {...base} {...p}><rect x="4" y="8" width="16
 export const IconMegaphone = (p) => (<svg {...base} {...p}><path d="M4 10v4a1 1 0 0 0 1 1h3l9 4V5L8 9H5a1 1 0 0 0-1 1zM8 15l1 5h2.500l-1-4M20 10v4" /></svg>);
 export const IconFile = (p) => (<svg {...base} {...p}><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h6M9 17h6" /></svg>);
 export const IconPlus = (p) => (<svg {...base} {...p}><path d="M12 5v14M5 12h14" /></svg>);
-export const IconChart = (p) => (<svg {...base} {...p}><path d="M3 21h18M6 17v-5M12 17V5M18 17V9" /></svg>);
 export const IconMinus = (p) => (<svg {...base} {...p}><path d="M5 12h14" /></svg>);
 export const IconTrash = (p) => (<svg {...base} {...p}><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" /></svg>);
 export const IconPencil = (p) => (<svg {...base} {...p}><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>);

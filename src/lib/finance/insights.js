@@ -88,10 +88,8 @@ const OUTSIDE = [
   ['saida', ['Retirada dos sócios', 'Retirada pessoal'], (v) => `Saiu ${v} para uso pessoal.`],
 ];
 /** Frases que explicam o "Sobrou" do mês quando há empréstimo ou dinheiro pessoal no meio. */
-export const outsideNotes = (items, ym) => outsideOf(items.filter((x) => x.date.slice(0, 7) === ym));
-/** As mesmas frases, para uma lista já separada (a semana, por exemplo). */
-export const outsideOf = (list) => OUTSIDE.flatMap(([kind, names, say]) => {
-  const total = r2(list.filter((x) => x.kind === kind && names.includes(x.category)).reduce((a, x) => a + x.amount, 0));
+export const outsideNotes = (items, ym) => OUTSIDE.flatMap(([kind, names, say]) => {
+  const total = r2(items.filter((x) => x.kind === kind && x.date.slice(0, 7) === ym && names.includes(x.category)).reduce((a, x) => a + x.amount, 0));
   return total > 0 ? [say(fmt(total))] : [];
 });
 
