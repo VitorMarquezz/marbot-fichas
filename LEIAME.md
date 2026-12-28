@@ -44,6 +44,8 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 
 A ligação continua entre um dia e outro, e em todos os aparelhos. O Google só aparece de novo se você retirar o acesso, ficar seis meses sem usar, escolher uma planilha que já tem ou pedir para ver seus compromissos, ou se o próprio Google exigir.
 
+Para vender no iFood ou no 99Food, abra a receita e escolha o aplicativo em **Vender também nos aplicativos**. O app mostra o preço que deixa o mesmo lucro, em reais, da venda direta. A taxa vale para todas as receitas e fica nas linhas 62 a 64 da aba PARÂMETROS. As taxas sugeridas ficam em `src/lib/appPrices.js`, com a data da consulta. Mensalidade, frete e promoções não entram.
+
 Para apagar um tipo de doce inteiro, escolha a aba em **Minhas receitas** e toque em **Excluir aba**, embaixo da lista. O app mostra quantas receitas saem junto e pede a confirmação. Se apagar sem querer, abra a planilha no Google e use **Arquivo → Histórico de versões**.
 
 Para trocar de planilha ou desconectar, vá até o fim da tela **Minhas receitas**, em **Sua planilha**. Desconectar vale para todos os aparelhos e inclui a agenda. Quem usava a versão antiga conecta de novo uma vez.
@@ -85,7 +87,7 @@ As páginas saem da pasta `site/` e são publicadas junto com o site:
 
 Em **Domínios autorizados**, coloque só o domínio, sem `https://`. Para verificar a marca, confirme o domínio no Google Search Console com a mesma conta do Google Cloud. A página inicial não pode ser a tela de login, por isso o link termina em `/inicio`.
 
-A apresentação do Forná fica em `site/landing/` e aparece em dois lugares: na `/inicio` e na entrada do site, para quem não tem conta aberta, com o cartão de criar conta ou entrar no fim. Quem já entrou vai direto para o app. No app instalado e no Windows, a entrada é só o login. As imagens ficam em `public/landing/`.
+A apresentação do Forná fica em `site/landing/` e aparece em dois lugares: na `/inicio` e na entrada do site, para quem não tem conta aberta. O login abre em `#entrar`, e criar conta passa por `#planos`. Quem já entrou vai direto para o app. No app instalado e no Windows, a entrada é só o login. As imagens ficam em `public/landing/`.
 
 ### Ligar a entrada com o Google (uma vez só)
 
@@ -123,6 +125,17 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 **Preço antigo:** o app guarda, numa anotação da célula do preço na planilha, o dia em que você conferiu aquele preço. Depois de 60 dias, a tela Ingredientes e as receitas que usam aquele ingrediente avisam. Se o preço continua o mesmo, clique em **Ainda vale**.
 
 ---
+
+## Acompanhar o lucro e gerar PDF
+
+- **Lista de compras automática:** além do que as encomendas pedem, entra o que está acabando no estoque: abaixo do mínimo escolhido ou, sem mínimo, com menos de um quarto de um pacote.
+- **Notinha em Ingredientes:** o mesmo "Ler notinha" de Compras e estoque; o que é guardado entra no estoque.
+- **Receitas e preços:** em **Ingredientes**, escolha se as receitas **atualizam sozinhas** ou **esperam o clique** (botão **Atualizar receita**). Custo digitado à mão na planilha aparece na receita com o mesmo botão, e no modo automático volta a ser fórmula quando aquele preço muda. Trocar o nome de um item pelo app troca também nas receitas. A escolha fica na linha 66 da aba PARÂMETROS.
+- **Preço pela notinha:** o app lê o valor pago e o mercado. Marcando "Atualizar o preço na planilha", a célula do preço muda na lista. Quando a mudança é grande demais, a marca começa desligada. **Precisa publicar a função `assistente` de novo.**
+- **Histórico de preço:** fica na anotação da célula do preço, com as últimas 12 compras. Aparece em "Ingredientes" e na receita.
+- **Preço que você cobra:** fica na anotação do nome da receita. Sobrando 10 pontos a menos que a margem, o app avisa na receita e no sino.
+- **Nota de 0 a 100 e "Comparar receitas":** 70 pontos pela margem e 30 pelo peso dos ingredientes no preço. É uma régua do app, não uma regra do mercado.
+- **PDF:** ficha técnica (com ou sem preços) e cardápio, feitos no próprio aparelho.
 
 ## 4. Assistentes com IA
 
@@ -278,6 +291,10 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 - Na ficha da receita, **½, 1x, 2x e 3x** mostram as medidas para fazer mais ou menos. A planilha não muda.
 - O limite da agenda é opcional e começa desligado. Ligado, ele só avisa: a encomenda pode ser salva do mesmo jeito.
 
+### Seus produtos campeões
+
+O **Início** mostra o produto mais vendido, o que traz mais dinheiro e o que deixa mais lucro. Embaixo, uma torta com uma fatia por tipo de doce: quanto maior a fatia, mais dinheiro trouxe. Toque numa fatia para abrir: "Bolos" vira a torta dos bolos mais vendidos, e tocar num bolo mostra quem mais comprou. A setinha no alto, à esquerda, volta. O tipo é a **Categoria** do produto no Cardápio; sem ela, vale a aba da receita usada ou o começo do nome. O lucro aparece quando o produto tem custo calculado: na encomenda, escolha a **Receita usada** e quanto dela vai em cada 1. Ele usa o custo de hoje da receita. Produto sem receita ligada aparece sem o lucro, porque o app não chuta custo.
+
 ## Cardápio
 
 A cliente abre o link, vê fotos e preços e toca em **Fazer encomenda**. Esse botão abre a conversa no WhatsApp ou, se você ligar **Receber pedidos pelo link**, um formulário em três passos.
@@ -332,6 +349,7 @@ A lista sai das encomendas **confirmadas** do período, das receitas da sua plan
 
 A tela mostra quanto **sobrou** no mês, o que entrou e o que saiu. Sinais e saldos das encomendas entram sozinhos.
 
+- **O bolo do mês:** o bolo inteiro é o que entrou, cada camada é um tipo de gasto e a cobertura é o que sobrou. Se os gastos passaram do que entrou, uma linha tracejada mostra até onde o dinheiro deu. Embaixo, um bolinho por mês: toque num deles para abrir o mês.
 - **"Ainda pode mudar. Responder 3 perguntas":** o "Sobrou" ainda depende de respostas suas. Toque no aviso para ir até a pergunta. As que você deixar para depois ficam guardadas ali.
 - **Anotar venda em dinheiro** e **Anotar gasto em dinheiro:** o que foi pago em notas e moedas. Pix, cartão e boleto chegam pelo extrato do banco.
 - Se depois você depositar esse dinheiro, toque em **Depositei ou veio de outra conta minha** quando o app perguntar. Para um saque, toque em **Saquei ou passei para outra conta minha**. Assim nada conta duas vezes.

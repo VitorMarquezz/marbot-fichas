@@ -2,10 +2,11 @@ import { computeCosts, hasOwnFixed, money, pctFmt, qtyFmt } from '../lib/costs.j
 import { SIZES, sizeOf } from '../lib/fixedCost.js';
 import { toNum } from '../lib/number.js';
 import { isUnitBased } from '../lib/match.js';
+import AppPrices from './AppPrices.jsx';
 import Combo from './Combo.jsx';
 import { IconArrowLeft, IconPlus, IconTrash } from './Icons.jsx';
 
-export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish, readOnly }) {
+export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish, onSaveApps, readOnly }) {
   const packaging = draft.packaging || [];
   const c = computeCosts(draft.ingredients, catalog.ingredients, draft.yieldUnits, { params: catalog.params, tab: draft.tab.title, packaging, packCatalog: catalog.packaging, fixedTimes: draft.fixedTimes });
   const askSize = !hasOwnFixed(catalog.params, draft.tab.title) && catalog.params?.fixed > 0;
@@ -192,7 +193,8 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
         </dl>
         {draft.yieldNote && <p className="tag-note">{draft.yieldNote}</p>}
         <p className="tag-note">Margem de {pctFmt(c.margin)} sobre o preço de venda{c.card ? ` e taxa do cartão de ${pctFmt(c.card)}` : ''}. Para mudar, abra “Como calculo o preço”.</p>
-        <p className="tag-note">Não entram seu tempo de trabalho, impostos, entrega ou taxa de aplicativo.</p>
+        <p className="tag-note">Não entram seu tempo de trabalho, impostos ou entrega.</p>
+        {catalog.params && <AppPrices apps={catalog.params.apps} cost={c.unit} profit={c.unitProfit} onSave={onSaveApps} readOnly={readOnly} />}
       </aside>
 
       <footer className="actions review-actions">

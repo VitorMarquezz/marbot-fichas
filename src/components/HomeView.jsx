@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { money } from '../lib/costs.js';
-import { QUOTE, birthdaysSoon, byDue, chartBuckets, dateBr, isLive, isoDate, monthDays, orderBalance, parseDate, salesBetween, salesShare, shiftMonth, statusOf, totalLabel } from '../lib/crm.js';
+import { QUOTE, birthdaysSoon, byDue, dateBr, isLive, isoDate, monthDays, orderBalance, parseDate, salesBetween, shiftMonth, statusOf, totalLabel } from '../lib/crm.js';
 import { billAlerts, dueText, openBills } from '../lib/finance/bills.js';
 import { SHOP_NAME_MAX, hello, shopName } from '../lib/shop.js';
 import { homePlan } from '../lib/welcome.js';
 import { InviteCard } from './TeamView.jsx';
 import ProgressPanel from './ProgressPanel.jsx';
+import BestSellers from './BestSellers.jsx';
 import { TreatBox, TreatCoins, TreatNote, TreatSlice } from './Treats.jsx';
 import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconPlus, IconSheet, IconUsers, IconWallet } from './Icons.jsx';
 
@@ -18,8 +19,7 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const things = (o) => o.items.map((i) => `${br(i.qty)} ${i.name}`).join(', ');
 const TODAY_MAX = 4; // o resto do dia fica na Agenda
 
-export default function HomeView({ clients, orders, bills, answers, readOnly, openOrder, onGo, organizations, menus, onPatch, openDrawer, nameSkipped, onSkipName, topSpot, invites, store, reload, onJoined }) {
-  const [period, setPeriod] = useState('months');
+export default function HomeView({ clients, orders, recipes, bills, answers, readOnly, openOrder, onGo, organizations, menus, menu_items, onPatch, openDrawer, nameSkipped, onSkipName, topSpot, invites, store, reload, onJoined }) {
   const today = isoDate();
   const ym = today.slice(0, 7);
   const last = shiftMonth(ym, -1);
@@ -33,9 +33,6 @@ export default function HomeView({ clients, orders, bills, answers, readOnly, op
   const now = [...late, ...dueToday]; // atrasada aparece primeiro, para não ser esquecida
   const next = open.filter((o) => o.due_date > today);
   const owing = orders.filter((o) => orderBalance(o) > 0);
-  const buckets = chartBuckets(period, today);
-  const sales = salesBetween(orders, buckets[0].from, buckets[buckets.length - 1].to);
-  const share = salesShare(sales.list);
   const byId = new Map(clients.map((c) => [c.id, c]));
   const birthdays = birthdaysSoon(clients, today);
   const bdayWhen = (iso) => (iso === today ? 'hoje' : `${parseDate(iso).toLocaleDateString('pt-BR', { weekday: 'long' })}, ${dateBr(iso).slice(0, 5)}`);
@@ -104,26 +101,7 @@ export default function HomeView({ clients, orders, bills, answers, readOnly, op
             <Kpi tone="plain" label="Orçamentos" value={quotes} note={quotes === 1 ? 'esperando a resposta do cliente' : 'esperando a resposta dos clientes'} Pic={TreatNote} onClick={() => onGo('orders', QUOTE.id)} />
           </div>
 
-          <div className="home-charts">
-            <section className="panel sales" aria-label="Vendas">
-              <div className="section-head">
-                <h2 className="section-title">Vendas</h2>
-                <select aria-label="Período" value={period} onChange={(e) => setPeriod(e.target.value)}>
-                  <option value="months">Últimos 6 meses</option>
-                  <option value="week">Esta semana</option>
-                </select>
-              </div>
-              <p className="sales-sum"><strong>{money(sales.total)}</strong> em {sales.count} {sales.count === 1 ? 'encomenda' : 'encomendas'}{sales.count > 1 && `, ${money(sales.average)} cada, em média`}</p>
-              <SalesChart key={period} now={period === 'week' ? parseDate(today).getDay() : 5} bars={buckets.map((b) => ({ ...b, ...salesBetween(orders, b.from, b.to) }))} />
-              <p className="sales-note">Pela data de entrega ou retirada, com o que já está agendado.</p>
-            </section>
-
-            <section className="panel" aria-label="Mais vendidos">
-              <h2 className="section-title">Mais vendidos</h2>
-              <p className="sales-note">{period === 'week' ? 'Esta semana' : 'Últimos 6 meses'}, em valor</p>
-              <SalesDonut {...share} />
-            </section>
-          </div>
+          <BestSellers orders={orders} recipes={recipes} clients={clients} menuItems={menu_items} />
 
           {orders.length > 0 && (
             <section className="panel next-orders" aria-label="Próximas encomendas">
@@ -246,62 +224,5 @@ function Kpi({ tone = '', label, value, note, bad, Pic, onClick }) {
       <strong>{value}</strong>
       <small className={bad ? 'bad' : ''}>{note}</small>
     </button>
-  );
-}
-
-const DONUT = ['brand-mid', 'caramel', 'honey', 'brand', 'caramel-2'];
-const donutColor = (p, i) => `var(--${p.others ? 'brand-2' : DONUT[i]})`;
-
-/** "Mais vendidos": rosca com o total no meio e a lista ao lado. Com um produto só, a rosca não diz nada: fica a lista. */
-function SalesDonut({ total, list }) {
-  if (!list.length) return <p className="muted">Nenhuma venda neste período.</p>;
-  let start = 0;
-  return (
-    <div className="share">
-      {list.length > 1 && (
-        <div className="donut" aria-hidden="true">
-          <svg viewBox="0 0 42 42">
-            {list.map((p, i) => {
-              const size = p.part * 100;
-              const at = start;
-              start += size;
-              return <circle key={p.name} cx="21" cy="21" r="17" pathLength="100" style={{ stroke: donutColor(p, i) }} strokeDasharray={`${Math.max(0.6, size - 1)} 100`} strokeDashoffset={-at} />;
-            })}
-          </svg>
-          <p><strong>{money(total).replace(/,\d\d$/, '')}</strong>vendidos</p>
-        </div>
-      )}
-      <ul>
-        {list.map((p, i) => <li key={p.name}><i aria-hidden="true" style={{ background: donutColor(p, i) }} /><span>{p.name}{!p.others && <> <small>{br(p.qty)} un.</small></>}</span><strong>{money(p.total)}</strong></li>)}
-      </ul>
-    </div>
-  );
-}
-
-/** Teto do eixo em número redondo (1, 2, 2,5 ou 5 × potência de 10). */
-function niceMax(v) {
-  if (!(v > 0)) return 100;
-  const p = 10 ** Math.floor(Math.log10(v));
-  return [1, 2, 2.5, 5, 10].map((k) => k * p).find((x) => x >= v);
-}
-
-/** Barras em HTML: acompanham a largura da tela e cada uma mostra o valor ao passar, tocar ou focar. */
-function SalesChart({ bars, now }) {
-  const [on, setOn] = useState(null);
-  const max = niceMax(Math.max(...bars.map((b) => b.total)));
-  const tick = (v) => (v >= 1000 ? `${br(v / 1000)} mil` : br(v));
-  return (
-    <div className="chart" onMouseLeave={() => setOn(null)}>
-      <div className="chart-axis" aria-hidden="true">{[1, 0.5, 0].map((k) => <span key={k}>{tick(max * k)}</span>)}</div>
-      <div className="chart-plot">
-        {bars.map((b, i) => (
-          <button key={b.from} className={`chart-col ${on === i ? 'on' : ''} ${now === i ? 'now' : ''}`} aria-label={`${b.label}: ${money(b.total)}, ${b.count} ${b.count === 1 ? 'encomenda' : 'encomendas'}`} onMouseEnter={() => setOn(i)} onMouseLeave={() => setOn(null)} onFocus={() => setOn(i)} onBlur={() => setOn(null)} onClick={() => setOn(on === i ? null : i)}>
-            <span className="chart-bar" style={{ height: `${(b.total / max) * 100}%` }} />
-            {on === i && <span className={`chart-tip ${i === 0 ? 'first' : i === bars.length - 1 ? 'last' : ''}`}><strong>{money(b.total)}</strong>{b.count} {b.count === 1 ? 'encomenda' : 'encomendas'}</span>}
-            <span className="chart-label">{b.label}</span>
-          </button>
-        ))}
-      </div>
-    </div>
   );
 }

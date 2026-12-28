@@ -3,16 +3,14 @@
 .su main { padding: clamp(40px, 6vw, 76px) 0 96px; }
 .su main:focus-visible { outline: none; }
 .su .su-mock { background: var(--honey-2); color: var(--ink); text-align: center; font-size: .92rem; font-weight: 500; padding: 8px 20px; line-height: 1.4; }
-.su .su-in { margin-left: auto; color: var(--on-deep); }
-.su .su-in a { color: #fff; font-weight: 600; display: inline-block; padding: 10px 0 10px 4px; }
+.su .su-in { margin-left: auto; color: var(--ink-2); }
+.su .su-in a { color: var(--ink); font-weight: 600; display: inline-block; padding: 10px 0 10px 4px; }
 .su h1 { font-size: clamp(2.1rem, 4.2vw, 3.3rem); max-width: 16ch; }
 .su .su-small { font-size: .92rem; line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .su svg { width: 20px; height: 20px; flex: none; }
 .su li svg, .su .su-linked svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
 .su button:not(.lp-btn) { font: inherit; font-weight: 600; color: var(--brand-dark); background: none; border: 0; padding: 10px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .su .lp-btn { font-family: inherit; border: 0; cursor: pointer; }
-.su .su-main { background: var(--brand); color: #fff; }
-.su .su-main:hover { background: var(--brand-dark); }
 
 .su .su-plans { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; margin-top: 44px; }
 .su .su-plan { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: clamp(24px, 3.4vw, 44px); }

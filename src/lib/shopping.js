@@ -11,8 +11,8 @@ export const amountText = (n, unit) => `${qtyFmt(n)}${unit ? ` ${unit}` : ''}`;
 
 /** Ingredientes e embalagens da planilha num formato só. Embalagem pode ser em unidades ou metros: a planilha não diz, então fica sem medida. */
 export const kitchenItems = (catalog) => [
-  ...catalog.ingredients.map((x) => ({ kind: 'ing', name: x.name, unit: x.unit || '', pack: toNum(x.pack), price: toNum(x.price) })),
-  ...catalog.packaging.map((x) => ({ kind: 'pack', name: x.name, unit: '', pack: toNum(x.qty), price: toNum(x.price) })),
+  ...catalog.ingredients.map((x) => ({ kind: 'ing', name: x.name, unit: x.unit || '', pack: toNum(x.pack), price: toNum(x.price), row: x.row })),
+  ...catalog.packaging.map((x) => ({ kind: 'pack', name: x.name, unit: '', pack: toNum(x.qty), price: toNum(x.price), row: x.row })),
 ];
 
 /** Quantas vezes a receita é feita para um produto da encomenda, ou o motivo de não dar para saber. */
@@ -91,6 +91,9 @@ export function toBuy({ need, min = 0, have = 0, pack = 0 }) {
   return { missing, packs: pack > 0 ? Math.ceil(near(missing / pack)) : null };
 }
 
+/** Sem um mínimo escolhido por ela, o item está acabando quando sobra menos que esta parte de um pacote. */
+export const LOW_PART = 0.25;
+
 /**
  * Linhas da lista: junta o que falta das encomendas, o estoque acompanhado e o que a pessoa mudou à mão.
  * `edits[key]` = { have, packs, off }: o texto que ela digitou, ou o item que tirou.
@@ -99,7 +102,8 @@ export function toBuy({ need, min = 0, have = 0, pack = 0 }) {
 export function shoppingLines(needs, stock, items, edits = {}) {
   const tracked = new Map(stock.map((s) => [keyOf(s), s]));
   const info = new Map(items.map((x) => [keyOf(x), x]));
-  const low = stock.filter((s) => s.min_qty > 0 && s.balance < s.min_qty && info.has(keyOf(s)) && !needs.some((l) => l.key === keyOf(s)))
+  const floor = (s) => (s.min_qty > 0 ? s.min_qty : near((info.get(keyOf(s))?.pack || 0) * LOW_PART));
+  const low = stock.filter((s) => (s.balance < floor(s) || s.balance <= 0) && info.has(keyOf(s)) && !needs.some((l) => l.key === keyOf(s)))
     .map((s) => { const i = info.get(keyOf(s)); return { key: keyOf(s), kind: i.kind, name: i.name, unit: i.unit, pack: i.pack, price: i.price, need: 0, uses: [] }; });
   return [...needs, ...low].map((l) => {
     const s = tracked.get(l.key);
@@ -108,10 +112,16 @@ export function shoppingLines(needs, stock, items, edits = {}) {
     const edit = edits[l.key] || {};
     const typed = edit.have !== undefined && String(edit.have).trim() !== '';
     const have = typed ? Math.max(0, toNum(edit.have)) : mine ? Math.max(0, s.balance) : 0;
-    const min = mine ? s.min_qty : 0;
-    const { missing, packs } = toBuy({ ...l, min, have });
+    // o mínimo automático só entra quando o que sobra depois das encomendas fica abaixo dele
+    // (se as encomendas já pedem mais do que ela tem, o pacote inteiro da compra costuma sobrar, e nada é somado)
+    const running = mine && !typed && !(s.min_qty > 0) && have >= l.need && (have - l.need < floor(s) || have <= 0);
+    const min = !mine ? 0 : s.min_qty > 0 ? s.min_qty : running ? floor(s) : 0;
+    const out = toBuy({ ...l, min, have });
+    // acabou e a planilha não diz o pacote: não dá para sugerir quanto, mas o item aparece
+    const empty = running && have <= 0 && !out.missing && !(l.pack > 0);
+    const { missing, packs } = empty ? { missing: 1, packs: null } : out;
     const buy = edit.packs !== undefined && String(edit.packs).trim() !== '' ? Math.max(0, toNum(edit.packs)) : packs ?? missing;
-    return { ...l, stockId: mine ? s.id : null, clash, have, min, missing, suggested: packs ?? missing, buy, off: !!edit.off, cost: l.pack > 0 ? buy * l.price : 0 };
+    return { ...l, stockId: mine ? s.id : null, clash, have, min, running: running && min > 0, missing, suggested: packs ?? missing, buy, off: !!edit.off, cost: l.pack > 0 ? buy * l.price : 0 };
   });
 }
 

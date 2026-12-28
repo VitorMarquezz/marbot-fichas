@@ -51,7 +51,7 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
     run(async () => {
       const x = { name: form.name.trim(), qty: toNum(form.qty), price: toNum(form.price) };
       if (editing === 'new') await client.addPackaging(x);
-      else await client.updatePackaging(editing, current.name, x);
+      else await client.updatePackaging(editing, current.name, x, { tabs: catalog.tabs, mode: catalog.params?.priceMode });
       setEditing(null);
     });
   };
@@ -73,7 +73,7 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
       </td>
     </tr>
     {dup && <RowNote>Já existe uma embalagem com esse nome.</RowNote>}
-    {renamed && <RowNote>As receitas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</RowNote>}
+    {renamed && <RowNote>O nome também será trocado nas receitas.</RowNote>}
     </Fragment>
   );
 

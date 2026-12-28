@@ -22,7 +22,7 @@ function googleClient(mode) {
 function publicPages() {
   const wrap = (html) => `<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="UTF-8" />\n<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n<title>${html.match(/<h1[^>]*>(.*?)<\/h1>/)[1]} | Forná</title>\n<link rel="icon" type="image/png" href="./favicon.png" />\n</head>\n<body style="margin:0;background:#fff">\n${html}</body>\n</html>\n`;
   const part = (name) => readFileSync(`site/landing/${name}`, 'utf8');
-  const landing = () => `<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="UTF-8" />\n<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n<title>Forná: gestão para confeitarias</title>\n<meta name="description" content="Saiba quanto sobra em cada doce que você vende. O Forná calcula o preço, acompanha a encomenda até o pagamento e fecha a conta do mês da sua confeitaria." />\n<meta name="theme-color" content="#0b2a35" />\n<link rel="icon" type="image/png" href="./favicon.png" />\n<link rel="preconnect" href="https://fonts.googleapis.com" />\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />\n<link rel="stylesheet" href="./landing/inicio.css" />\n</head>\n<body style="margin:0">\n<div class="lp" id="pagina">\n${part('topo.html')}${part('final.html')}${part('rodape.html')}</div>\n<script type="module" src="./landing/inicio.js"></script>\n</body>\n</html>\n`;
+  const landing = () => `<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="UTF-8" />\n<meta name="viewport" content="width=device-width, initial-scale=1.0" />\n<title>Forná: gestão para confeitarias</title>\n<meta name="description" content="Saiba quanto sobra em cada doce que você vende. O Forná calcula o preço, acompanha a encomenda até o pagamento e fecha a conta do mês da sua confeitaria." />\n<meta name="theme-color" content="#fbf9f5" />\n<link rel="icon" type="image/png" href="./favicon.png" />\n<link rel="preconnect" href="https://fonts.googleapis.com" />\n<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />\n<link rel="stylesheet" href="./landing/inicio.css" />\n</head>\n<body style="margin:0">\n<div class="lp" id="pagina">\n${part('topo.html')}${part('rodape.html')}</div>\n<script type="module" src="./landing/inicio.js"></script>\n</body>\n</html>\n`;
   return {
     name: 'public-pages',
     apply: 'build',
@@ -68,6 +68,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), ...(mode === 'web' ? [publicPages(), offlineFiles()] : [googleClient(mode)])],
     base: './',
     envPrefix: PUBLIC,
+    // o PDF é escrito direto (lib/pdf.js): as partes da biblioteca que convertem página em imagem não entram
+    resolve: { alias: Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((name) => [name, new URL('./src/lib/pdfSemTela.js', import.meta.url).pathname])) },
     server: { port: 5173, strictPort: true },
     preview: { port: 5173, strictPort: true },
   };

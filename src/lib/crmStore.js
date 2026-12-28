@@ -345,12 +345,14 @@ export class DemoCrmStore {
         order('o1', 'c1', 0, 'pronta', [['Brigadeiro tradicional', 100, 2.5, { tab: 'BRIGADEIROS', name: 'Brigadeiro tradicional', per: 1 }]], { due_time: '15:00', deposit: 125 }),
         order('o2', 'c2', 0, 'confirmada', [['Brownie clássico', 12, 8, { tab: 'BROWNIES', name: 'Brownie clássico', per: 1 }]], { due_time: '09:30', deposit: 48 }),
         order('o3', 'c3', 3, 'confirmada', [['Bolo de aniversário', 1, 260]], { delivery: true, address: 'Avenida de Teste, 200', delivery_fee: 20, deposit: 140, notes: 'Vela de 7 anos' }),
-        order('o4', 'c1', -20, 'entregue', [['Pistache com cereja', 30, 6]], { deposit: 90, balance_paid: true }),
-        order('o5', 'c2', -4, 'entregue', [['Amanteigado', 40, 2]], { deposit: 40 }),
+        order('o4', 'c1', -20, 'entregue', [['Pistache com cereja', 30, 6, { tab: 'BOMBONS', name: 'Pistache com cereja', per: 1 }]], { deposit: 90, balance_paid: true }),
+        order('o5', 'c2', -4, 'entregue', [['Amanteigado', 40, 2, { tab: 'BISCOITOS', name: 'Amanteigado', per: 1 }]], { deposit: 40 }),
         order('o11', 'c1', 9, 'orcamento', [['Bolo de aniversário', 1, 280], ['Brigadeiro tradicional', 50, 2.5]]),
         order('o12', 'c3', 5, 'cancelada', [['Brownie clássico', 20, 8]], { deposit: 60, canceled_on: isoDate(day(-1)), refund: 60, refund_on: isoDate(day(-1)) }),
         ...[[-52, 'c3', 'Bolo de aniversário', 2, 240], [-60, 'c2', 'Brigadeiro tradicional', 80, 2.5], [-85, 'c1', 'Brownie clássico', 40, 8], [-115, 'c2', 'Bolo de aniversário', 1, 240], [-145, 'c1', 'Brigadeiro tradicional', 150, 2.5]]
           .map(([n, who, name, qty, price], i) => order(`o${i + 6}`, who, n, 'entregue', [[name, qty, price]], { balance_paid: true })),
+        ...[[-48, 'c1', 'Bolo de cenoura', 3, 95], [-70, 'c2', 'Bolo de chocolate', 2, 130], [-98, 'c3', 'Bolo de cenoura', 2, 95], [-78, 'c3', 'Brigadeiro de ninho', 60, 3]]
+          .map(([n, who, name, qty, price], i) => order(`o${i + 13}`, who, n, 'entregue', [[name, qty, price]], { balance_paid: true })),
       ],
       cash_entries: [[-1, 'saida', 'Chocolate e leite condensado', 'Ingredientes', 142.9], [-6, 'saida', 'Caixas e fitas', 'Embalagens', 58], [-9, 'entrada', 'Venda na feira', 'Venda avulsa', 180], [-33, 'saida', 'Forma nova', 'Equipamentos', 79.9], [-40, 'saida', 'Compras do mês', 'Ingredientes', 210.4]]
         .map(([n, kind, description, category, amount], i) => ({ id: `l${i}`, kind, date: isoDate(day(n)), description, category, amount })),
@@ -419,7 +421,7 @@ export class DemoCrmStore {
   async payDisconnect() { this.data.pay_settings = null; }
   async payTold(order) { this.data.payments.forEach((p) => { if (p.order_id === order) p.told_at ||= new Date().toISOString(); }); }
   /** Leitura de exemplo: a foto não sai do aparelho. */
-  async readNote() { return { text: '3 | 395 g | Leite condensado Moça\n1 | 1 kg | Chocolate meio amargo\n2 | 200 g | Manteiga sem sal\n1 | | Forminhas de papel', cut: false }; }
+  async readNote() { return { text: 'MERCADO: Atacadão\n3 | 395 g | Leite condensado Moça | 26,97\n1 | 1 kg | Chocolate meio amargo | 74,90\n2 | 200 g | Manteiga sem sal | 23,98\n1 | | Forminhas de papel | 6,90', cut: false }; }
   async answerRequest(id, changes) { Object.assign(this.data.order_requests.find((r) => r.id === id), changes); }
   async requestOrder(id) { return this.data.orders.find((o) => o.id === id) || null; }
   async acceptOrder(row) { const old = await this.requestOrder(row.id); return old ? { row: old, added: false } : { row: await this.save('orders', row), added: true }; }

@@ -9,9 +9,9 @@ import { CARD_BILL, ORDERS, active, categoryFor, categoryNames, groupsFor, missi
 import { FEE_BILL, isFeeBill, linkChanges, restOf, unpaid } from '../lib/finance/bills.js';
 import { cardFee, fitsOrders, friendly, inOrderChanges, isCardBill, isInOrder, joinBank, namesFor, quickCategories, readable, shortBank, twinOf } from '../lib/finance/join.js';
 import { norm } from '../lib/match.js';
-import { balanceDays, keptOf100, lastMonths, longMonth, monthTips, outsideNotes, spendingShares } from '../lib/finance/insights.js';
+import { keptOf100, lastMonths, longMonth, monthTips, outsideNotes } from '../lib/finance/insights.js';
 import ImportForm from './finance/ImportForm.jsx';
-import { BalanceChart, MonthsChart, SharesChart, Tips } from './finance/MoneyCharts.jsx';
+import MoneyCake from './finance/MoneyCake.jsx';
 import SetupView from './finance/SetupView.jsx';
 import FormDrawer from './FormDrawer.jsx';
 import { IconAlert, IconDownload, IconMinus, IconPlus, IconX } from './Icons.jsx';
@@ -22,8 +22,10 @@ const plusDays = (iso, n) => { const d = parseDate(iso); d.setDate(d.getDate() +
 const shortDay = (iso) => (iso === isoDate() ? 'hoje' : iso === plusDays(isoDate(), -1) ? 'ontem' : dateBr(iso).slice(0, 5));
 const FEW = 8;
 const many = (n) => (n === 1 ? '1 pergunta' : `${n} perguntas`);
-/** Linhas do banco carregadas: seis meses para os gráficos, e alguns dias depois do mês para juntar com as anotações. */
-const rangeOf = (month) => ({ from: `${shiftMonth(month, -5)}-01`, to: plusDays(`${shiftMonth(month, 1)}-01`, 3) });
+/** Linhas do banco carregadas: seis meses para o bolo, alguns dias depois do mês para juntar com as anotações e, num mês passado, até hoje, para comparar. */
+const rangeOf = (month) => { const end = plusDays(`${shiftMonth(month, 1)}-01`, 3); return { from: `${shiftMonth(month, -5)}-01`, to: end > isoDate() ? end : isoDate() }; };
+/** Último mês da comparação: o de hoje, para dar para ir e voltar; num mês mais antigo, o próprio mês. */
+const lastShown = (month) => { const now = isoDate().slice(0, 7); return month < now && month >= shiftMonth(now, -5) ? now : month; };
 
 /** Dinheiro: quanto sobrou, o que entrou e o que saiu. Uma tela só; o app pergunta só o que não consegue descobrir. */
 export default function CashView(props) {
@@ -93,10 +95,8 @@ export default function CashView(props) {
   const spent = sum('saida');
   const left = Math.round((income - spent) * 100) / 100;
   const owed = orders.reduce((a, o) => a + orderBalance(o), 0);
-  const months = lastMonths(items, lines, month, isoDate());
-  const shares = spendingShares(items, month);
+  const months = lastMonths(items, lines, lastShown(month), isoDate());
   const tips = monthTips(items, lines, month, isoDate(), friendly);
-  const balances = accs.map((a) => ({ a, days: balanceDays(a, lines, month, rangeOf(month)) })).filter(({ days }) => days?.length > 1);
   const q = norm(query);
   const shown = all ? list.filter((x) => !q || norm(`${x.description} ${friendly(x.category)}`).includes(q)) : list.slice(0, FEW);
   const kept100 = keptOf100(income, spent);
@@ -246,10 +246,7 @@ export default function CashView(props) {
             <div><span>Entrou</span><strong>{money(income)}</strong></div>
             <div><span>Saiu</span><strong>{money(spent)}</strong></div>
           </div>
-          {kept100 != null && <>
-            <div className="money-bar" aria-hidden="true"><i style={{ width: `${100 - kept100}%` }} /><i /></div>
-            <p className="money-100">De cada R$ 100 que entraram, {kept100 === 0 ? 'quase nada sobrou' : <>{kept100 === 1 ? 'sobrou' : 'sobraram'} <strong className="nowrap">R$ {kept100}</strong></>}.</p>
-          </>}
+          {kept100 != null && <p className="money-100">De cada R$ 100 que entraram, {kept100 === 0 ? 'quase nada sobrou' : <>{kept100 === 1 ? 'sobrou' : 'sobraram'} <strong className="nowrap">R$ {kept100}</strong></>}.</p>}
           {outside.length > 0 && <div className="money-outside">{outside.map((t) => <p key={t}>{t}</p>)}</div>}
           {!readOnly && (pending > 0 || kept > 0) && (
             <button className="money-pending" onClick={goAsk}>
@@ -285,6 +282,8 @@ export default function CashView(props) {
 
       <div className="money-cols">
         <div className="money-main">
+          {months.some((m) => m.count > 0) && <MoneyCake items={items} months={months} month={month} tips={tips} onPick={pickMonth} />}
+
           <section className="panel money-happened">
             <h2 className="section-title">O que aconteceu</h2>
             {all && <label className="search"><span className="sr-only">Procurar</span><input type="search" placeholder="Procurar" value={query} onChange={(e) => setQuery(e.target.value)} /></label>}
@@ -321,15 +320,9 @@ export default function CashView(props) {
             {(list.length > FEW || quiet.length > 0) && <button className="btn text" onClick={() => { setAll(!all); setQuery(''); }}>{all ? 'Mostrar menos' : `Ver tudo (${list.length + quiet.length})`}</button>}
           </section>
 
-          {months.some((m) => m.count > 0) && <MonthsChart months={months} current={month} onPick={pickMonth} />}
-
-          {shares.parts.length > 0 && <SharesChart shares={shares} monthLabel={longMonth(month)} friendly={friendly} />}
-
           <ChannelPanel orders={orders} month={month} />
 
           <ReportPanel items={items} categories={categories} month={month} />
-
-          {balances.map(({ a, days }) => <BalanceChart key={a.id} name={a.name} days={days} />)}
         </div>
         <div className="money-side">
           {bills && <BillsPanel bills={bills} orders={orders} clients={clients} have={bank.balances.some((b) => b.last_date) ? bank.balances.reduce((a, b) => a + b.balance_cents, 0) : null} readOnly={readOnly} openDrawer={openDrawer} openOrder={openOrder} onUndoPay={undoPay} onPay={payClick} />}
@@ -348,8 +341,6 @@ export default function CashView(props) {
               </ul>
             </section>
           )}
-
-          {tips.length > 0 && <Tips tips={tips} />}
         </div>
       </div>
 

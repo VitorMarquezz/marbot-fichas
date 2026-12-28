@@ -2,11 +2,16 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { costParts, money, priceParts, qtyFmt, unitSummary } from '../lib/costs.js';
 import { lacksUnitProfit } from '../lib/browse.js';
 import { toNum } from '../lib/number.js';
-import { OLD_AFTER, ago, isOld, oldInRecipe, priceCheck } from '../lib/priceAge.js';
+import { OLD_AFTER, ago, isOld, oldInRecipe, priceCheck, priceMove } from '../lib/priceAge.js';
 import { norm } from '../lib/match.js';
+import AppPrices from './AppPrices.jsx';
 import FichaEditor from './FichaEditor.jsx';
 import PackagingPanel, { RowNote, rowKeys } from './PackagingPanel.jsx';
 import ParamsView from './ParamsView.jsx';
+import RecipeHealth, { CompareRecipes } from './RecipeHealth.jsx';
+import { behind, PRICE_MODES } from '../lib/recipeSync.js';
+import ReceiptChat from './ReceiptChat.jsx';
+import { kitchenItems } from '../lib/shopping.js';
 import TabCarousel from './TabCarousel.jsx';
 import { IconAlert, IconExternal, IconPencil, IconPlus, IconTrash } from './Icons.jsx';
 
@@ -16,7 +21,7 @@ const Caret = ({ open }) => (<svg width="16" height="16" viewBox="0 0 24 24" fil
  * Telas que leem a planilha. section 'sheet': uma aba de receitas por botão no topo, com as receitas em cartões;
  * 'ingredients' e 'params': as abas de apoio, cada uma com seu item no menu.
  */
-export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, client, catalog, loadCatalog, sheetUrl, onNewInTab, onError, settings, readOnly, onSyntax }) {
+export default function SheetBrowser({ store, section = 'sheet', openRecipe, onOpened, client, catalog, loadCatalog, sheetUrl, onNewInTab, onError, settings, readOnly, onSyntax }) {
   const tabs = useMemo(() => {
     if (!catalog) return [];
     const ing = catalog.allSheets.find((s) => s.title === client.s.ingredientsTab);
@@ -127,6 +132,34 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
     await load(true);
   }
 
+  async function saveApps(patch) {
+    await client.saveApps(patch);
+    await loadCatalog(true);
+  }
+
+  const [comparing, setComparing] = useState(false); // todas as receitas lado a lado
+  const [reading, setReading] = useState(false);
+  async function compare() {
+    if (comparing) { setComparing(false); return; }
+    setReading(true);
+    try {
+      const lists = await Promise.all(catalog.tabs.map((t) => client.loadFichas(t.title)));
+      setCache(Object.fromEntries(catalog.tabs.map((t, i) => [t.title, lists[i]])));
+      setComparing(true);
+    } catch (e) {
+      onError(e.message);
+    }
+    setReading(false);
+  }
+  async function updateRecipe(f) {
+    await client.updateRecipe(tab.title, f, catalog);
+    await load(true);
+  }
+  async function saveCharged(f, price) {
+    await client.saveCharged(tab.title, tab.sheetId, f, price);
+    await load(true);
+  }
+
   const [adding, setAdding] = useState(false);
   /** Põe a linha "Lucro por unidade" nas receitas antigas de todas as abas da planilha do Google. */
   async function addUnitProfit() {
@@ -160,7 +193,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
   const keyOf = (f) => `${active}:${f.row}`;
   // em tela larga sempre há uma receita aberta: a escolhida ou a primeira da lista
   const picked = wide ? fichas.find((f) => open.has(keyOf(f))) || fichas[0] : null;
-  const body = (f) => <FichaBody key={`${keyOf(f)}:${f.name}`} f={f} startEditing={editNow === f.name} onEditing={setEditing} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />;
+  const body = (f) => <FichaBody key={`${keyOf(f)}:${f.name}`} f={f} startEditing={editNow === f.name} onEditing={setEditing} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onSaveApps={saveApps} onCharged={(price) => saveCharged(f, price)} onUpdate={() => updateRecipe(f)} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />;
   const toggle = (key) => setOpen((s) => { if (wide) return new Set([key]); const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
   return (
@@ -171,7 +204,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
           <p className="muted small">
             {tab?.isParams ? 'Margem, taxa do cartão, perda e custo fixo' : tab?.isIngredients
               ? `${catalog.ingredients.length} ingredientes · ${catalog.packaging.length} embalagens`
-              : loading && !cache[active] ? 'Carregando receitas…' : `${fichas.length} ${fichas.length === 1 ? 'receita' : 'receitas'} em ${tab?.label || ''}, na sua planilha do Google`}
+              : comparing ? 'Todas as receitas, lado a lado' : loading && !cache[active] ? 'Carregando receitas…' : `${fichas.length} ${fichas.length === 1 ? 'receita' : 'receitas'} em ${tab?.label || ''}, na sua planilha do Google`}
           </p>
         </div>
         <div className="browser-tools">
@@ -179,6 +212,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
             <span className="sr-only">Buscar</span>
             <input type="search" placeholder="Buscar ingrediente" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>}
+          {recipes && <button className="btn small" aria-pressed={comparing} onClick={compare} disabled={reading || editing}>{reading ? 'Abrindo…' : comparing ? 'Voltar às receitas' : 'Comparar receitas'}</button>}
           <button className="btn small ghost" onClick={refresh} disabled={loading}>{loading ? 'Atualizando…' : 'Atualizar'}</button>
           {sheetUrl && tab && (
             <a className="btn small ghost" href={sheetUrl(tab.sheetId)} target="_blank" rel="noreferrer"><IconExternal width={16} height={16} /> Abrir planilha</a>
@@ -189,12 +223,17 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
         </div>
       </div>
 
-      {recipes && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Tipos de doce" disabled={editing} />}
+      {recipes && !comparing && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Tipos de doce" disabled={editing} />}
 
-      {tab?.isParams ? (
+      {recipes && comparing ? (
+        <CompareRecipes
+          list={catalog.tabs.flatMap((t) => (cache[t.title] || []).map((f) => ({ tab: t.title, label: pretty(t.title), f })))}
+          onOpen={(title, f) => { setComparing(false); setActive(title); setOpen(new Set([`${title}:${f.row}`])); }}
+        />
+      ) : tab?.isParams ? (
         <ParamsView params={catalog.params} tabs={catalog.tabs} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} storageKey={settings.demo ? 'demo' : settings.spreadsheetId} />
       ) : tab?.isIngredients ? (
-        <IngredientsView catalog={catalog} query={query} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
+        <IngredientsView store={store} catalog={catalog} query={query} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
       ) : (<>
         {!readOnly && fichas.some(lacksUnitProfit) && (
           <div className="unit-profit-add">
@@ -266,7 +305,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
 const WIDE = '(min-width: 1100px)';
 const TIMES = [[0.5, '½', 'Meia receita'], [1, '1x', 'Uma receita'], [2, '2x', 'Duas receitas'], [3, '3x', 'Três receitas']];
 
-function FichaBody({ f, startEditing = false, onEditing, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly }) {
+function FichaBody({ f, onCharged, onUpdate, startEditing = false, onEditing, tab, sheetUrl, sheetId, catalog, onDelete, onSave, onSaveApps, readOnly }) {
   const t = f.totals;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -302,10 +341,30 @@ function FichaBody({ f, startEditing = false, onEditing, tab, sheetUrl, sheetId,
   }
 
   const old = oldInRecipe(f, catalog);
+  const waiting = behind(f, catalog);
+  async function doUpdate() {
+    setBusy(true);
+    setErr('');
+    try {
+      await onUpdate();
+    } catch (e) {
+      setErr(e.message);
+    }
+    setBusy(false);
+  }
+  const sum = unitSummary(t);
   return (
     <div className="ficha-body">
       {old.length > 0 && <p className="limit-note small">{old.length === 1 ? 'Um preço desta receita pode ter mudado' : 'Alguns preços desta receita podem ter mudado'}: {old.join(', ')}. Confira em Ingredientes.</p>}
+      {waiting.length > 0 && (
+        <div className="callout info price-check" role="status">
+          <p><strong>Esta receita não está com os preços de agora.</strong> {waiting.map((w) => `${w.name}: ${money(w.was)} → ${money(w.now)}`).join('; ')}.</p>
+          {!readOnly && <button className="btn small primary" onClick={doUpdate} disabled={busy}>{busy ? 'Atualizando…' : 'Atualizar receita'}</button>}
+        </div>
+      )}
       <FichaSum t={t} times={times} />
+      {catalog.params && !f.hasErrors && <AppPrices apps={catalog.params.apps} cost={sum.cost ?? 0} profit={sum.profit} onSave={onSaveApps} readOnly={readOnly} />}
+      <RecipeHealth key={f.charged ?? 'sem'} f={f} catalog={catalog} unitOf={unitOf} onCharged={onCharged} readOnly={readOnly} />
       <div className="ficha-times">
         <span className="small" id={`times-${f.row}`}>Quanto vai fazer?</span>
         <div className="segmented mini" role="radiogroup" aria-labelledby={`times-${f.row}`}>
@@ -410,15 +469,23 @@ function FichaSum({ t, times }) {
           <div className="total"><dt>Venda da receita</dt><dd>{shown(x(t.recipePrice))}</dd></div>
           {u.cardFee != null && <div><dt>Taxa do cartão</dt><dd>{money(x(t.card))}</dd></div>}
         </dl>
-        <p className="muted small">Lucro estimado: não desconta seu tempo de trabalho, impostos, entrega nem taxa de aplicativo.</p>
+        <p className="muted small">Lucro estimado da venda direta: não desconta seu tempo de trabalho, impostos nem entrega.</p>
       </details>
     </div>
   );
 }
 
+/** "▲ 12% desde 10/10", pelos preços que a anotação guardou. */
+export function Moved({ item }) {
+  const m = priceMove(item);
+  if (!m) return null;
+  const up = m.change > 0;
+  return <small className={`price-move ${up ? '' : 'down'}`}>{up ? '▲ subiu' : '▼ caiu'} {Math.round(Math.abs(m.change) * 100)}% desde {m.since.slice(8, 10)}/{m.since.slice(5, 7)}</small>;
+}
+
 const EMPTY = { name: '', pack: '', unit: 'g', price: '' };
 
-function IngredientsView({ catalog, query, client, reload, onError, readOnly }) {
+function IngredientsView({ store, catalog, query, client, reload, onError, readOnly }) {
   const q = norm(query);
   const [order, setOrder] = useState(() => safeRead('marbot.ingOrder') || 'added');
   const [shut, setShut] = useState(() => new Set(JSON.parse(safeRead('marbot.ingShut') || '[]')));
@@ -454,11 +521,25 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
     }
   }
 
+  const mode = catalog.params?.priceMode || 'auto';
+  const sync = { tabs: catalog.tabs, mode };
+  const [updated, setUpdated] = useState(false);
+  const updateAll = () => run(async () => { await client.refreshRecipes(catalog.tabs, catalog); setUpdated(true); });
+  const pickMode = (m) => m !== mode && run(async () => {
+    await client.savePriceMode(m);
+    if (m === 'auto') await client.refreshRecipes(catalog.tabs, catalog); // o que ficou esperando entra agora
+    setUpdated(false);
+  });
+
+  const [note, setNote] = useState(null); // estoque lido na hora de abrir a notinha; null = fechada
+  const loadStock = async () => { const { items } = await store.stock(); setNote(items); };
+  const readReceiptNow = () => { setBusy(true); loadStock().catch((e) => onError(e.message)).finally(() => setBusy(false)); };
+
   const canSave = !busy && valid && !dup(form.name, editing);
   const save = () => canSave && run(async () => {
     const x = { name: form.name.trim(), pack: toNum(form.pack), unit: form.unit, price: toNum(form.price) };
     if (editing === 'new') await client.addIngredients([x]);
-    else await client.updateIngredient(editing, catalog.ingredients.find((i) => i.row === editing).name, x);
+    else await client.updateIngredient(editing, catalog.ingredients.find((i) => i.row === editing).name, x, sync);
     setEditing(null);
   });
 
@@ -486,7 +567,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
       </td>
     </tr>
     {dup(form.name, editing) && <RowNote>Já existe um ingrediente com esse nome.</RowNote>}
-    {renamed && <RowNote>As receitas que usam o nome antigo ficam sem preço até você trocar o nome nelas também.</RowNote>}
+    {renamed && <RowNote>O nome também será trocado nas receitas.</RowNote>}
     </Fragment>
   );
 
@@ -504,6 +585,26 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
           </span>
         </div>
       )}
+      {catalog.params && (
+        <section className="panel price-mode">
+          <div className="inline">
+            <span>Quando um preço mudar, as receitas:</span>
+            <div className="segmented mini" role="radiogroup" aria-label="Como as receitas pegam o preço novo">
+              {PRICE_MODES.map(([m, label]) => <button key={m} role="radio" aria-checked={mode === m} className={mode === m ? 'on' : ''} disabled={busy || readOnly} onClick={() => pickMode(m)}>{label}</button>)}
+            </div>
+            {mode === 'manual' && !readOnly && <button className="btn small" onClick={updateAll} disabled={busy}>{busy ? 'Atualizando…' : 'Atualizar todas agora'}</button>}
+          </div>
+          <p className="muted small" role="status">{mode === 'manual' ? (updated ? 'Pronto, todas as receitas estão com os preços de agora.' : 'Cada receita guarda o preço antigo e mostra um botão “Atualizar”.') : 'O custo das receitas muda junto com o preço.'}</p>
+        </section>
+      )}
+      {store && !readOnly && (
+        <div className="callout info price-check">
+          <p><strong>Fez compras?</strong> Mande a foto da notinha: o que veio entra no estoque, e os preços podem ser atualizados aqui.</p>
+          <button className="btn small primary" onClick={readReceiptNow} disabled={busy}>Ler notinha</button>
+        </div>
+      )}
+      {note && <ReceiptChat store={store} stock={note} items={kitchenItems(catalog)} reload={loadStock} onClose={() => setNote(null)}
+        onPrices={async (list) => { await client.savePrices(list, sync); await reload(); }} priceMode={mode} />}
       <div className="ing-toolbar">
         <span className="muted small">Ordem:</span>
         <div className="segmented mini" role="radiogroup" aria-label="Ordem da lista">
@@ -532,7 +633,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
                 <tr className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
                   <td className="num" data-label="Pacote">{qtyFmt(i.pack)} {i.unit || 'g'}</td>
-                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}</td>
+                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}<Moved item={i} /></td>
                   <td className="num muted row-tools">
                     {removing === i.row ? (
                       <span className="confirm-del">
@@ -562,7 +663,6 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
         catalog={catalog} packs={packs} client={client} reload={reload} onError={onError} readOnly={readOnly}
         open={!shut.has('pack')} onToggle={() => toggleShut('pack')}
       />
-      <p className="muted small"><IconAlert width={14} height={14} /> As receitas usam estes preços e se atualizam sozinhas quando um preço muda.</p>
     </div>
   );
 }

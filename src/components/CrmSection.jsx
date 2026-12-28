@@ -30,7 +30,7 @@ import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, cleanOrder, isoDate, sameValue, savedNote, suggestRecipe, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onPlan, onJoined, openAt, topSpot, newOrder, onNewOrder }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, savePrices, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onPlan, onJoined, openAt, topSpot, newOrder, onNewOrder }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
@@ -100,7 +100,12 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
 
   useEffect(() => { if (data) onTeam(data.team); }, [data?.team]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data) onPlan(data.plan); }, [data?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (data) onNotices(operator ? [] : notices({ ...data, stock })); }, [data, stock, operator, onNotices]);
+  useEffect(() => { if (data) onNotices(operator ? [] : notices({ ...data, stock, recipes })); }, [data, stock, recipes, operator, onNotices]);
+  // para o aviso de pouco lucro: lê as receitas uma vez, quando a planilha está ligada
+  useEffect(() => {
+    if (!data || operator || !sheetReady) return;
+    loadRecipes?.().then(setRecipes).catch(() => { /* sem as receitas, só não avisa */ });
+  }, [!!data, operator, sheetReady, view === 'home']); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!data || operator) return undefined;
     let on = true;
@@ -278,6 +283,9 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     setDrawer({ kind: row.id && row.status === CANCELED.id ? 'canceled' : 'order', row });
     loadRecipes?.().then(setRecipes).catch(() => { /* sem as receitas, o orçamento sugere o cardápio e o que já vendeu */ });
   };
+  // o gráfico do Início mostra o lucro quando algum produto já tem receita ligada; sem isso, não lê a planilha à toa
+  const wantsCosts = view === 'home' && !!data && !operator && sheetReady && data.orders.some((o) => o.items.some((i) => i.recipe?.per));
+  useEffect(() => { if (wantsCosts) loadRecipes().then(setRecipes).catch(() => { /* sem a planilha, fica só o que vendeu */ }); }, [wantsCosts]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Novo", na barra do celular: abre o orçamento assim que os dados chegam
   useEffect(() => {
     if (!newOrder || !data) return;
@@ -307,12 +315,12 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
         <>
           {operator && view === 'home' && <WorkView {...data} store={store} readOnly={readOnly} reload={load} onJoined={onJoined} onStatus={(id, status) => attempt(async () => { await store.workStatus(id, status); put('orders', { ...data.orders.find((o) => o.id === id), status }); })} />}
           {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
-          {!operator && view === 'home' && <HomeView topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
+          {!operator && view === 'home' && <HomeView recipes={recipes} topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} startDay={startDay} menuLink={menuLink} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} acceptRequest={acceptRequest} onTold={tellPaid} short={data.orders && stockAlerts(data.orders, stock).short} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} onPay={setPay} />}
-          {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} onStock={setStock} />}
+          {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} onStock={setStock} savePrices={savePrices} />}
           {view === 'posts' && <PostsView {...data} store={store} readOnly={readOnly} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}

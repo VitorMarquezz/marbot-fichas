@@ -134,7 +134,7 @@ export const nameSkipped = {
  */
 export const askAssistant = async (body, signal) => (await callAssistant(body, signal)).text;
 /** Lê a notinha. @param {string[]} photos partes da foto, de cima para baixo @returns {Promise<{text:string, cut:boolean}>} */
-export const readNote = (photos, signal) => callAssistant({ action: 'note', photos }, signal);
+export const readNote = (photos, signal) => callAssistant({ action: 'note', photos, prices: true }, signal);
 
 async function callAssistant(body, signal) {
   const { data, error } = await supabase.functions.invoke('assistente', { body, signal });

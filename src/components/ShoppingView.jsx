@@ -10,7 +10,7 @@ const PERIODS = [[7, '7 dias'], [14, '14 dias'], [30, '30 dias']];
 const NO_STOCK = { items: [], moves: [], done: [] };
 
 /** Compras e estoque: o que as encomendas pedem, o que ela tem e o que falta comprar. */
-export default function ShoppingView({ orders, clients, store, readOnly, openOrder, shop, setShop, loadKitchen, sheetReady, onGo, operator, onKitchen, onStock }) {
+export default function ShoppingView({ orders, clients, store, readOnly, openOrder, shop, setShop, loadKitchen, sheetReady, onGo, operator, onKitchen, onStock, savePrices }) {
   const [tab, setTab] = useState(operator ? 'stock' : 'list'); // a lista de compras usa os preços da planilha, que é de quem calcula
   const [kitchen, setKitchen] = useState(undefined); // undefined = lendo; null = sem planilha
   const [stock, setStock] = useState(null);
@@ -41,7 +41,7 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
       <div className="browser-bar">
         <div>
           <h1 className="display browser-title">Compras e estoque</h1>
-          <p className="muted small">O que as encomendas confirmadas vão usar, já somado</p>
+          <p className="muted small">A lista se monta sozinha: o que as encomendas pedem e o que está acabando</p>
         </div>
         <div className="browser-tools">
           <button className="btn small" disabled={kitchen === undefined} onClick={() => { loadSheet(true); loadStock(); }}>Atualizar</button>
@@ -67,7 +67,8 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
       {tab === 'list' && kitchen && <ShoppingList {...{ orders, names, recipes, items, stock: now.items, shop, setShop, openOrder, readOnly }} from={today} />}
       {tab === 'stock' && stock && <StockPanel store={store} stock={stock} items={items} orders={orders} clients={clients} readOnly={readOnly} reload={loadStock}
         forecast={stockForecast(orders, stock.items, recipes, items)} connected={!!kitchen} auto={operator || !orders.length || 'usage' in orders[0]} />}
-      {reading && <ReceiptChat store={store} stock={now.items} items={items} reload={loadStock} onClose={() => setReading(false)} />}
+      {reading && <ReceiptChat store={store} stock={now.items} items={items} reload={loadStock} onClose={() => setReading(false)}
+        onPrices={savePrices && !operator && !readOnly && kitchen ? async (list) => { await savePrices(list); await loadSheet(true); } : null} priceMode={kitchen?.catalog.params?.priceMode} />}
     </div>
   );
 }
@@ -103,7 +104,8 @@ function ShoppingList({ orders, names, recipes, items, stock, shop, setShop, ope
       </div>
       <p className="small">
         {l.need > 0 ? <>Precisa de <b>{amountText(l.need, l.unit)}</b></> : 'Nenhuma encomenda usa neste período'}
-        {l.min > 0 && <>, e você quer manter {amountText(l.min, l.unit)}</>}
+        {l.min > 0 && !l.running && <>, e você quer manter {amountText(l.min, l.unit)}</>}
+        {l.running && <>{dot} Está acabando no estoque</>}
         {l.missing > 0 && l.have > 0 && <>{dot} Falta <b>{amountText(l.missing, l.unit)}</b></>}
         {!l.missing && <>{dot} O que você tem dá.</>}{l.missing > 0 && dot}
       </p>
