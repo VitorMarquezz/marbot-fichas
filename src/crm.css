@@ -16,6 +16,8 @@
 
 /* ---------- avisos ---------- */
 .allergy { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--bad-soft); color: #8a1733; overflow-wrap: anywhere; }
+.day-note { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.day-note span { flex: 1 1 220px; }
 .limit-note, .bday-note { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--warn-soft); color: var(--warn); }
 
 /* ---------- clientes ---------- */

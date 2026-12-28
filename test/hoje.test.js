@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { MAX } from '../src/lib/assistant.js';
-import { canWait, clockText, dayRequest, itemMinutes, markKey, mergeTimes, planToday, productTimes, readDay, schedule, signature, spanText, withWeek } from '../src/lib/today.js';
+import { canWait, clockText, dayAdvice, dayRequest, finish, itemMinutes, markKey, mergeTimes, mornings, planToday, productTimes, readDay, schedule, signature, spanText, startedToday, withWeek } from '../src/lib/today.js';
 
 const today = '2026-12-28'; // segunda
 const now = 8 * 60;
@@ -141,4 +141,74 @@ test('o cadastro não passa do tamanho do banco: a leitura do dia é a primeira 
 test('os tempos aparecem pela maior encomenda de cada doce', () => {
   const list = productTimes([order('a', '2026-12-29', [['Brigadeiro', 50]]), order('b', '2026-12-30', [['brigadeiro', 200]]), order('c', '2026-12-30', [['Pudim', 1]], { status: 'orcamento' })], tempos, today);
   assert.deepEqual(list.map((p) => [p.key, p.qty, p.minutes]), [['brigadeiro', 200, 240]]);
+});
+
+const at = (time) => new Date(`${today}T${time}`);
+const iso = (time) => at(time).toISOString();
+
+test('Comecei e Pronta: guarda o tempo medido, sem o almoço, e depois tira a média', () => {
+  const a = order('a', '2026-12-29', [['Bolo', 2]]);
+  const first = finish(a, { a: iso('09:00') }, tempos, {}, at('11:00').getTime());
+  assert.deepEqual([first.minutes, first.tempos.bolo, first.started], [120, [120, 2, 'real'], {}]); // troca a estimativa
+  assert.deepEqual(finish(a, { a: iso('09:00') }, first.tempos, {}, at('12:00').getTime()).tempos.bolo, [150, 2, 'real']);
+  assert.equal(finish(a, { a: iso('11:00') }, tempos, {}, at('14:00').getTime()).minutes, 120); // 1 hora de almoço
+  assert.equal(finish(a, { a: iso('11:00') }, tempos, { almoco: '' }, at('14:00').getTime()).minutes, 180);
+  assert.equal(finish(a, { a: iso('09:00') }, tempos, {}, at('09:02').getTime()).minutes, null); // toque sem querer
+  assert.deepEqual(finish(a, {}, tempos).tempos, tempos);
+  assert.deepEqual(startedToday({ a: iso('09:00'), b: '2026-12-26T12:00:00Z' }, today), { a: iso('09:00') });
+});
+
+test('dois doces dividem o tempo, e duas encomendas juntas somam só o que passou no relógio', () => {
+  const mix = finish(order('m', today, [['Bolo', 1], ['Brigadeiro', 50]]), { m: iso('08:00') }, tempos, {}, at('10:00').getTime());
+  assert.deepEqual([mix.tempos.bolo[0], mix.tempos.brigadeiro[0]], [90, 30]); // a conta de antes era 180 e 60
+  const a = finish(order('a', today, [['Bolo', 1]]), { a: iso('08:00'), b: iso('08:00') }, {}, {}, at('10:00').getTime());
+  const b = finish(order('b', today, [['Torta', 1]]), a.started, a.tempos, {}, at('11:00').getTime());
+  assert.deepEqual([a.minutes, b.minutes], [60, 120]);
+});
+
+test('o que já começou vem primeiro, é de hoje e mostra quanto falta', () => {
+  const list = [order('a', today, [['Bolo', 1]], { due_time: '17:00' }), order('b', '2026-12-31', [['Torta', 1]])];
+  const p = plan(list, { started: { b: iso('08:00') }, now: 9 * 60, order: ['fazer:a', 'fazer:b'] });
+  const [t] = p.tasks;
+  assert.deepEqual([t.id, t.gone, t.minutes], ['fazer:b', 60, 180]);
+});
+
+test('o mesmo doce em encomendas perto vira uma leva só', () => {
+  const list = [order('a', '2026-12-29', [['Brigadeiro', 100]]), order('b', '2026-12-31', [['brigadeiro ', 50], ['Bolo', 1]]), order('c', '2027-01-05', [['Brigadeiro', 80]])];
+  const [b, ...rest] = plan(list).batches;
+  assert.deepEqual([b.name, b.qty, rest.length], ['Brigadeiro', 150, 0]);
+  assert.equal(b.text, '100 para amanhã; 50 para quinta, 31/12');
+  assert.deepEqual(plan(list.slice(1)).batches, []); // nada disso é feito hoje
+});
+
+test('orçamento em dia cheio avisa e sugere a data mais perto em que cabe', () => {
+  const x = { tempos, today, now };
+  const draft = (due_date, items = [['Bolo', 1]]) => order('novo', due_date, items, { status: 'orcamento' });
+  const crowd = ['2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01'].flatMap((d, n) => [0, 1].map((k) => order(`${n}${k}`, d, [['Torta', 1.8]])));
+  assert.equal(dayAdvice(draft('2026-12-31'), [], x), null);
+  const a = dayAdvice(draft('2026-12-31'), crowd, x);
+  assert.ok(a.minutes >= 450 && a.free > '2026-12-31', JSON.stringify(a));
+  assert.equal(dayAdvice(draft(a.free), crowd, x), null);
+  assert.ok(dayAdvice(draft('2026-12-31', [['Pudim', 1]]), crowd, x)); // sem saber o tempo também avisa
+  assert.equal(dayAdvice(draft('2026-12-31', [['Pudim', 1]]), [], x), null);
+  const big = dayAdvice(draft('2026-12-31', [['Bolo', 5]]), [], x);
+  assert.deepEqual([big.minutes, big.mine, big.free], [0, 900, '']); // não cabe em dia nenhum: não inventa data
+  const limit = dayAdvice(draft('2026-12-31'), [order('u', '2026-12-31', [['Pudim', 1]])], { ...x, settings: { limit_on: true, limit_kind: 'encomendas', limit_value: 1 } });
+  assert.deepEqual([limit.limit, limit.free], [true, '2027-01-01']);
+  assert.equal(dayAdvice(draft('2026-12-20'), crowd, x), null);
+});
+
+test('resumo da manhã: meia hora antes de começar, sem nome de cliente, e calado em dia vazio', () => {
+  const list = [order('a', '2026-12-30', [['Bolo', 1]], { due_time: '14:00' }), order('b', '2026-12-31', [['Brigadeiro', 50]], { status: 'pronta' })];
+  const all = mornings(list, { tempos, today, clock: at('08:00') });
+  assert.deepEqual(all.map((r) => r.key), ['2026-12-29:manha', '2026-12-30:manha', '2026-12-31:manha']);
+  assert.deepEqual([all[0].title, all[0].body, all[0].at.getHours() * 60 + all[0].at.getMinutes()], ['Hoje: comece às 8h', 'Para fazer: 1 Bolo. Nada para entregar hoje.', 450]);
+  assert.equal(all[1].body, 'Sai hoje: 1 encomenda, às 14h.');
+  assert.doesNotMatch(JSON.stringify(all), /Secret/);
+  assert.deepEqual(mornings(list, { tempos, today, prefs: { avisos: false } }), []);
+  // sai cedo no mesmo dia: precisa começar antes
+  const [soon] = mornings([order('c', today, [['Brigadeiro', 100]], { due_time: '09:00' })], { tempos, today, clock: at('05:00') });
+  assert.equal(soon.title, 'Hoje: comece às 6h35');
+  const long = mornings([order('d', '2026-12-30', Array.from({ length: 9 }, (_, i) => [`Doce de nome comprido ${i}`, 10]), { due_time: '09:00', delivery: true })], { today, clock: at('05:00') });
+  assert.ok(long.every((r) => r.body.length <= 160 && r.title.length <= 80));
 });

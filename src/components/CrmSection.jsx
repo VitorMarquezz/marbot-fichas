@@ -12,7 +12,9 @@ import { siteUrl } from '../lib/account.js';
 import { charge, menuLinkOf, payUntil, paymentText, toCheck } from '../lib/payments.js';
 import { acceptedOrder } from '../lib/requests.js';
 import { shopName } from '../lib/shop.js';
-import { CANCELED, changeNote, changedFields, cleanOrder, isoDate, sameValue, savedNote, suggestRecipe, undoChanges } from '../lib/crm.js';
+import { planWeek, reminders } from '../lib/week.js';
+import { setDesktopReminders } from '../lib/remind.js';
+import { CANCELED, addDays, changeNote, changedFields, cleanOrder, isoDate, sameValue, savedNote, suggestRecipe, undoChanges } from '../lib/crm.js';
 
 // só o Início vem junto com o app; as outras telas e os formulários chegam quando são abertos
 const OrdersView = part(() => import('./OrdersView.jsx'));
@@ -119,9 +121,31 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const pro = !!data?.plan && data.plan.plano !== 'free';
   useEffect(() => {
     if (!pro) return;
-    Promise.all([store.posts(), store.weekMarks()]).then(([s, marks]) => setWeek({ prefs: s.profile?.dados?.semana || {}, marks })).catch(() => { /* sem a Minha semana no banco: só não avisa */ });
+    Promise.all([store.posts(), store.weekMarks()]).then(([s, marks]) => setWeek((w) => ({ ...w, prefs: s.profile?.dados?.semana || {}, marks }))).catch(() => { /* sem a Minha semana no banco: só não avisa */ });
   }, [store, pro, view]);
   useEffect(() => { if (data) onNotices(operator ? [] : notices({ ...data, stock, recipes, week })); }, [data, stock, recipes, week, operator, onNotices]);
+  // avisos no aparelho: o resumo da manhã e a hora de postar acompanham a agenda, mesmo sem abrir Minha semana
+  const sent = useRef('');
+  useEffect(() => {
+    if (!data || !week || readOnly || operator) return undefined;
+    const t = setTimeout(async () => {
+      try {
+        const { mornings } = await import('../lib/today.js'); // só quem tem Minha semana baixa esta conta
+        const { prefs, marks, temas } = week;
+        const today = isoDate();
+        const list = [
+          ...mornings(data.orders, { prefs, tempos: prefs.tempos, today }),
+          ...reminders([today, addDays(today, 7)].flatMap((d, n) => planWeek({ items: data.menu_items, orders: data.orders, prefs, today: d, radar: n ? undefined : temas })), prefs, marks),
+        ].sort((a, b) => a.at - b.at);
+        const now = JSON.stringify(list);
+        if (now === sent.current) return;
+        setDesktopReminders(list);
+        await store.saveReminders(list);
+        sent.current = now;
+      } catch { /* tenta de novo na próxima mudança */ }
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [data?.orders, data?.menu_items, week, readOnly, operator, store]); // eslint-disable-line react-hooks/exhaustive-deps
   // para o aviso de pouco lucro: lê as receitas uma vez, quando a planilha está ligada
   useEffect(() => {
     if (!data || operator || !sheetReady) return;
@@ -165,7 +189,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     ahead.current = true;
     store.addBills(rows).then((added) => (added.length ? added.forEach((r) => put('bills', r)) : load())).catch(() => {}).finally(() => { ahead.current = false; });
   }, [data?.bills, readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
-  const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); if (!e.offline) onUse('erro-dados'); } };
+  const attempt = async (fn) => { setError(''); try { await fn(); } catch (e) { setError(e.message); if (!e.offline) onUse('erro-dados'); return false; } return true; };
   /* Estoque: a receita mora na planilha, e quem desconta é o banco. Aqui o app deixa escrito em cada encomenda o que ela usa.
      Roda por trás: se a planilha ou a conexão falhar, tenta de novo na próxima mudança, sem incomodar. */
   const counting = useRef(false);
@@ -342,7 +366,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} onPay={setPay} />}
           {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} onStock={setStock} savePrices={savePrices} />}
-          {view === 'posts' && <PostsView {...data} {...{ store, readOnly, stock, agenda, openOrder, patchOrder }} onGo={(v, at = '') => { v === 'agenda' ? setStartDay(at) : setStartStage(at); onGo(v); }} />}
+          {view === 'posts' && <PostsView {...data} {...{ store, readOnly, stock, agenda, openOrder, patchOrder }} onWeek={setWeek} onGo={(v, at = '') => { v === 'agenda' ? setStartDay(at) : setStartStage(at); onGo(v); }} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
           {done && (
@@ -352,7 +376,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
               <button className="icon-btn" onClick={() => setDone(null)} aria-label="Fechar aviso"><IconX width={16} height={16} /></button>
             </div>
           )}
-          {drawer?.kind === 'order' && <OrderForm {...form} agenda={agenda} onSave={saveOrder} recipes={recipes} onCancelOrder={openCancel} />}
+          {drawer?.kind === 'order' && <OrderForm {...form} agenda={agenda} week={week?.prefs} onSave={saveOrder} recipes={recipes} onCancelOrder={openCancel} />}
           {drawer?.kind === 'cancel' && <CancelForm {...form} />}
           {drawer?.kind === 'canceled' && <CanceledForm {...form} />}
           {drawer?.kind === 'client' && <ClientForm {...form} />}

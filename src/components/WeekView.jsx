@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { isoDate, addDays, dateBr } from '../lib/crm.js';
+import { isoDate, dateBr } from '../lib/crm.js';
 import { DAYS } from '../lib/posts.js';
-import { DEFAULT_PREFS, dayName, planWeek, reminders, weekDays } from '../lib/week.js';
-import { isDesktopReminders, reminderState, setDesktopReminders, subscribe } from '../lib/remind.js';
+import { DEFAULT_PREFS, dayName, planWeek, weekDays } from '../lib/week.js';
+import { isDesktopReminders, reminderState, subscribe } from '../lib/remind.js';
 import { Mini } from './PostArt.jsx';
 import { Talk, Waiting } from './PostTalk.jsx';
 import TodayPanel, { NextDays } from './TodayPanel.jsx';
@@ -18,6 +18,8 @@ export default function WeekView({ view, data, children, store, readOnly, profil
   const prefs = { ...DEFAULT_PREFS, ...profile?.dados?.semana };
   const today = isoDate();
   const [marks, setMarks] = useState({});
+  const [loaded, setLoaded] = useState(false);
+  const [pushKey, setPushKey] = useState('');
   const [radar, setRadar] = useState(null);
   const [script, setScript] = useState(null);
   const [who, setWho] = useState('eu');
@@ -26,11 +28,12 @@ export default function WeekView({ view, data, children, store, readOnly, profil
   const [day, setDay] = useState(today); // dia escolhido na tira
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notify, setNotify] = useState(reminderState);
+  const [notify, setNotify] = useState(() => reminderState(''));
   const fail = (e) => setError(e.message);
 
   useEffect(() => {
-    store.weekMarks().then(setMarks, fail);
+    store.weekMarks().then((m) => { setMarks(m); setLoaded(true); }, fail);
+    store.pushKey().then((k) => { setPushKey(k); setNotify(reminderState(k)); }, () => { /* sem a chave, a tela diz que os avisos não foram ligados */ });
     store.savedScript(weekDays(today)[0]).then(setScript, () => {});
     // o Radar é um extra: sem ele, a semana sai do mesmo jeito. Só é pedido a quem já criou algo com a IA:
     // com a função `agentes` fora do ar, o pedido automático só enchia o navegador de erros
@@ -39,12 +42,8 @@ export default function WeekView({ view, data, children, store, readOnly, profil
 
   const temas = radar?.temas;
   const plan = useMemo(() => planWeek({ items: menu_items, orders, prefs, today, radar: temas }), [menu_items, orders, profile, temas, today]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => {
-    const next = planWeek({ items: menu_items, orders, prefs, today: addDays(today, 7) });
-    const list = reminders([...plan, ...next], prefs, marks);
-    setDesktopReminders(list);
-    if (!readOnly) store.saveReminders(list).catch(() => { /* tenta de novo na próxima vez que abrir */ });
-  }, [plan, marks]); // eslint-disable-line react-hooks/exhaustive-deps
+  // o sino e os avisos do aparelho saem de um lugar só (CrmSection): aqui só se conta o que mudou
+  useEffect(() => { if (loaded) data.onWeek?.({ prefs: profile?.dados?.semana || {}, marks, temas }); }, [loaded, profile, marks, temas]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // gravar e postar entram no dia de hoje com a mesma marca de "Feito"; gravar, só quando há encomenda para produzir
   const todays = useMemo(() => (plan.find((d) => d.day === today)?.items || []).filter((i) => i.type !== 'gravar' || i.orders > 0).map((i) => ({ ...i, at: i.type === 'story' ? prefs.hora_story : prefs.hora_post })), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -68,7 +67,7 @@ export default function WeekView({ view, data, children, store, readOnly, profil
   }
   const turnOn = async () => {
     setError('');
-    try { await store.saveDevice(await subscribe()); setNotify('ok'); } catch (e) { fail(e); setNotify(reminderState()); }
+    try { await store.saveDevice(await subscribe(pushKey)); setNotify('ok'); } catch (e) { fail(e); setNotify(reminderState(pushKey)); }
   };
 
   if (busy) return <Waiting who="churri" lines={['Esticando a massa…', 'Marcando as cenas…', 'Passando o açúcar e canela…']} note="Pode levar até um minuto." />;
@@ -207,7 +206,7 @@ export default function WeekView({ view, data, children, store, readOnly, profil
               <label className="field"><span>Horário dos posts</span><input type="time" value={prefs.hora_post} disabled={readOnly} onChange={(e) => e.target.value && save({ hora_post: e.target.value })} /></label>
               <label className="field"><span>Horário do story</span><input type="time" value={prefs.hora_story} disabled={readOnly} onChange={(e) => e.target.value && save({ hora_story: e.target.value })} /></label>
             </div>
-            <label className="week-check"><input type="checkbox" checked={prefs.avisos} disabled={readOnly} onChange={(e) => save({ avisos: e.target.checked })} /> Quero receber lembretes</label>
+            <label className="week-check"><input type="checkbox" checked={prefs.avisos} disabled={readOnly} onChange={(e) => save({ avisos: e.target.checked })} /> Quero receber o resumo da manhã e os lembretes de postar</label>
           </>
         )}
         {prefs.avisos && notify === 'ask' && <button className="btn" onClick={turnOn}>Ativar avisos neste aparelho</button>}

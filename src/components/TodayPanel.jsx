@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { dateBr, isoDate } from '../lib/crm.js';
 import { qtyFmt } from '../lib/costs.js';
 import { dayName } from '../lib/week.js';
-import { DEFAULT_DAY, TIME_OPTIONS, canWait, clockText, dayRequest, mergeTimes, minuteOf, planToday, productTimes, readDay, signature, spanText, withWeek } from '../lib/today.js';
+import { DEFAULT_DAY, TIME_OPTIONS, canWait, clockText, dayRequest, finish, mergeTimes, minuteOf, planToday, productTimes, readDay, signature, spanText, startedToday, withWeek } from '../lib/today.js';
 import { askDay } from '../lib/account.js';
 import { readMyEvents } from '../lib/googleAgenda.js';
 import AiConsent from './AiConsent.jsx';
@@ -29,6 +29,7 @@ export default function TodayPanel({ data, posts, marks, onMark, onDays, store, 
   const [problem, setProblem] = useState('');
   const [config, setConfig] = useState(false);
   const [local, setLocal] = useState(null); // leitura que não coube no cadastro: vale até fechar a tela
+  const [timed, setTimed] = useState(null); // tempo que acabou de ser medido: { text, before }
   const latest = useRef(profile);
   latest.current = profile;
 
@@ -40,7 +41,8 @@ export default function TodayPanel({ data, posts, marks, onMark, onDays, store, 
   }, [canRead, today]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const saved = [week.hoje, local].find((h) => h?.dia === today) || null;
-  const input = { orders, clients, order_requests, bills, stock, prefs, tempos, marks, posts, mine, order: saved?.ordem || [], today, now };
+  const started = startedToday(week.comecou, today);
+  const input = { orders, clients, order_requests, bills, stock, prefs, tempos, started, marks, posts, mine, order: saved?.ordem || [], today, now };
   const plan = useMemo(() => planToday(input), [orders, clients, order_requests, bills, stock, profile, marks, posts, mine, local, today, now]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onDays(plan.days); }, [plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const sign = useMemo(() => signature(orders, today), [orders, today]);
@@ -51,6 +53,16 @@ export default function TodayPanel({ data, posts, marks, onMark, onDays, store, 
 
   const save = (change) => saveProfile({ dados: withWeek(latest.current?.dados, change) });
   const attempt = (change) => { setProblem(''); return save(change).catch((e) => setProblem(e.message)); };
+
+  const begin = (o) => { setTimed(null); return attempt({ comecou: { ...started, [o.id]: new Date().toISOString() } }); };
+  const forget = (o) => { const { [o.id]: _, ...rest } = started; return attempt({ comecou: rest }); };
+  async function ready(o) {
+    setTimed(null);
+    const done = finish(o, started, tempos, prefs);
+    if (!await patchOrder(o.id, { status: 'pronta' }) || !started[o.id]) return;
+    await attempt({ comecou: done.started, tempos: done.tempos });
+    if (done.minutes) setTimed({ text: `${o.items.map((i) => `${qtyFmt(i.qty)} ${i.name.trim()}`).join(', ')}: levou ${spanText(done.minutes)}. Vou usar esse tempo nas próximas contas.`, before: tempos });
+  }
 
   async function read() {
     setProblem(''); setBusy(true); setTried(today);
@@ -108,6 +120,13 @@ export default function TodayPanel({ data, posts, marks, onMark, onDays, store, 
         <p className={`today-plan ${plan.over ? 'tight' : ''}`}><strong>Se algo atrasar:</strong> {wait ? `deixe para depois “${wait.title}”. ` : ''}{saved?.plano && !stale ? saved.plano : !wait ? 'o dia está cheio. Veja se alguém pode ajudar ou combine outro horário.' : ''}</p>
       )}
 
+      {timed && <p className="today-ai" role="status"><IconCheck width={20} height={20} /><span>{timed.text}</span><button className="btn text small" onClick={() => { attempt({ tempos: timed.before }); setTimed(null); }}>Não usar</button></p>}
+      {plan.batches.length > 0 && (
+        <div className="today-batch">
+          <strong>Faça de uma vez</strong>
+          <ul>{plan.batches.map((b) => <li key={b.key}><strong>{qtyFmt(b.qty)} {b.name}</strong><small>{b.text}</small></li>)}</ul>
+        </div>
+      )}
       {count === 0 && <p className="today-empty">{plan.done.length ? 'Tudo feito por hoje.' : something ? 'Nada para hoje. Veja os próximos dias.' : 'Agenda livre nos próximos 10 dias. Bom momento para postar e chamar encomendas.'}</p>}
       <ol className="today-list">
         {plan.tasks.map((t) => {
@@ -119,13 +138,15 @@ export default function TodayPanel({ data, posts, marks, onMark, onDays, store, 
               <span className="today-icon"><Icon width={18} height={18} /></span>
               <div className="today-text">
                 <strong>{t.title}</strong>
-                <small>{t.note.replace(/\.$/, '')}{t.minutes ? <> · {spanText(t.minutes)}</> : null}{t.unknown && <> · <button className="btn text small" onClick={() => setConfig(true)}>diga o tempo</button></>}</small>
+                <small>{t.note.replace(/\.$/, '')}{t.minutes ? <> · {t.since && 'faltam '}{spanText(t.minutes)}</> : null}{t.unknown && <> · <button className="btn text small" onClick={() => setConfig(true)}>diga o tempo</button></>}</small>
+                {t.since && <small className="today-tip">Fazendo há {spanText(t.gone)} · <button className="btn text small" disabled={readOnly} onClick={() => forget(t.order)}>não comecei</button></small>}
                 {t.late && <small className="today-late">{t.kind === 'fazer' ? 'Não dá tempo até o horário combinado. Avise a cliente.' : 'O horário já passou.'}</small>}
                 {tip && <small className="today-tip"><IconBot width={14} height={14} /> {tip}</small>}
               </div>
               <div className="today-do">
                 {t.view || t.order ? <button className="btn text small" onClick={() => open(t)}>Abrir<span className="sr-only">: {t.title}</span></button> : null}
-                {t.kind === 'fazer' ? <button className="btn small" disabled={readOnly} onClick={() => patchOrder(t.order.id, { status: 'pronta' })}><IconCheck width={16} height={16} /> Pronta<span className="sr-only">: {t.title}</span></button>
+                {t.kind === 'fazer' && !t.since && <button className="btn small" disabled={readOnly} onClick={() => begin(t.order)}>Comecei<span className="sr-only">: {t.title}</span></button>}
+                {t.kind === 'fazer' ? <button className={`btn small ${t.since ? 'primary' : ''}`} disabled={readOnly} onClick={() => ready(t.order)}><IconCheck width={16} height={16} /> Pronta<span className="sr-only">: {t.title}</span></button>
                   : t.order && t.kind !== 'atrasada' ? null
                     : <button className="btn small" disabled={readOnly} onClick={() => onMark(t.mark, 'feito')}><IconCheck width={16} height={16} /> Feito<span className="sr-only">: {t.title}</span></button>}
               </div>
@@ -155,7 +176,7 @@ export default function TodayPanel({ data, posts, marks, onMark, onDays, store, 
           {products.length > 0 && <p className="field-label">Quanto tempo leva para fazer?</p>}
           <ul className="today-times">
             {products.map((p) => (
-              <li key={p.key}><label><span>{qtyFmt(p.qty)} {p.name}{p.guess && <small> estimado pela IA</small>}</span>
+              <li key={p.key}><label><span>{qtyFmt(p.qty)} {p.name}{p.from && <small> {p.from === 'ia' ? 'estimado pela IA' : 'medido por você'}</small>}</span>
                 <select value={p.minutes ?? ''} disabled={readOnly} onChange={(e) => e.target.value && attempt({ tempos: mergeTimes(tempos, { [p.key]: [Number(e.target.value), p.qty] }) })}>
                   <option value="">Não sei</option>
                   {[...new Set([...TIME_OPTIONS, ...(p.minutes ? [p.minutes] : [])])].sort((a, b) => a - b).map((m) => <option key={m} value={m}>{spanText(m)}</option>)}

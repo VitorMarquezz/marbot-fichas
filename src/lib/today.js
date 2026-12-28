@@ -1,6 +1,6 @@
 // "O que fazer hoje", sem tela: lê os próximos 10 dias da agenda e monta o dia com horário, folga e prazos.
 // Toda conta sai daqui. A IA (função `assistente`) só sugere a ordem, dá dicas e estima o tempo de um doce; sem ela, o dia sai do mesmo jeito.
-import { QUOTE, addDays, byDue, isLive, isoDate, parseDate, shortTime } from './crm.js';
+import { QUOTE, addDays, byDue, dayLoad, isLive, isoDate, parseDate, shortTime } from './crm.js';
 import { DAYS } from './posts.js';
 import { norm } from './match.js';
 import { toNum } from './number.js';
@@ -37,7 +37,8 @@ const whenText = (o, today) => {
 };
 
 // ---------- tempo de cada doce ----------
-// tempos: { "nome do doce": [minutos, quantidade, 'ia'?] } = quanto tempo leva para fazer aquela quantidade
+// tempos: { "nome do doce": [minutos, quantidade, origem?] } = quanto tempo leva para fazer aquela quantidade.
+// origem: 'ia' = estimado pela IA; 'real' = medido entre "Comecei" e "Pronta"; sem nada = a pessoa escolheu
 
 /** Minutos de um produto da encomenda, na proporção da quantidade. null = ninguém disse ainda. */
 export function itemMinutes(item, tempos) {
@@ -58,7 +59,7 @@ export function productTimes(orders, tempos, today = isoDate()) {
     const key = norm(i.name);
     if (key && qty > 0 && qty > (map.get(key)?.qty || 0)) map.set(key, { key, name: i.name.trim(), qty });
   }));
-  return [...map.values()].map((p) => ({ ...p, minutes: itemMinutes(p, tempos), guess: Object.hasOwn(tempos, p.key) && tempos[p.key][2] === 'ia' }));
+  return [...map.values()].map((p) => ({ ...p, minutes: itemMinutes(p, tempos), from: (Object.hasOwn(tempos, p.key) && tempos[p.key][2]) || '' }));
 }
 /** Junta tempos novos aos guardados. O que a pessoa escolheu nunca é trocado pela IA; os mais antigos saem quando passa do limite. */
 export function mergeTimes(old, fresh) {
@@ -71,19 +72,63 @@ export function mergeTimes(old, fresh) {
   return Object.fromEntries(Object.entries(next).slice(-MAX_TIMES));
 }
 
+// ---------- o tempo de verdade ----------
+const TIMED = [5, 720]; // menos que isso foi toque sem querer; mais que isso, esqueceu de marcar
+
+/** Só o que começou hoje: marcação esquecida de outro dia não vira tempo. @returns {Object<string,string>} */
+export const startedToday = (comecou, today = isoDate()) => Object.fromEntries(Object.entries(comecou || {}).filter(([, at]) => isoDate(new Date(at)) === today));
+
+/**
+ * A encomenda ficou pronta: quanto levou e como ficam os tempos.
+ * Duas feitas ao mesmo tempo dividem o período em que andaram juntas. O almoço não conta.
+ * @returns {{ minutes:number|null, tempos:object, started:object }} minutes null = não dá para aproveitar
+ */
+export function finish(order, started, tempos, prefs = {}, clock = Date.now()) {
+  const { [order.id]: at, ...others } = started;
+  if (!at) return { minutes: null, tempos, started };
+  const begin = Date.parse(at);
+  const rest = {};
+  let ms = clock - begin;
+  for (const [id, x] of Object.entries(others)) {
+    const half = Math.max(0, clock - Math.max(begin, Date.parse(x))) / 2;
+    ms -= half;
+    rest[id] = new Date(Date.parse(x) + half).toISOString();
+  }
+  const { almoco } = { ...DEFAULT_DAY, ...prefs };
+  const lunch = almoco && new Date(`${isoDate(new Date(clock))}T${almoco}`).getTime();
+  if (lunch && begin <= lunch && clock >= lunch + 3600_000) ms -= 3600_000;
+  const minutes = Math.round(ms / 60_000);
+  const items = new Map();
+  (order.items || []).forEach((i) => { const qty = toNum(i.qty); const key = norm(i.name); if (key && qty > 0) items.set(key, { key, name: i.name, qty: (items.get(key)?.qty || 0) + qty }); });
+  if (minutes < TIMED[0] || minutes > TIMED[1] || !items.size) return { minutes: null, tempos, started: rest };
+  // vários doces na mesma encomenda: divide na proporção do que já se sabia de cada um
+  const list = [...items.values()].map((i) => ({ ...i, was: itemMinutes(i, tempos) }));
+  const known = list.filter((i) => i.was);
+  const usual = known.length ? known.reduce((a, i) => a + i.was, 0) / known.length : 1;
+  const sum = list.reduce((a, i) => a + (i.was || usual), 0);
+  const fresh = Object.fromEntries(list.map((i) => {
+    const now = (minutes * (i.was || usual)) / sum;
+    const old = Object.hasOwn(tempos, i.key) && tempos[i.key][2] === 'real' ? (tempos[i.key][0] * i.qty) / tempos[i.key][1] : now;
+    return [i.key, [Math.max(1, Math.round((now + old) / 2)), i.qty, 'real']]; // já tinha medido antes: fica a média
+  }));
+  return { minutes, tempos: mergeTimes(tempos, fresh), started: rest };
+}
+
 // ---------- os 10 dias ----------
 const deliveriesOf = (list) => list.filter((o) => o.delivery).length;
 
-/** Em que dia cada encomenda confirmada é feita: o mais perto da entrega em que ainda cabe, começando pela véspera. */
-export function spread(orders, { today, tempos, day, left }) {
-  const full = Math.max(0, minuteOf(day.fim) - minuteOf(day.inicio) - (day.almoco ? 60 : 0)) / (1 + SLACK);
+const fullDay = (day) => Math.max(0, minuteOf(day.fim) - minuteOf(day.inicio) - (day.almoco ? 60 : 0)) / (1 + SLACK);
+
+/** Em que dia cada encomenda confirmada é feita: o mais perto da entrega em que ainda cabe, começando pela véspera. O que já começou é de hoje. */
+export function spread(orders, { today, tempos, day, left, started = {} }) {
+  const full = fullDay(day);
   const used = new Map();
   const add = (d, m) => used.set(d, (used.get(d) || 0) + m);
   orders.filter((o) => isLive(o) && o.status !== 'entregue' && o.delivery && o.due_date >= today).forEach((o) => add(o.due_date, day.entrega));
   const out = new Map();
   for (const o of orders.filter((x) => x.status === 'confirmada' && x.due_date >= today).sort(byDue).reverse()) {
     const { minutes } = orderMinutes(o, tempos);
-    const options = o.due_date === today ? [today] : Array.from({ length: EARLY }, (_, n) => addDays(o.due_date, -n - 1)).filter((d) => d >= today);
+    const options = o.due_date === today || started[o.id] ? [today] : Array.from({ length: EARLY }, (_, n) => addDays(o.due_date, -n - 1)).filter((d) => d >= today);
     const room = (d) => (d === today ? left : full) - (used.get(d) || 0) - minutes;
     const chosen = options.find((d) => room(d) >= 0) || options.reduce((a, b) => (room(b) > room(a) ? b : a));
     add(chosen, minutes);
@@ -123,9 +168,10 @@ export function schedule(tasks, { now, day, busy = [] }) {
 /**
  * O dia inteiro. `names`: cliente de cada código, só para a tela. `posts`: o que Minha semana pede para hoje. `mine`: compromissos do Google.
  * `order`: ordem sugerida pela IA; só vale se nenhuma entrega ficar mais atrasada com ela.
- * @returns {{ tasks, done, days, work, slack, end, over, free, unknown, short }}
+ * `started`: { código da encomenda: quando tocou em "Comecei" }.
+ * @returns {{ tasks, done, days, work, slack, end, over, free, unknown, batches }}
  */
-export function planToday({ orders = [], clients = [], order_requests, bills, stock = [], prefs = {}, tempos = {}, marks = {}, posts = [], mine = [], order = [], today = isoDate(), now = 0 }) {
+export function planToday({ orders = [], clients = [], order_requests, bills, stock = [], prefs = {}, tempos = {}, marks = {}, posts = [], mine = [], order = [], started = {}, today = isoDate(), now = 0 }) {
   const day = { ...DEFAULT_DAY, ...prefs };
   const live = orders.filter((o) => !o.waiting);
   const tomorrow = addDays(today, 1);
@@ -136,7 +182,7 @@ export function planToday({ orders = [], clients = [], order_requests, bills, st
   const { short } = stockAlerts(live, stock);
   const busy = mine.filter((e) => e.from === today && e.to === today && e.time).map((e) => ({ start: minuteOf(e.time), end: Math.max(minuteOf(e.time) + 15, e.until ? minuteOf(e.until) : minuteOf(e.time) + 60) }));
   const rest = Math.max(0, minuteOf(day.fim) - Math.max(now, minuteOf(day.inicio)) - (day.almoco && minuteOf(day.almoco) >= now ? 60 : 0) - busy.reduce((a, b) => a + Math.max(0, b.end - Math.max(b.start, now)), 0));
-  const { makeOn, used, full } = spread(live, { today, tempos, day, left: rest / (1 + SLACK) });
+  const { makeOn, used, full } = spread(live, { today, tempos, day, left: rest / (1 + SLACK), started });
 
   const list = [];
   const add = (kind, id, rank, title, note, x = {}) => list.push({ id: `${kind}:${id}`, kind, rank, title, note, minutes: MINUTES[kind] ?? null, ...x });
@@ -151,8 +197,10 @@ export function planToday({ orders = [], clients = [], order_requests, bills, st
   const leaves = (o) => (o.due_time ? minuteOf(o.due_time) - (o.delivery ? day.entrega : 0) : null);
   make.forEach((o) => {
     const { minutes, unknown } = orderMinutes(o, tempos);
-    add('fazer', o.id, o.due_date === today ? 1.5 : o.due_date === tomorrow ? 3 : 4, `Fazer ${itemsText(o)}`, `${who(o)}, para ${whenText(o, today)}`, {
-      order: o, minutes: minutes || null, unknown, until: o.due_date === today ? leaves(o) : null, after: missing.length && short.has(o.id) ? ['compra:estoque'] : [], ahead: o.due_date > tomorrow,
+    const since = started[o.id] ? new Date(started[o.id]) : null;
+    const gone = since ? Math.max(0, now - since.getHours() * 60 - since.getMinutes()) : 0;
+    add('fazer', o.id, since ? -1 : o.due_date === today ? 1.5 : o.due_date === tomorrow ? 3 : 4, `Fazer ${itemsText(o)}`, `${who(o)}, para ${whenText(o, today)}`, {
+      order: o, minutes: minutes ? (since ? Math.max(5, up5(minutes - gone)) : minutes) : null, unknown, since, gone, until: o.due_date === today ? leaves(o) : null, after: !since && missing.length && short.has(o.id) ? ['compra:estoque'] : [], ahead: o.due_date > tomorrow,
     });
   });
   open.filter((o) => o.due_date === today).forEach((o) => add(o.delivery ? 'entrega' : 'retirada', o.id, 2, o.delivery ? `Entregar para ${who(o)}` : `${who(o)} vem buscar`, `${itemsText(o)}${o.due_time ? `, às ${shortTime(o.due_time)}` : ', sem horário marcado'}`, {
@@ -175,7 +223,7 @@ export function planToday({ orders = [], clients = [], order_requests, bills, st
   const run = (items) => schedule(items, { now, day, busy });
   let tasks = run(todo);
   if (order.length) {
-    const at = (t) => { const n = order.indexOf(t.id); return n < 0 ? order.length : n; };
+    const at = (t) => { if (t.since) return -1; const n = order.indexOf(t.id); return n < 0 ? order.length : n; };
     const other = run([...todo].sort((a, b) => at(a) - at(b)));
     const lates = (l) => l.filter((t) => t.late).length;
     if (lates(other) <= lates(tasks)) tasks = other;
@@ -197,7 +245,86 @@ export function planToday({ orders = [], clients = [], order_requests, bills, st
       load: full > 0 ? minutes / full : 0, unknown: making.some((o) => orderMinutes(o, tempos).unknown), short: [...new Set(on.flatMap((o) => short.get(o.id) || []))],
     };
   });
-  return { tasks, done: all.filter((t) => marks[t.mark]), days, work, slack, end, over, free: Math.max(0, rest - work - slack), unknown: real.some((t) => t.unknown), dayEnd: minuteOf(day.fim) };
+  return { tasks, done: all.filter((t) => marks[t.mark]), days, work, slack, end, over, free: Math.max(0, rest - work - slack), unknown: real.some((t) => t.unknown), dayEnd: minuteOf(day.fim), batches: batches(make, open, today) };
+}
+
+/**
+ * O mesmo doce em mais de uma encomenda: fazer tudo de uma vez. Só junta com o que é feito hoje e só até 3 dias à frente, como a produção adiantada.
+ * @returns {{ key, name, qty, orders }[]}
+ */
+function batches(make, open, today) {
+  const near = open.filter((o) => o.status === 'confirmada' && o.due_date >= today && o.due_date <= addDays(today, EARLY));
+  const found = new Map();
+  near.forEach((o) => (o.items || []).forEach((i) => {
+    const key = norm(i.name);
+    const qty = toNum(i.qty);
+    if (!key || !(qty > 0)) return;
+    const b = found.get(key) || found.set(key, { key, name: i.name.trim(), qty: 0, parts: new Map() }).get(key);
+    b.qty += qty;
+    b.parts.set(o.id, { qty: (b.parts.get(o.id)?.qty || 0) + qty, when: whenText(o, today) });
+  }));
+  const now = new Set(make.map((o) => o.id));
+  return [...found.values()].filter((b) => b.parts.size > 1 && [...b.parts.keys()].some((id) => now.has(id)))
+    .map(({ parts, ...b }) => ({ ...b, text: [...parts.values()].map((p) => `${qtyFmt(p.qty)} para ${p.when}`).join('; ') }));
+}
+
+// ---------- antes de aceitar ----------
+/**
+ * O dia escolhido no orçamento aguenta mais esta encomenda? Conta o preparo, que costuma cair na véspera, e o limite da Agenda.
+ * @returns {null | { day:string, minutes:number, mine:number, room:number, free:string }} null = cabe. `day`: o dia que estoura; `free`: a data mais perto em que cabe
+ */
+export function dayAdvice(draft, orders, { prefs = {}, tempos = {}, settings, today = isoDate(), now = 0 } = {}) {
+  if (!draft.due_date || draft.due_date < today) return null;
+  const day = { ...DEFAULT_DAY, ...prefs };
+  const full = fullDay(day);
+  const left = Math.min(full, Math.max(0, minuteOf(day.fim) - Math.max(now, minuteOf(day.inicio))) / (1 + SLACK));
+  const cap = (d) => (d === today ? left : full);
+  const others = orders.filter((o) => o.id !== draft.id && !o.waiting && isLive(o) && o.due_date >= today);
+  const run = (list) => spread(list, { today, tempos, day, left }).used;
+  const base = run(others);
+  const mine = orderMinutes(draft, tempos).minutes;
+  const over = (used, d) => Math.max(0, (used.get(d) || 0) - cap(d));
+  const check = (due) => {
+    const me = { ...draft, status: 'confirmada', due_date: due };
+    if (dayLoad([...others, me], due, settings).over) return { day: due, limit: true };
+    const used = run([...others, me]);
+    // sem saber o tempo do doce, basta sobrar meia hora no preparo
+    const prep = due === today ? [today] : Array.from({ length: EARLY }, (_, n) => addDays(due, -n - 1)).filter((d) => d >= today);
+    if (!mine && prep.every((d) => cap(d) - (base.get(d) || 0) < 30)) return { day: prep[0] };
+    const worse = [...used.keys()].map((d) => [d, over(used, d) - over(base, d)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])[0];
+    return worse ? { day: worse[0] } : null;
+  };
+  const busy = check(draft.due_date);
+  if (!busy) return null;
+  let free = '';
+  for (let n = 1; n <= 14 && !free; n++) free = [addDays(draft.due_date, n), addDays(draft.due_date, -n)].find((d) => d > today && !check(d)) || '';
+  return { ...busy, minutes: up5(base.get(busy.day) || 0), mine, room: up5(cap(busy.day)), free };
+}
+
+// ---------- resumo da manhã ----------
+/** Um aviso por dia com trabalho, meia hora antes de começar. Sem nome de cliente: aparece na tela bloqueada. */
+export function mornings(orders, { prefs = {}, tempos = {}, today = isoDate(), clock = new Date() } = {}) {
+  if (prefs.avisos === false) return [];
+  const day = { ...DEFAULT_DAY, ...prefs.dia };
+  const open = orders.filter((o) => !o.waiting && isLive(o) && o.status !== 'entregue' && o.due_date >= today).sort(byDue);
+  const { makeOn } = spread(open, { today, tempos, day, left: fullDay(day), started: startedToday(prefs.comecou, today) });
+  return Array.from({ length: WINDOW }, (_, n) => addDays(today, n)).flatMap((d) => {
+    const make = open.filter((o) => makeOn.get(o.id) === d);
+    const out = open.filter((o) => o.due_date === d);
+    if (!make.length && !out.length) return [];
+    // o que é feito e sai no mesmo dia pode pedir para começar mais cedo
+    const needs = make.filter((o) => o.due_date === d && o.due_time).map((o) => minuteOf(o.due_time) - (o.delivery ? day.entrega : 0) - orderMinutes(o, tempos).minutes * (1 + SLACK));
+    const start = Math.max(Math.min(300, minuteOf(day.inicio)), Math.floor(Math.min(minuteOf(day.inicio), ...needs) / 5) * 5);
+    const first = out.find((o) => o.due_time);
+    const leave = out.length ? `${out.length === 1 ? 'Sai hoje: 1 encomenda' : `Saem hoje: ${out.length} encomendas`}${first ? `, ${out.length === 1 ? '' : 'a primeira '}às ${shortTime(first.due_time)}` : ''}.` : 'Nada para entregar hoje.';
+    const sum = new Map(); // o mesmo doce de duas encomendas aparece somado
+    make.flatMap((o) => o.items || []).forEach((i) => { const k = norm(i.name); sum.set(k, { name: sum.get(k)?.name || i.name, qty: (sum.get(k)?.qty || 0) + toNum(i.qty) }); });
+    const what = itemsText({ items: [...sum.values()] });
+    const text = make.length ? `Para fazer: ${what.length > 100 ? `${what.slice(0, 100).replace(/,?\s+\S*$/, '')}…` : `${what}.`} ${leave}` : leave;
+    const at = new Date(`${d}T00:00`);
+    at.setMinutes(start - 30);
+    return at > clock ? [{ key: `${d}:manha`, at, title: make.length ? `Hoje: comece às ${clockText(start)}` : 'O seu dia hoje', body: text }] : [];
+  });
 }
 
 /** Quando o dia não cabe, o que pode esperar: a tarefa mais comprida que não é para hoje. */

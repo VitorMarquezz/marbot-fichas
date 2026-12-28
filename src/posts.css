@@ -87,6 +87,10 @@
 .today-text .today-tip { color: var(--brand); }
 .today-tip svg { vertical-align: -2px; }
 .today-do { display: flex; gap: 4px; justify-content: end; }
+.today-batch { padding: 12px 14px; border-radius: 14px; background: var(--caramel-soft); }
+.today-batch ul { display: grid; gap: 6px; list-style: none; margin: 6px 0 0; padding: 0; }
+.today-batch li { display: flex; flex-wrap: wrap; gap: 0 10px; }
+.today-batch small { font-size: 13.5px; color: var(--ink-2); }
 .today-empty { padding: 18px; border-radius: 14px; background: var(--bg); text-align: center; }
 .today-mine svg { vertical-align: -3px; }
 .today-done summary { cursor: pointer; min-height: 32px; }

@@ -170,11 +170,15 @@ Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receit
 
 **O que fazer hoje** monta o dia com as encomendas dos próximos 10 dias: horários, folga para imprevistos, entregas, o que falta no estoque, pedidos sem resposta e contas. As contas são do app (`src/lib/today.js`). Com o ok da pessoa, a IA lê esse resumo uma vez por dia, quando a tela é aberta, e sugere a ordem, dicas e o tempo dos doces. Usa a função `assistente` e a cota da Ajuda, sem migração nova. Depois de mudar a função, cole-a de novo no Supabase.
 
+- **Comecei e Pronta:** o app mede quanto cada doce levou e usa esse tempo nas próximas contas (a média, quando já mediu antes). O almoço não conta, e duas encomendas feitas juntas dividem o tempo.
+- **Faça de uma vez:** junta o mesmo doce de encomendas dos próximos 3 dias.
+- **Dia cheio:** o orçamento avisa quando o preparo não cabe e sugere a data livre mais perto.
+
 A tela **Minha semana** mostra 3 carrosséis, 1 Reels e um story por dia, marca o que foi feito, monta as imagens do carrossel, tem os roteiros (Churri), as respostas prontas (Bala, sem IA) e a pesquisa semanal (Radar). Precisa da migração `031_minha_semana.sql` e da função `agentes` publicada.
 
 - **Pasta no Drive:** criada quando a pessoa entra com o Google. A limpeza de 30 dias roda quando o app é aberto.
 - **Lembretes no Windows:** com avisos ligados, fechar a janela deixa o app perto do relógio.
-- **Lembretes no celular:** gere um par de chaves VAPID (`npx web-push generate-vapid-keys`), ponha a pública em `VITE_VAPID_PUBLIC_KEY` no site, publique a função `lembretes` sem "Verify JWT" com os segredos `CRON_SECRET`, `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` e `VAPID_SUBJECT`, e agende no Supabase (Integrations → Cron) um POST para ela a cada 5 minutos com o cabeçalho `Authorization: Bearer <CRON_SECRET>`.
+- **Avisos no celular (resumo da manhã, gravar e postar):** publique a função `lembretes` (`supabase/functions/lembretes/index.ts`) com **Verify JWT with legacy secret** desligado e rode `supabase/migrations/033_avisos_no_celular.sql`. Não há chave para copiar: a senha do agendador nasce no banco, e as chaves dos avisos nascem na primeira chamada, em até 5 minutos. Depois, em **Minha semana → Dias e avisos**, toque em **Ativar avisos neste aparelho**.
 - **Ainda não faz:** publicar sozinho, ler o Instagram e receber mensagens do Direct ou do WhatsApp. Isso depende da Meta.
 
 ### Criar posts (plano Pro)

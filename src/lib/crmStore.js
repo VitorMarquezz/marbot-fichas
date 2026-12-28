@@ -205,6 +205,8 @@ export class CrmStore {
     return rows[0]?.resultado || null;
   }
   async radar() { return (await this.askPosts({ action: 'radar' })).radar; }
+  /** Chave pública dos avisos no celular. Vazia = banco sem a 033, ou a função `lembretes` ainda não rodou. */
+  async pushKey() { return (await this.run(this.db.rpc('aviso_chave')).catch((e) => { if (e.outdated) return ''; throw e; })) || ''; }
   /** Troca os avisos ainda não enviados pelos de agora. */
   async saveReminders(list) {
     await this.run(this.db.from('lembretes').delete().is('enviado_em', null));
@@ -549,6 +551,7 @@ export class DemoCrmStore {
   async radar() {
     return { temas: [{ titulo: 'O corte que mostra o recheio', porque: 'Exemplo: no app real, aqui vem o que a pesquisa da semana encontrou.', formato: 'carrossel' }], fontes: [{ titulo: 'exemplo', url: 'https://example.com' }] };
   }
+  async pushKey() { return ''; }
   async saveReminders() {}
   async saveDevice() {}
   async removePost(id) { this.postList = this.postList.filter((p) => p.id !== id); }

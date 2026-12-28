@@ -296,3 +296,11 @@ test('roteiro conta uma criação e o radar pesquisa uma vez por semana', async 
   await as(DONO, "insert into lembretes (chave, quando, titulo) values ('k', now(), 't')");
   assert.equal((await as(OUTRA, 'select * from lembretes')).length, 0);
 });
+
+test('033: a senha e a chave privada dos avisos não saem do servidor; a pública, só para quem entrou', async () => {
+  for (const col of ['segredo', 'privada', 'publica']) await assert.rejects(as(DONO, `select ${col} from avisos_chaves`), /permission denied/);
+  await db.exec("update avisos_chaves set publica = 'pub', privada = 'priv'");
+  assert.deepEqual(await as(DONO, 'select aviso_chave() as k'), [{ k: 'pub' }]);
+  assert.equal((await db.query("select has_function_privilege('anon', 'aviso_chave()', 'execute') as r")).rows[0].r, false);
+  assert.ok((await db.query('select length(segredo) as n from avisos_chaves')).rows[0].n >= 60);
+});

@@ -113,22 +113,35 @@ test('a limpeza apaga só foto e post com mais de 30 dias', async () => {
   assert.deepEqual(files.filter((f) => f.trashed).map((f) => f.id), ['a']);
 });
 
-test('a função de lembretes só atende o agendador e esquece aparelho que saiu', async () => {
+test('a função de lembretes só atende o agendador, cria as chaves uma vez e esquece aparelho que saiu', async () => {
   const fs = await import('node:fs');
   const { handle } = await import(`data:text/javascript;base64,${Buffer.from(fs.readFileSync(new URL('../supabase/functions/lembretes/index.ts', import.meta.url))).toString('base64')}`);
   const now = Date.parse('2026-12-28T14:00:00Z');
-  const calls = [];
+  const segredo = 's'.repeat(72);
+  const keys = { segredo, publica: null, privada: null };
+  let calls = [];
   const fetch = async (url, init) => {
-    calls.push(`${init.method} ${String(url).split('/rest/v1/')[1].split('?')[0]}`);
-    const rows = url.includes('lembretes?') ? [{ user_id: 'u', chave: 'a', quando: '2026-12-28T13:59:00Z', titulo: 't', texto: '' }, { user_id: 'u', chave: 'b', quando: '2026-12-27T13:00:00Z' }] : [{ endpoint: 'https://p/1', chaves: {} }];
+    const table = String(url).split('/rest/v1/')[1].split('?')[0];
+    calls.push(`${init.method} ${table}`);
+    if (table === 'avisos_chaves') { if (init.method === 'PATCH') Object.assign(keys, JSON.parse(init.body)); return new Response(JSON.stringify([keys])); }
+    const rows = table === 'lembretes' ? [{ user_id: 'u', chave: 'a', quando: '2026-12-28T13:59:00Z', titulo: 't', texto: '' }, { user_id: 'u', chave: 'b', quando: '2026-12-27T13:00:00Z' }] : [{ endpoint: 'https://p/1', chaves: {} }];
     return new Response(JSON.stringify(rows));
   };
-  const push = { sendNotification: async () => { throw Object.assign(new Error('gone'), { statusCode: 410 }); } };
-  const env = (k) => ({ CRON_SECRET: 's', SUPABASE_URL: 'https://x', SUPABASE_SERVICE_ROLE_KEY: 'k' })[k];
-  assert.equal((await handle(new Request('https://x'), env, fetch, push, now)).status, 401);
-  const res = await handle(new Request('https://x', { headers: { authorization: 'Bearer s' } }), env, fetch, push, now);
-  assert.deepEqual(await res.json(), { sent: 0 });
-  assert.deepEqual(calls, ['PATCH lembretes', 'GET avisos_aparelhos', 'DELETE avisos_aparelhos']); // o atrasado não sai
+  const used = [];
+  const push = { generateVAPIDKeys: () => ({ publicKey: 'pub', privateKey: 'priv' }), setVapidDetails: (...x) => used.push(x.slice(1)), sendNotification: async () => { throw Object.assign(new Error('gone'), { statusCode: 410 }); } };
+  const env = (k) => ({ SUPABASE_URL: 'https://x', SUPABASE_SERVICE_ROLE_KEY: 'k' })[k];
+  const call = (token) => handle(new Request('https://x', { headers: token ? { authorization: `Bearer ${token}` } : {} }), env, fetch, push, now);
+  assert.equal((await call()).status, 401);
+  assert.equal((await call('undefined')).status, 401);
+  assert.deepEqual(calls, []); // sem senha, nem consulta o banco
+  assert.equal((await call('x'.repeat(72))).status, 401);
+  calls = [];
+  assert.deepEqual(await (await call(segredo)).json(), { sent: 0 });
+  assert.deepEqual(calls, ['GET avisos_chaves', 'PATCH avisos_chaves', 'GET avisos_chaves', 'PATCH lembretes', 'GET avisos_aparelhos', 'DELETE avisos_aparelhos']); // o atrasado não sai
+  calls = [];
+  await call(segredo);
+  assert.equal(calls.filter((c) => c === 'PATCH avisos_chaves').length, 0);
+  assert.deepEqual(used, [['pub', 'priv'], ['pub', 'priv']]);
 });
 
 test('o sino lembra o que gravar e postar hoje, só no Pro', async () => {

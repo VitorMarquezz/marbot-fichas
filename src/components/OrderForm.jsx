@@ -3,6 +3,7 @@ import { money } from '../lib/costs.js';
 import { FROM_RECIPE, QUOTE, STATUS, belowCost, cleanOrder, clientProblem, dateBr, dayLoad, hasFee, isUnpriced, isoDate, linkProblem, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, recipePrice, reminderOf, reminderOptions, suggestRecipe, totalLabel } from '../lib/crm.js';
 import { CHANNELS } from '../lib/channels.js';
 import { norm } from '../lib/match.js';
+import { dayAdvice, spanText } from '../lib/today.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
 import ItemRecipe from './ItemRecipe.jsx';
@@ -24,7 +25,7 @@ const LowPrice = ({ low, onUse }) => low && (
   </p>
 );
 
-export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, store, agenda, onSave, onDraft, onRemove, onCancelOrder, onClose }) {
+export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, store, agenda, week, onSave, onDraft, onRemove, onCancelOrder, onClose }) {
   const isNew = !row.id;
   const away = isNew && !!onDraft; // sem internet: só orçamento novo, guardado neste aparelho
   const products = useMemo(() => new Map(productOptions(orders, menu_items, recipes).map((p) => [p.name, p])), [orders, menu_items, recipes]);
@@ -76,7 +77,10 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
   const changed = JSON.stringify(f) !== first || norm(who) !== norm(start ? label(start) : '');
   const [pricing, setPricing] = useState(null); // perguntando o preço de um produto: { i, value }
   const skipped = useRef(new Set()); // produtos em que a pessoa disse "Ainda não sei"
-  const load = dayLoad([...orders.filter((x) => x.id !== f.id), o], f.due_date, settings);
+  // orçamento também avisa: melhor saber que o dia está cheio antes de prometer a data
+  const asked = ['pronta', 'entregue'].includes(f.status) ? null : { ...o, id: f.id };
+  const load = dayLoad([...orders.filter((x) => x.id !== f.id), asked ? { ...o, status: 'confirmada' } : o], f.due_date, settings);
+  const advice = useMemo(() => asked && dayAdvice(asked, orders, { prefs: week?.dia, tempos: week?.tempos, settings, now: new Date().getHours() * 60 }), [orders, week, settings, f.id, f.status, f.due_date, f.due_time, f.delivery, JSON.stringify(f.items)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function save(form = f) {
     // `form` vem com o preço que a pessoa acabou de responder
@@ -161,7 +165,14 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         <label className="field"><span>Para quando é?</span><input type="date" value={f.due_date} onChange={set('due_date')} /></label>
         <label className="field"><span>Horário</span><input type="time" value={f.due_time} onChange={set('due_time')} /></label>
       </div>
-      {f.due_date && load.over && !quote && <p className="limit-note small">Com esta encomenda, {dateBr(f.due_date)} passa do seu limite: {br(load.used)} de {load.limit} {settings.limit_kind}.</p>}
+      {f.due_date && (load.over || advice) && (
+        <p className="limit-note small day-note" role="status">
+          <span>{load.over ? `Com esta encomenda, ${dateBr(f.due_date)} passa do seu limite: ${br(load.used)} de ${load.limit} ${settings.limit_kind}.`
+            : advice.minutes && advice.mine <= advice.room ? `Pode não dar tempo: ${advice.day === f.due_date ? 'esse dia' : `${dateBr(advice.day).slice(0, 5)}, dia de preparo,`} já tem ${spanText(advice.minutes)} de trabalho.`
+              : `Pode não dar tempo: esta encomenda leva ${spanText(advice.mine)}, e o dia de trabalho tem ${spanText(advice.room)}, sem contar a folga.`}</span>
+          {advice?.free && <button type="button" className="btn small" onClick={() => patch({ due_date: advice.free })}>Mudar para {dateBr(advice.free).slice(0, 5)}, que cabe</button>}
+        </p>
+      )}
 
       {agenda?.on && (
         <label className="field">
