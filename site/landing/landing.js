@@ -3,19 +3,13 @@
 // Não importa nada, porque a /inicio recebe este arquivo como ele está.
 
 const LOSS = 1.05; // perda de 5% nos ingredientes, o padrão do app
-const COLORS = { ing: '#c29767', pack: '#dec962', other: '#b3c8d1', fee: '#6b5339', profit: '#578499' };
 const brl = (v) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-/** Mesma conta do app (salePrice, em src/lib/costs.js): margem e taxa são partes do preço de venda. */
-export function recipePrice({ ing, units, pack, fixed, margin, card }) {
-  const each = (ing * LOSS) / units;
-  const price = (each + pack + fixed) / (1 - margin - card);
-  const parts = [
-    { id: 'ing', label: 'Ingredientes', value: each }, { id: 'pack', label: 'Embalagem', value: pack },
-    { id: 'other', label: 'Outros custos', value: fixed }, { id: 'fee', label: 'Taxa do cartão', value: price * card },
-    { id: 'profit', label: 'Lucro', value: price * margin },
-  ].filter((p) => p.value > 0);
-  return { price, profit: price * margin, parts };
+/** Mesma conta do app (salePrice, em src/lib/costs.js), sem os custos fixos e a taxa do cartão: a margem é parte do preço de venda. */
+export function recipePrice({ ing, units, pack, margin }) {
+  const cost = (ing * LOSS) / units + pack;
+  const price = cost / (1 - margin);
+  return { cost, price, profit: price - cost };
 }
 
 /** Liga a página que está dentro de `root`. @returns {() => void} desliga tudo */
@@ -29,23 +23,21 @@ export function startLanding(root) {
     return t === '' ? NaN : Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
   };
   function calc() {
-    const ing = num('c-ing'), units = num('c-yield'), pack = num('c-pack'), fixed = num('c-fixed');
-    const margin = $('c-margin').value / 100, card = $('c-card').value / 100;
+    const ing = num('c-ing'), units = num('c-yield'), pack = num('c-pack'), margin = $('c-margin').value / 100;
     $('o-margin').textContent = `${$('c-margin').value}%`;
-    $('o-card').textContent = `${$('c-card').value.replace('.', ',')}%`;
     let error = '';
     if (!(ing > 0)) error = 'Escreva quanto você gasta com os ingredientes.';
     else if (!(units > 0)) error = 'Escreva quantas unidades a receita rende.';
-    else if (!(pack >= 0) || !(fixed >= 0)) error = 'Confira a embalagem e os outros gastos. Se não tiver, escreva 0.';
+    else if (!(pack >= 0)) error = 'Confira a embalagem. Se não tiver, escreva 0.';
     $('r-error').textContent = error;
     $('r-error').hidden = !error;
     $('r-body').hidden = !!error;
     if (error) return;
-    const { price, profit, parts } = recipePrice({ ing, units, pack, fixed, margin, card });
+    const { cost, price, profit } = recipePrice({ ing, units, pack, margin });
     $('r-price').textContent = brl(price);
+    $('r-cost').textContent = brl(cost);
+    $('r-profit').textContent = brl(profit);
     $('r-total').textContent = brl(profit * units);
-    $('r-parts').innerHTML = [...parts].reverse().map((p) => `<li><i style="background:${COLORS[p.id]}"></i>${p.label}<b>${brl(p.value)}</b></li>`).join('');
-    $('r-bar').innerHTML = parts.map((p) => `<i style="flex-grow:${p.value / price};background:${COLORS[p.id]}"></i>`).join('');
   }
   $('calc').addEventListener('input', calc, on);
   $('calc').addEventListener('submit', (e) => e.preventDefault(), on);

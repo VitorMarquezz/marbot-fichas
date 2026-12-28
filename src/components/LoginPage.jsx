@@ -4,13 +4,13 @@ import { cancelGoogle, isDesktop } from '../lib/google.js';
 import logo from '../assets/logo.svg';
 import { IconAlert, IconGoogle } from './Icons.jsx';
 
-/** Entrada sozinha na tela: no app instalado, no Windows e sem internet. No site, o cartão fica na página de apresentação (Landing.jsx). */
-export default function LoginPage(props) {
-  return <main className="login-page"><LoginCard {...props} /></main>;
+/** Entrada sozinha na tela: no app instalado, no Windows e sem internet. No site, abre em #entrar e volta para a apresentação (`home`). */
+export default function LoginPage({ home, ...props }) {
+  return <main className="login-page"><div><LoginCard {...props} />{home && <a className="login-home" href="#inicio">Voltar para o site</a>}</div></main>;
 }
 
 /** Entrar na conta. Criar uma começa pela escolha do plano (Signup.jsx). */
-export function LoginCard({ title = 'Entre no Forná', notice, onEnter, onEntered, onDemo }) {
+function LoginCard({ notice, onEnter, onEntered, onDemo }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(notice || linkError);
 
@@ -32,7 +32,7 @@ export function LoginCard({ title = 'Entre no Forná', notice, onEnter, onEntere
       <div className="login-brand"><img src={logo} alt="" /><span>Forná</span></div>
       {loginReady ? (
         <>
-          <h1 className="display">{title}</h1>
+          <h1 className="display">Entre no Forná</h1>
           <p className="muted">Seus clientes, encomendas, agenda e receitas, no computador e no celular.</p>
           {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
           {busy && isDesktop ? (

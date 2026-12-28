@@ -16,10 +16,11 @@ export const PLANS = [
   },
 ];
 
-/** @returns {{page: 'plans'} | {page: 'pay', plan: object} | null} null quando não está criando conta */
+/** @returns {{page: 'plans'} | {page: 'pay', plan: object} | {page: 'login'} | {page: 'home'} | null} null quando o endereço não pede nenhuma parte */
 export function signupStep(hash) {
   if (hash === '#planos') return { page: 'plans' };
-  if (!hash.startsWith('#assinar')) return null;
+  if (hash === '#entrar') return { page: 'login' };
+  if (!hash.startsWith('#assinar')) return !hash || hash.includes('=') ? null : { page: 'home' }; // #como, #perguntas…; com = é resposta do Google
   const plan = PLANS.find((p) => hash === `#assinar-${p.id}`);
   return plan ? { page: 'pay', plan } : { page: 'plans' };
 }

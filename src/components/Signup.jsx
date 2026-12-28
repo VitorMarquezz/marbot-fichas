@@ -28,7 +28,7 @@ export default function Signup({ step, onDemo }) {
       <p className="su-mock">Página de demonstração: nenhuma conta é criada e nada é cobrado.</p>
       <header className="lp-top">
         <div className="lp-wrap">
-          <a className="lp-logo" href="#"><img src="./landing/logo-claro.svg" alt="" width="34" height="36" />Forná</a>
+          <a className="lp-logo" href="#inicio"><img src="./landing/logo.svg" alt="" width="34" height="36" />Forná</a>
           {!done && <p className="su-in"><span>Já tem conta?</span> <a href="#entrar">Entrar</a></p>}
         </div>
       </header>
@@ -54,7 +54,7 @@ function Plans({ onDemo }) {
             <h2>{p.name}</h2>
             <p className="su-line">{p.line}</p>
             <p className="su-price"><b>{price(p.cents)}</b> por mês</p>
-            <a className={`lp-btn lp-big ${p.id === 'pro' ? 'lp-honey' : 'su-main'}`} href={`#assinar-${p.id}`}>Assinar o {p.name}</a>
+            <a className={`lp-btn lp-big ${p.id === 'pro' ? 'lp-honey' : 'lp-main'}`} href={`#assinar-${p.id}`}>Assinar o {p.name}</a>
             <ul>{p.items.map((t) => <li key={t}><Check />{t}</li>)}</ul>
             {p.note && <p className="su-note">{p.note}</p>}
           </li>

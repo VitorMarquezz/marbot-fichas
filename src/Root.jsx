@@ -21,7 +21,7 @@ export default function Root() {
   const [later, setLater] = useState(false); // conta antiga: deixou para ligar o Google depois
   const [guest, setGuest] = useState(false); // demonstração
   const [enter, setEnter] = useState(false); // saiu do exemplo para entrar: vai direto ao cartão de entrada
-  const signingUp = useSignupStep(); // escolhendo o plano ou assinando
+  const signingUp = ['plans', 'pay'].includes(useSignupStep()?.page); // escolhendo o plano ou assinando
 
   useEffect(() => {
     if (!accountsOn) { setUser(null); return undefined; }

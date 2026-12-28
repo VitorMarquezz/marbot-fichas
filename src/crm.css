@@ -2,7 +2,7 @@
 
 /* ---------- login ---------- */
 .login-page { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 20px; }
-.login-card { width: min(420px, 100%); display: grid; gap: 14px; }
+.login-card { width: min(420px, calc(100vw - 40px)); display: grid; gap: 14px; }
 .login-card h1 { margin: 0; font-size: 26px; line-height: 1.1; }
 .login-card p { margin: 0; }
 .login-brand { display: flex; align-items: center; gap: 10px; font-family: var(--display); font-weight: 700; font-size: 19px; }
@@ -11,6 +11,7 @@
 .login-wait { display: grid; gap: 12px; }
 .login-demo { justify-self: center; }
 .btn.text.login-demo { color: var(--ink-2); }
+.login-home { display: block; width: fit-content; margin: 14px auto 0; padding: 8px; color: var(--ink-2); }
 .login-new a { color: var(--brand); font-weight: 600; }
 
 /* ---------- avisos ---------- */

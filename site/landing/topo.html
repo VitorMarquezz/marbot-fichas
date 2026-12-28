@@ -1,235 +1,230 @@
 <header class="lp-top">
   <div class="lp-wrap">
-    <a class="lp-logo" href="#inicio"><img src="./landing/logo-claro.svg" alt="" width="36" height="38">Forná</a>
-    <nav id="menu-links" aria-label="Seções da página">
-      <a href="#preco">Preço</a>
-      <a href="#encomendas">Encomendas</a>
-      <a href="#cardapio">Cardápio</a>
+    <a class="lp-logo" href="#topo"><img src="./landing/logo.svg" alt="" width="34" height="36">Forná</a>
+    <nav id="menu-links" aria-label="Principal">
+      <a href="#como">Como funciona</a>
       <a href="#instagram">Instagram</a>
-      <a href="#dinheiro">Dinheiro</a>
+      <a href="#precos">Planos</a>
+      <a href="#app">O app</a>
       <a href="#perguntas">Perguntas</a>
-      <a href="./#planos">Planos</a>
-      <a href="./#entrar">Entrar</a>
+      <a class="lp-in" href="./#entrar">Entrar</a>
     </nav>
-    <a class="lp-btn lp-honey" href="./#planos">Criar conta</a>
-    <button class="lp-menu" id="menu-button" aria-label="Abrir o menu" aria-expanded="false" aria-controls="menu-links"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+    <a class="lp-btn lp-main" href="./#planos">Criar conta</a>
+    <button class="lp-menu" id="menu-button" type="button" aria-controls="menu-links" aria-expanded="false" aria-label="Abrir o menu"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </div>
 </header>
 
-<main id="inicio">
+<main id="topo">
 <section class="lp-hero">
   <div class="lp-wrap">
-    <div class="lp-hero-text">
-      <h1>Saiba quanto sobra em cada doce que você vende.</h1>
-      <p class="lp-lead">O Forná calcula o preço das suas receitas, acompanha a encomenda até o pagamento e mostra quanto sobrou no fim do mês.</p>
-      <div class="lp-actions">
-        <a class="lp-btn lp-honey lp-big" href="./#planos">Começar agora</a>
-        <a class="lp-btn lp-ghost lp-big" href="#preco">Calcular um preço</a>
-      </div>
-      <p class="lp-fine">Feito só para confeitarias. Você entra com o Google e não precisa instalar nada.</p>
-    </div>
-    <img class="lp-hero-photo" src="./landing/confeiteira.jpg" alt="Confeiteira de touca, sorrindo enquanto decora um bolo com brigadeiros na cozinha" width="1296" height="1728">
-  </div>
-</section>
-
-<section class="lp-pains">
-  <div class="lp-wrap">
-    <div class="lp-spin"><img src="./landing/bombom.webp" alt="Bombom artesanal pintado à mão, girando" width="720" height="720"></div>
     <div>
-      <h2>O doce está pronto. Falta saber se ele deu lucro.</h2>
-      <ul>
-        <li><h3>O preço veio de outra confeitaria</h3><p>Mas o chocolate, a embalagem e o gás que você paga são outros.</p></li>
-        <li><h3>O pedido está perdido na conversa</h3><p>A data ficou num áudio, o endereço numa foto, e o sinal você não lembra se caiu.</p></li>
-        <li><h3>O mês foi cheio, e a conta ficou vazia</h3><p>Entrou dinheiro, saiu dinheiro, e ninguém sabe dizer quanto sobrou.</p></li>
-        <li><h3>O Instagram ficou para amanhã, de novo</h3><p>Você passou o dia fazendo doce lindo, e ninguém viu.</p></li>
+      <h1>Saiba quanto <em>sobra</em> em cada doce que você vende.</h1>
+      <p class="lp-lead">O Forná calcula o preço das suas receitas, organiza as encomendas e mostra o dinheiro do mês. Feito só para confeitarias.</p>
+      <div class="lp-actions">
+        <a class="lp-btn lp-main lp-big" href="./#planos">Criar conta</a>
+        <a class="lp-link" href="#app">Ver o app por dentro</a>
+      </div>
+      <ul class="lp-facts">
+        <li><b>1 receita</b>colada já vira preço de venda</li>
+        <li><b>1 link</b>com o seu cardápio e as encomendas</li>
+        <li><b>1 tela</b>com tudo o que sobrou no mês</li>
       </ul>
     </div>
-  </div>
-</section>
-
-<section class="lp-price" id="preco">
-  <div class="lp-wrap">
-    <div class="lp-head">
-      <h2>Coloque o preço certo antes de vender</h2>
-      <p class="lp-sub">Faça a conta aqui com um doce seu. É a mesma que o Forná faz em cada receita.</p>
-    </div>
-    <div class="lp-calc">
-      <form id="calc" autocomplete="off">
-        <label for="c-ing">Ingredientes da receita inteira<span class="lp-money"><i>R$</i><input id="c-ing" inputmode="decimal" value="48,00"></span></label>
-        <label for="c-yield">Quantas unidades rende<input id="c-yield" inputmode="numeric" value="20"></label>
-        <label for="c-pack">Embalagem de cada unidade<span class="lp-money"><i>R$</i><input id="c-pack" inputmode="decimal" value="0,90"></span></label>
-        <label for="c-fixed">Gás, luz e outros, por unidade<span class="lp-money"><i>R$</i><input id="c-fixed" inputmode="decimal" value="0,80"></span></label>
-        <label class="lp-wide" for="c-margin"><span>Quanto do preço é lucro <output id="o-margin" for="c-margin">50%</output></span><input id="c-margin" type="range" min="10" max="75" step="5" value="50"></label>
-        <label class="lp-wide" for="c-card"><span>Taxa do cartão <output id="o-card" for="c-card">0%</output></span><input id="c-card" type="range" min="0" max="10" step="0.5" value="0"></label>
-      </form>
-      <div class="lp-result">
-        <p id="r-error" class="lp-error" role="alert" hidden></p>
-        <div id="r-body" aria-live="polite">
-          <p class="lp-label">Venda cada unidade por</p>
-          <p class="lp-big-price" id="r-price"></p>
-          <div class="lp-bar" id="r-bar" aria-hidden="true"></div>
-          <ul id="r-parts"></ul>
-          <p class="lp-total">Lucro na receita inteira <b id="r-total"></b></p>
+    <form class="lp-calc" id="calc">
+      <h2>Faça a conta com um doce seu</h2>
+      <label class="lp-wide" for="c-ing">Ingredientes da receita inteira<span class="lp-money"><i>R$</i><input id="c-ing" inputmode="decimal" autocomplete="off" value="48,00"></span></label>
+      <label for="c-yield">Quantas unidades rende<input id="c-yield" inputmode="numeric" autocomplete="off" value="20"></label>
+      <label for="c-pack">Embalagem de cada uma<span class="lp-money"><i>R$</i><input id="c-pack" inputmode="decimal" autocomplete="off" value="0,90"></span></label>
+      <label class="lp-wide" for="c-margin"><span class="lp-range">Quanto do preço é lucro <output id="o-margin" for="c-margin">50%</output></span><input id="c-margin" type="range" min="10" max="75" step="5" value="50"></label>
+      <div class="lp-result lp-wide" aria-live="polite">
+        <p class="lp-error" id="r-error" hidden></p>
+        <div id="r-body">
+          <p>Venda cada unidade por</p>
+          <p class="lp-big-price" id="r-price">R$ 6,84</p>
+          <dl>
+            <div><dt>Custo</dt><dd id="r-cost">R$ 3,42</dd></div>
+            <div><dt>Lucro</dt><dd id="r-profit">R$ 3,42</dd></div>
+            <div><dt>Lucro na receita</dt><dd id="r-total">R$ 68,40</dd></div>
+          </dl>
         </div>
       </div>
+      <p class="lp-hint lp-wide">Já conta 5% de perda nos ingredientes. No app entram também gás, luz e taxa do cartão.</p>
+    </form>
+  </div>
+</section>
+
+<section class="lp-who" aria-label="Para quem é">
+  <div class="lp-wrap"><b>Para quem vende</b><ul><li>Bolo de festa</li><li>Brigadeiro</li><li>Bombom</li><li>Bolo de pote</li><li>Tartelete</li><li>Doce fino</li><li>Kit para presente</li></ul></div>
+</section>
+
+<section class="lp-versus lp-tint">
+  <div class="lp-wrap">
+    <div class="lp-head">
+      <h2>Vender muito não é o mesmo que lucrar.</h2>
+      <p>A agenda enche, o forno não para, e no fim do mês ninguém sabe para onde foi o dinheiro. O Forná mostra.</p>
     </div>
-    <p class="lp-hint">A conta já inclui 5% de perda nos ingredientes. No app, você muda essa parte também.</p>
-    <div class="lp-inapp">
-      <div>
-        <h3>No app, você só cola a receita</h3>
-        <p>Ele separa os ingredientes, converte xícara em gramas e usa os preços que você paga. Quando o chocolate sobe, você muda o preço uma vez e as receitas acompanham.</p>
-      </div>
-      <figure>
-        <img src="./landing/tela-receita.webp" width="1144" height="395" loading="lazy" alt="Tela de receita: vende cada brigadeiro por R$ 2,36, custa R$ 1,18 para fazer e dá lucro de R$ 1,18">
-        <figcaption>Tela real do Forná, com dados de exemplo.</figcaption>
-      </figure>
+    <div class="lp-table" role="table" aria-label="Sem o Forná e com o Forná">
+      <div role="row" class="lp-th"><b role="columnheader">Sem o Forná</b><b role="columnheader">Com o Forná</b></div>
+      <div role="row"><p role="cell" class="lp-no">O preço veio de outra confeitaria.</p><p role="cell" class="lp-yes">O preço sai dos seus ingredientes, da sua embalagem e do lucro que você quer.</p></div>
+      <div role="row"><p role="cell" class="lp-no">O chocolate subiu, e a sua tabela ficou igual.</p><p role="cell" class="lp-yes">Você muda o preço do chocolate uma vez, e as receitas acompanham.</p></div>
+      <div role="row"><p role="cell" class="lp-no">A data ficou num áudio, e o endereço numa foto.</p><p role="cell" class="lp-yes">A encomenda chega com data, endereço e tudo o que a cliente escolheu.</p></div>
+      <div role="row"><p role="cell" class="lp-no">Você não lembra quem já pagou o sinal.</p><p role="cell" class="lp-yes">Cada encomenda mostra o que entrou e o que falta receber.</p></div>
+      <div role="row"><p role="cell" class="lp-no">O mês foi cheio, e a conta ficou vazia.</p><p role="cell" class="lp-yes">Uma tela responde quanto entrou, quanto saiu e quanto sobrou.</p></div>
     </div>
   </div>
 </section>
 
-<section class="lp-orders" id="encomendas">
+<section id="como">
   <div class="lp-wrap">
-    <div>
-      <h2>Do pedido ao pagamento, sem procurar na conversa</h2>
-      <ol>
-        <li><h3>O pedido chega pelo seu link</h3><p>Com data, endereço, taxa de entrega e o que a cliente escolheu. Você aceita ou recusa.</p></li>
-        <li><h3>A cliente paga por Pix ou cartão</h3><p>O valor vai direto para a sua conta do Mercado Pago, e a encomenda se confirma sozinha. Também dá para anotar o sinal à mão.</p></li>
-        <li><h3>A agenda e as compras se organizam</h3><p>Você vê o que preparar em cada dia, e a lista de compras já vem somada.</p></li>
-        <li><h3>O aviso sai em um toque</h3><p>O WhatsApp abre com a mensagem escrita. Você confere e envia.</p></li>
-      </ol>
+    <div class="lp-head">
+      <h2>Da receita ao dinheiro no fim do mês.</h2>
+      <p>Um passo leva ao outro, sem anotar a mesma coisa duas vezes.</p>
     </div>
-    <figure>
-      <img src="./landing/tela-pedido.webp" width="728" height="704" loading="lazy" alt="Pedido novo no Forná, com data, endereço, 20 brownies, total de R$ 138,00 e o botão Aceitar e avisar no WhatsApp">
-      <figcaption>Tela real do Forná, com dados de exemplo.</figcaption>
-    </figure>
-  </div>
-</section>
-
-<section class="lp-showcase" id="cardapio">
-  <div class="lp-wrap">
-    <div class="lp-show-text">
-      <h2>Seus doces merecem mais que uma lista no WhatsApp</h2>
-      <p class="lp-sub">Monte um cardápio com as suas fotos, cores e letras e mande um link só. A cliente vê, escolhe e faz a encomenda.</p>
-      <ul>
-        <li>Prazo de encomenda para cada produto</li>
-        <li>Promoção com o preço antigo riscado</li>
-        <li>Entrega com taxa fixa, por bairro ou a combinar</li>
-      </ul>
-    </div>
-    <figure class="lp-phones">
-      <div class="lp-phone"><img src="./landing/tela-cardapio-topo.webp" width="720" height="1477" loading="lazy" alt="Cardápio aberto no celular, com foto de capa, nome da confeitaria e o botão Fazer encomenda"></div>
-      <div class="lp-phone"><img src="./landing/tela-cardapio.webp" width="720" height="1477" loading="lazy" alt="Cardápio com fotos e preços de bombom, bolo com flores e bolo com laços"></div>
-      <figcaption>Cardápio real feito no Forná, com nomes e preços de exemplo.</figcaption>
-    </figure>
-  </div>
-  <div class="lp-strip">
-    <img src="./landing/bolo-petalas.jpg" alt="Bolo com pétalas de creme em verde e branco" loading="lazy">
-    <img src="./landing/bolo-lavanda.jpg" alt="Bolo branco com ramos de lavanda em creme" loading="lazy">
-    <img src="./landing/tartelete.jpg" alt="Tarteletes de frutas, uma delas cortada ao meio" loading="lazy">
-    <img src="./landing/bolo-rococo.jpg" alt="Bolo lilás com babados e rosas roxas" loading="lazy">
-    <img src="./landing/bolo-azul.jpg" alt="Bolo azul com confeitos coloridos" loading="lazy">
-    <img src="./landing/bombom-vermelho.jpg" alt="Bombom vermelho brilhante" loading="lazy">
+    <ol class="lp-steps">
+      <li>
+        <h3>Cole a receita</h3>
+        <p>Do jeito que está no caderno. O Forná separa os ingredientes e calcula o preço.</p>
+        <div class="lp-demo">
+          <blockquote>brigadeiro: 2 latas de leite condensado, 4 colheres de cacau, 2 de manteiga… rende 25</blockquote>
+          <p class="lp-row"><span>Venda cada um por</span><b>R$ 2,36</b></p>
+          <p class="lp-row"><span>Lucro em cada um</span><b class="lp-ok">R$ 1,18</b></p>
+        </div>
+      </li>
+      <li>
+        <h3>Receba a encomenda</h3>
+        <p>A cliente escolhe no seu cardápio, e o pedido já chega completo para você aceitar.</p>
+        <div class="lp-demo">
+          <p class="lp-row"><b>Ana</b><span class="lp-pill">Pix recebido</span></p>
+          <p class="lp-row"><span>Sábado, 15h</span><span>Entrega</span></p>
+          <p class="lp-row"><span>100 brigadeiros</span><b>R$ 236,00</b></p>
+          <p class="lp-fake">Aceitar e avisar no WhatsApp</p>
+        </div>
+      </li>
+      <li>
+        <h3>Veja quanto sobrou</h3>
+        <p>As encomendas pagas entram sozinhas. O extrato do banco completa o resto.</p>
+        <div class="lp-demo">
+          <p class="lp-row"><span>Entrou no mês</span><b>R$ 773,00</b></p>
+          <p class="lp-row"><span>Saiu no mês</span><b>R$ 577,10</b></p>
+          <p class="lp-left"><span>Sobrou</span><b>R$ 195,90</b></p>
+        </div>
+      </li>
+    </ol>
+    <p class="lp-hint">Valores de exemplo.</p>
   </div>
 </section>
 
 <section class="lp-insta" id="instagram">
   <div class="lp-wrap">
-    <p class="lp-soon">Em construção, chegando ao Forná</p>
-    <h2>Você faz o doce. O Forná vai fazer ele aparecer.</h2>
-    <p class="lp-sub">Ele vai olhar a sua agenda, os doces que mais vendem e as datas que vêm aí. E vai entregar a semana inteira do seu Instagram: 3 carrosséis, 1 Reels e story todo dia.</p>
-  </div>
-  <div class="lp-week" tabindex="0" role="group" aria-label="Exemplo de uma semana de posts">
-      <ol>
-        <li><b>Seg</b><div class="lp-tile"><img src="./landing/bolo-laco.jpg" alt="" loading="lazy" style="object-position:50% 60%"><span class="lp-kind">Carrossel + story</span><p>Cada laço é feito à mão</p></div></li>
-        <li><b>Ter</b><div class="lp-tile"><img src="./landing/tartelete.jpg" alt="" loading="lazy" style="object-position:50% 20%"><span class="lp-kind">Story</span><p>Olha o recheio de hoje</p></div></li>
-        <li><b>Qua</b><div class="lp-tile"><img src="./landing/bolo-flores.jpg" alt="" loading="lazy" style="object-position:50% 50%"><span class="lp-kind">Carrossel + story</span><p>Rosas que dá para comer</p></div></li>
-        <li class="lp-reels"><b>Qui</b><div class="lp-tile"><div class="lp-spin"><img src="./landing/bombom.webp" alt="" loading="lazy"></div><span class="lp-kind">Reels + story</span><p>Uma volta completa no bombom</p></div></li>
-        <li><b>Sex</b><div class="lp-tile"><img src="./landing/bolo-petalas.jpg" alt="" loading="lazy" style="object-position:50% 50%"><span class="lp-kind">Carrossel + story</span><p>Como nasce uma pétala de creme</p></div></li>
-        <li><b>Sáb</b><div class="lp-tile"><img src="./landing/bombom-vermelho.jpg" alt="" loading="lazy" style="object-position:50% 60%"><span class="lp-kind">Story</span><p>Brilho sem filtro</p></div></li>
-        <li><b>Dom</b><div class="lp-tile"><img src="./landing/bombom-azul.jpg" alt="" loading="lazy" style="object-position:50% 60%"><span class="lp-kind">Story</span><p>Qual sabor você escolhe?</p></div></li>
-      </ol>
-  </div>
-  <div class="lp-wrap">
-    <p class="lp-hint">Exemplo de uma semana montada com fotos de doces.</p>
-    <div class="lp-post-row">
-      <div class="lp-demo" role="img" aria-label="Exemplo de post pronto, com foto de tartelete e legenda, e de resposta para uma cliente que pergunta o prazo">
-        <div class="lp-post">
-          <div class="lp-pic"><img src="./landing/tartelete.jpg" alt="" loading="lazy"><strong>Olha o que tem por dentro.</strong><em>1/4</em></div>
-          <p><b>Legenda pronta</b>Tartelete de frutas, feita no dia e só por encomenda. Me chama no WhatsApp e me conta a data da festa.</p>
-        </div>
-        <div class="lp-chat"><span>Oi! Com quanto tempo preciso pedir?</span><span class="lp-me">Eu peço 3 dias de antecedência. Para qual dia seria?</span></div>
+    <div class="lp-panel">
+      <p class="lp-pill lp-soon">Em construção</p>
+      <div class="lp-head">
+        <h2>Você faz o doce. O Forná vai fazer ele aparecer.</h2>
+        <p>Toda semana, 3 carrosséis, 1 Reels e story todo dia, montados com as fotos dos seus doces. Você confere, e só então publica.</p>
       </div>
-      <div>
-        <h3 class="lp-lead-h">Você vai chegar na hora de postar com tudo pronto</h3>
-        <dl class="lp-does">
-          <div><dt>A foto da bancada vira foto de vitrine</dt><dd>Escolha fundo claro, mesa de festa ou cara de presente. A luz e o cenário mudam, e você compara o antes e o depois.</dd></div>
-          <div><dt>O post vem escrito e montado</dt><dd>Duas ideias para escolher, legenda no seu jeito de falar e carrossel com as suas fotos e cores.</dd></div>
-          <div><dt>O Reels vem com roteiro</dt><dd>O que gravar, em que ordem e o que dizer. Tudo encaixado nos dias em que você já está produzindo.</dd></div>
-          <div><dt>“Achei caro” já tem resposta</dt><dd>Preço, prazo, sinal, cliente que sumiu: a mensagem certa para colar no WhatsApp e no Direct.</dd></div>
-          <div><dt>O celular lembra você de postar</dt><dd>Um toque no aviso, e o post do dia abre pronto.</dd></div>
-          <div><dt>O que vendeu puxa a próxima ideia</dt><dd>Conte se o post trouxe encomenda. A semana seguinte já nasce sabendo disso.</dd></div>
-        </dl>
+      <div class="lp-week" tabindex="0" role="group" aria-label="Exemplo de uma semana de posts">
+        <ol>
+          <li><b>Seg</b><div class="lp-tile"><img src="./landing/bolo-laco.jpg" alt="" loading="lazy" style="object-position:50% 60%"><span>Carrossel</span><p>Cada laço é feito à mão</p></div></li>
+          <li><b>Ter</b><div class="lp-tile"><img src="./landing/tartelete.jpg" alt="" loading="lazy" style="object-position:50% 20%"><span>Story</span><p>Olha o recheio de hoje</p></div></li>
+          <li><b>Qua</b><div class="lp-tile"><img src="./landing/bolo-flores.jpg" alt="" loading="lazy"><span>Carrossel</span><p>Rosas que dá para comer</p></div></li>
+          <li><b>Qui</b><div class="lp-tile"><div class="lp-spin"><img src="./landing/bombom.webp" alt="" loading="lazy"></div><span>Reels</span><p>Uma volta completa no bombom</p></div></li>
+          <li><b>Sex</b><div class="lp-tile"><img src="./landing/bolo-petalas.jpg" alt="" loading="lazy"><span>Carrossel</span><p>Como nasce uma pétala de creme</p></div></li>
+          <li><b>Sáb</b><div class="lp-tile"><img src="./landing/bombom-vermelho.jpg" alt="" loading="lazy" style="object-position:50% 60%"><span>Story</span><p>Brilho sem filtro</p></div></li>
+          <li><b>Dom</b><div class="lp-tile"><img src="./landing/bolo-lavanda.jpg" alt="" loading="lazy"><span>Story</span><p>Qual você escolhe?</p></div></li>
+        </ol>
       </div>
-    </div>
-    <div class="lp-promise">
-      <p>Nada vai ao ar sem você ver antes.</p>
-      <div><a class="lp-btn lp-dark lp-big" href="./#planos">Começar agora</a><span>Preço, encomendas, cardápio e dinheiro já funcionam hoje. O Instagram chega em uma atualização.</span></div>
+      <ul class="lp-does">
+        <li><b>Foto de vitrine</b>A foto da bancada ganha luz e cenário novos.</li>
+        <li><b>Texto pronto</b>Legenda e carrossel no seu jeito de falar.</li>
+        <li><b>Roteiro de Reels</b>O que gravar, em que ordem e o que dizer.</li>
+        <li><b>Resposta para “achei caro”</b>A mensagem certa para colar no WhatsApp.</li>
+      </ul>
     </div>
   </div>
 </section>
 
-<section class="lp-cash" id="dinheiro">
+<section class="lp-plans" id="precos">
   <div class="lp-wrap">
-    <div class="lp-cash-top">
-      <div>
-        <h2>No fim do mês, uma resposta: quanto sobrou</h2>
-        <p class="lp-sub">As encomendas pagas entram sozinhas. Você traz o extrato do banco em um arquivo, e o Forná junta tudo sem contar o mesmo Pix duas vezes.</p>
-      </div>
-      <figure>
-        <img src="./landing/confeiteira-app.jpg" width="1460" height="1780" loading="lazy" alt="Confeiteira mostra no celular a tela Dinheiro do Forná: sobrou R$ 195,90 em dezembro">
-        <figcaption>Foto ilustrativa, com uma tela real do Forná.</figcaption>
-      </figure>
+    <div class="lp-center">
+      <h2>Escolha como começar.</h2>
+      <p>Os dois planos têm o app de gestão inteiro. O Pro acrescenta o Instagram.</p>
     </div>
-    <div class="lp-growth">
-      <figure>
-        <img src="./landing/celular-grafico.jpg" width="1400" height="1329" loading="lazy" alt="Mão segurando um celular com o Forná aberto: vendas dos últimos seis meses, com dezembro na frente, e os doces mais vendidos">
-        <figcaption>Foto ilustrativa, com uma tela real do Forná e dados de exemplo.</figcaption>
-      </figure>
-      <div>
-        <h2>Veja se a confeitaria está crescendo</h2>
-        <p class="lp-sub">O Forná compara as vendas dos últimos seis meses e mostra quais doces mais vendem. Fica mais fácil escolher o que divulgar e o que tirar do cardápio.</p>
-      </div>
+    <ul class="lp-cards">
+      <li>
+        <h3>Básico</h3>
+        <p class="lp-price"><b>R$ 24,90</b>/mês</p>
+        <p class="lp-line">Para organizar a confeitaria e saber quanto sobra.</p>
+        <a class="lp-btn lp-big lp-plain" href="./#assinar-basico">Assinar o Básico</a>
+        <ul>
+          <li>Preço certo de cada receita</li>
+          <li>Encomendas, agenda e clientes</li>
+          <li>Cardápio com link para as clientes</li>
+          <li>Pix e cartão pelo Mercado Pago</li>
+          <li>Dinheiro do mês e contas a pagar</li>
+          <li>Estoque, compras e equipe</li>
+        </ul>
+      </li>
+      <li class="lp-pro">
+        <h3>Pro</h3>
+        <p class="lp-price"><b>R$ 59,90</b>/mês</p>
+        <p class="lp-line">Para organizar a confeitaria e vender pelo Instagram.</p>
+        <a class="lp-btn lp-big lp-main" href="./#assinar-pro">Assinar o Pro</a>
+        <ul>
+          <li>Tudo do Básico</li>
+          <li>A semana do Instagram planejada</li>
+          <li>Posts e carrosséis escritos e montados</li>
+          <li>Fotos dos doces com cara de vitrine</li>
+          <li>Roteiros de Reels e stories</li>
+          <li>Respostas prontas para as clientes</li>
+        </ul>
+        <p class="lp-hint">A parte do Instagram está em construção e terá um limite de uso por mês.</p>
+      </li>
+    </ul>
+  </div>
+</section>
+
+<section id="app">
+  <div class="lp-wrap">
+    <div class="lp-center">
+      <h2>Na cozinha, no mercado, na entrega.</h2>
+      <p>O Forná abre no navegador do celular e do computador. Se quiser, coloque o ícone dele na tela inicial.</p>
     </div>
-    <figure class="lp-desk">
-      <img src="./landing/tela-inicio.webp" width="2000" height="1130" loading="lazy" alt="Tela de início do Forná no computador, com entregas de hoje, vendas do mês, mais vendidos, calendário e contas para pagar">
-      <figcaption>Tela real do Forná, com dados de exemplo. Funciona no computador e no celular.</figcaption>
-    </figure>
-    <div class="lp-more">
-      <h3>Também vem no app</h3>
-      <dl>
-        <div><dt>Estoque</dt><dd>Baixa os ingredientes quando a encomenda fica pronta e avisa o que vai faltar.</dd></div>
-        <div><dt>Foto da notinha</dt><dd>Fotografe a nota do mercado, e o app lê os itens para você conferir.</dd></div>
-        <div><dt>Clientes</dt><dd>Contato, aniversário, alergias e tudo o que já compraram.</dd></div>
-        <div><dt>Contas a pagar</dt><dd>Boletos e parcelas com data, e aviso antes de vencer.</dd></div>
-        <div><dt>Equipe</dt><dd>Quem é da produção vê o que preparar, sem ver preços.</dd></div>
-        <div><dt>Ajuda</dt><dd>Um chat com inteligência artificial explica como usar o app, um passo por vez.</dd></div>
-      </dl>
+    <ul class="lp-phones">
+      <li><img src="./landing/fone-inicio.webp" width="600" height="1129" loading="lazy" alt="Tela de início, com entregas do dia, vendas do mês e quanto falta receber"><b>Início</b>O dia inteiro numa olhada</li>
+      <li><img src="./landing/fone-encomendas.webp" width="600" height="1129" loading="lazy" alt="Tela de encomendas, com um pedido novo do cardápio"><b>Encomendas</b>O pedido chega completo</li>
+      <li><img src="./landing/fone-cardapio.webp" width="600" height="1129" loading="lazy" alt="Cardápio que a cliente vê, com fotos e preços dos doces"><b>Cardápio</b>O que a sua cliente vê</li>
+      <li><img src="./landing/fone-dinheiro.webp" width="600" height="1129" loading="lazy" alt="Tela Dinheiro, com quanto sobrou no mês"><b>Dinheiro</b>Quanto sobrou no mês</li>
+    </ul>
+    <p class="lp-hint lp-center">Telas reais do Forná, com dados de exemplo.</p>
+  </div>
+</section>
+
+<section class="lp-faq lp-tint" id="perguntas">
+  <div class="lp-wrap">
+    <div>
+      <h2>Perguntas frequentes</h2>
+      <p>Não achou a sua? Escreva para <a href="mailto:forna.app@gmail.com">forna.app@gmail.com</a>.</p>
+    </div>
+    <div>
+      <details open><summary>Tem plano grátis?</summary><p>Não. São dois planos por mês, o Básico e o Pro. Para conhecer antes, abra o exemplo na tela de entrada. Ele não pede conta.</p></details>
+      <details><summary>O app já está pronto?</summary><p>Ele está em fase de testes. Dá para usar, mas ele ainda muda. Confira custos, preços e totais antes de se basear neles.</p></details>
+      <details><summary>A parte do Instagram já funciona?</summary><p>Ainda não. Ela está em construção e vai usar inteligência artificial para escrever os textos e melhorar as fotos, só se você aceitar. Os dados das suas clientes não vão para ela.</p></details>
+      <details><summary>Preciso entender de planilha?</summary><p>Não. Você cola a receita no app, e ele monta a planilha na sua conta Google. As contas aparecem prontas dentro do Forná.</p></details>
+      <details><summary>A cliente consegue pagar pelo link?</summary><p>Sim. Você conecta a sua conta do Mercado Pago, e ela paga por Pix ou cartão. O dinheiro vai direto para a sua conta. A taxa do Mercado Pago é por sua conta.</p></details>
+      <details><summary>O app manda mensagem sozinho para as clientes?</summary><p>Não. Ele abre o WhatsApp com a mensagem escrita, e quem confere e envia é você.</p></details>
+      <details><summary>Ele se liga ao meu banco?</summary><p>Não. Você baixa o extrato no site ou app do banco, em OFX ou CSV, e escolhe o arquivo no Forná. O que já entrou não se repete.</p></details>
+      <details><summary>E se a internet cair?</summary><p>Dá para consultar a última cópia guardada no aparelho e anotar orçamentos novos. Eles vão para a sua conta quando a conexão volta.</p></details>
+      <details><summary>Consigo levar meus dados embora?</summary><p>Sim. Em Meus dados, você baixa uma cópia em tabelas que abrem no Excel. As receitas já ficam na sua própria planilha.</p></details>
     </div>
   </div>
 </section>
 
-<section class="lp-origin">
-  <img src="./landing/bolo-laco.jpg" alt="Bolo creme decorado com laços de fita vermelha" loading="lazy">
-  <div class="lp-wrap"><div>
-    <h2>Nasceu para uma confeitaria de verdade</h2>
-    <p>O Forná começou para resolver a rotina da Marbot Ateliê, uma confeitaria pequena. Por isso ele fala de sinal, retirada e forminha, e pergunta uma coisa por vez.</p>
-  </div></div>
-</section>
-
-<section class="lp-access" id="google">
+<section class="lp-google">
   <div class="lp-wrap">
-    <h2>O que o Forná acessa na sua conta Google</h2>
-    <p class="lp-sub">Só o necessário, e você pode retirar o acesso quando quiser.</p>
+    <div class="lp-head">
+      <h2>O que o Forná acessa na sua conta Google</h2>
+      <p>Só o necessário, e você pode retirar o acesso quando quiser.</p>
+    </div>
     <div class="lp-three">
       <div><h3>Planilha de receitas</h3><p>O app lê e grava ingredientes, preços, receitas e modo de preparo, só na planilha que você escolher ou que ele criar. Ele não vê os seus outros arquivos.</p></div>
       <div><h3>Calendário de encomendas</h3><p>O app cria um calendário próprio na sua conta e coloca nele as entregas e retiradas, inclusive as dos orçamentos, com lembrete no celular se você quiser.</p></div>
@@ -238,22 +233,15 @@
   </div>
 </section>
 
-<section class="lp-faq" id="perguntas">
+<section class="lp-end">
   <div class="lp-wrap">
-    <h2>Perguntas de quem está chegando</h2>
-    <div>
-      <details open><summary>Preciso instalar alguma coisa?</summary><p>Não. O Forná abre no navegador. Se quiser, dá para colocar o ícone dele na tela inicial do celular ou do computador.</p></details>
-      <details><summary>Preciso entender de planilha?</summary><p>Não. Você cola a receita no app, e ele monta a planilha na sua conta Google. As contas aparecem prontas dentro do Forná.</p></details>
-      <details><summary>O app manda mensagem sozinho para as clientes?</summary><p>Não. Ele abre o WhatsApp com a mensagem escrita, e quem confere e envia é você.</p></details>
-      <details><summary>A cliente consegue pagar pelo link?</summary><p>Sim. Você conecta a sua conta do Mercado Pago, e ela paga por Pix ou cartão. O dinheiro vai direto para a sua conta e a encomenda se confirma sozinha. O link vale por 24 horas, e a taxa do Mercado Pago é por sua conta.</p></details>
-      <details><summary>A parte do Instagram já funciona?</summary><p>Ainda não. Ela está em construção e vai usar inteligência artificial para escrever os textos e melhorar as fotos, só se você aceitar. Os dados das suas clientes não vão para ela. No começo, você confere e publica cada post.</p></details>
-      <details><summary>Ele se liga ao meu banco?</summary><p>Não. Você baixa o extrato no site ou app do banco, em OFX ou CSV, e escolhe o arquivo no Forná. O que já entrou não se repete.</p></details>
-      <details><summary>E se a internet cair?</summary><p>Dá para consultar a última cópia guardada no aparelho e anotar orçamentos novos. Eles vão para a sua conta quando a conexão volta.</p></details>
-      <details><summary>Funciona com iFood e 99Food?</summary><p>Não há ligação direta. Você anota essas vendas e a taxa cobrada, e o Forná compara quanto sobrou em cada canal.</p></details>
-      <details><summary>Consigo levar meus dados embora?</summary><p>Sim. Em Meus dados, você baixa uma cópia em tabelas que abrem no Excel. As receitas já ficam na sua própria planilha.</p></details>
-      <details><summary>Quanto custa?</summary><p>São dois planos por mês, o Básico e o Pro, e a conta é criada junto com a assinatura. <a href="./#planos">Veja os planos</a>. Para conhecer antes, abra o exemplo na tela de entrada. Ele não pede conta.</p></details>
-      <details><summary>O app já está pronto?</summary><p>Ele está em fase de testes. Dá para usar, mas ele ainda muda. Confira custos, preços e totais antes de se basear neles.</p></details>
-      <details><summary>Com quem eu falo se tiver uma dúvida?</summary><p>Escreva para <a href="mailto:forna.app@gmail.com">forna.app@gmail.com</a>.</p></details>
+    <div class="lp-close">
+      <img src="./landing/confeiteira.jpg" alt="Confeiteira de touca, sorrindo enquanto decora um bolo na cozinha" loading="lazy">
+      <div>
+        <h2>Comece pelo doce que você mais vende.</h2>
+        <p>Cole a receita e veja quanto ela custa, por quanto vender e quanto sobra.</p>
+        <a class="lp-btn lp-big lp-white" href="./#planos">Criar conta</a>
+      </div>
     </div>
   </div>
 </section>
