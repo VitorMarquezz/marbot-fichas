@@ -50,6 +50,11 @@ test('folga de um quinto, almoço fora da conta e aviso quando passa do fim do d
   assert.deepEqual([night.over, night.end], [0, 1210]); // entrega marcada para a noite não conta como atraso
 });
 
+test('encomenda entregue antes do dia não é tarefa, mas aparece como entregue', () => {
+  const p = plan([order('e', '2026-12-31', [['Bolo', 1]], { status: 'entregue' })]);
+  assert.deepEqual([p.tasks.length, p.days[3].orders, p.days[3].delivered], [0, 0, 1]);
+});
+
 test('comprar o que falta vem antes de fazer', () => {
   const o = order('a', '2026-12-29', [['Bolo', 1]], { usage: { lines: [{ kind: 'ing', name: 'Creme de leite', unit: 'g', qty: 500 }] } });
   const p = plan([o], { stock: [{ id: 's', kind: 'ing', name: 'Creme de leite', unit: 'g', balance: 100, min_qty: 0 }] });

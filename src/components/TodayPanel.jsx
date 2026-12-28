@@ -181,7 +181,8 @@ export function NextDays({ days, onGo }) {
             <button onClick={() => onGo('agenda', d.day)}>
               <span className="next-day"><strong>{n === 0 ? 'Hoje' : dayName(d.day).slice(0, 3)}</strong><small>{dateBr(d.day).slice(0, 5)}</small></span>
               <span className="next-what">
-                <span>{d.orders ? <>{d.orders} {d.orders === 1 ? 'encomenda' : 'encomendas'}{d.deliveries > 0 && `, ${d.deliveries} para entregar`}</> : d.making ? 'Sem entregas, dia de produzir' : <span className="muted">Sem encomendas</span>}</span>
+                <span>{d.orders ? <>{d.orders} {d.orders === 1 ? 'encomenda' : 'encomendas'}{d.deliveries > 0 && `, ${d.deliveries} para entregar`}</> : d.making ? 'Sem entregas, dia de produzir' : !d.delivered && <span className="muted">Sem encomendas</span>}</span>
+                {d.delivered > 0 && <small>{d.delivered} já {d.delivered === 1 ? 'entregue' : 'entregues'}</small>}
                 {d.minutes > 0 && <i className={d.load > 1 ? 'full' : d.load > 0.75 ? 'busy' : ''} aria-hidden="true"><b style={{ width: `${Math.min(100, d.load * 100)}%` }} /></i>}
                 {d.minutes > 0 && <small>{spanText(d.minutes)} de trabalho{d.load > 1 ? ', dia cheio' : ''}</small>}
                 {d.short.length > 0 && <small className="today-late">Falta {d.short.slice(0, 3).join(', ')}</small>}

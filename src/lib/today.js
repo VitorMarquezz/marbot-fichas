@@ -193,7 +193,7 @@ export function planToday({ orders = [], clients = [], order_requests, bills, st
     const making = open.filter((o) => makeOn.get(o.id) === d);
     const minutes = used.get(d) || 0;
     return {
-      day: d, orders: on.length, deliveries: deliveriesOf(on), making: making.length, minutes, items: on.map(itemsText).join('; '),
+      day: d, orders: on.length, delivered: live.filter((o) => o.status === 'entregue' && o.due_date === d).length, deliveries: deliveriesOf(on), making: making.length, minutes, items: on.map(itemsText).join('; '),
       load: full > 0 ? minutes / full : 0, unknown: making.some((o) => orderMinutes(o, tempos).unknown), short: [...new Set(on.flatMap((o) => short.get(o.id) || []))],
     };
   });

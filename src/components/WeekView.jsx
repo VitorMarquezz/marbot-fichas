@@ -46,8 +46,8 @@ export default function WeekView({ view, data, children, store, readOnly, profil
     if (!readOnly) store.saveReminders(list).catch(() => { /* tenta de novo na próxima vez que abrir */ });
   }, [plan, marks]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // gravar e postar entram no dia de hoje com a mesma marca de "Feito"
-  const todays = useMemo(() => (plan.find((d) => d.day === today)?.items || []).map((i) => ({ ...i, at: i.type === 'story' ? prefs.hora_story : prefs.hora_post })), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
+  // gravar e postar entram no dia de hoje com a mesma marca de "Feito"; gravar, só quando há encomenda para produzir
+  const todays = useMemo(() => (plan.find((d) => d.day === today)?.items || []).filter((i) => i.type !== 'gravar' || i.orders > 0).map((i) => ({ ...i, at: i.type === 'story' ? prefs.hora_story : prefs.hora_post })), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = (x) => saveProfile({ dados: withWeek(profile?.dados, x) }).catch(fail);
   async function mark(key, value) {
     setError('');

@@ -38,6 +38,16 @@ test('a gravação sai da agenda: véspera das entregas, com os doces e sem dado
   assert.equal(shoot.shots.at(-1).use, 'carrossel de sábado');
 });
 
+test('encomenda pronta ou entregue antes do dia não pede gravação', () => {
+  const order = (status) => ({ due_date: '2026-12-31', status, client_id: 'c1', items: [{ name: 'Creme brulee', qty: 1 }] });
+  const shoot = (status) => planWeek({ items, orders: [order(status)], today: '2026-12-28' }).flatMap((d) => d.items).filter((i) => i.type === 'gravar' && /Creme brulee/.test(i.title));
+  assert.equal(shoot('confirmada').length, 1);
+  for (const status of ['pronta', 'entregue']) {
+    assert.equal(shoot(status).length, 0);
+    assert.ok(planWeek({ items, orders: [order(status)], today: '2026-12-28' }).flatMap((d) => d.items).filter((i) => i.type === 'gravar').every((i) => i.orders === 0));
+  }
+});
+
 test('avisos: só o que falta e ainda vai tocar', () => {
   const plan = planWeek({ items, orders: [], today: '2026-12-28' });
   const now = new Date(2026, 11, 28, 12, 0);

@@ -50,7 +50,8 @@ export function notices({ clients, orders, bills, order_requests, payments, stoc
     const day = planWeek({ items: menu_items || [], orders, prefs: week.prefs, today }).find((d) => d.day === today);
     const open = day.items.filter((i) => !week.marks[i.key]);
     const shoot = open.find((i) => i.type === 'gravar');
-    if (shoot) add('semana', shoot.key, `Hoje é dia de gravar. ${shoot.title.replace('Gravar: ', '')}: veja o que filmar.`, 'posts');
+    // sem encomenda para produzir, só avisa quem escolheu este dia para gravar
+    if (shoot && (shoot.orders || week.prefs?.dias?.length)) add('semana', shoot.key, shoot.orders ? `Hoje é dia de gravar. ${shoot.title.replace('Gravar: ', '')}: veja o que filmar.` : 'Hoje é dia de gravar. Veja o que filmar.', 'posts');
     const post = open.filter((i) => i.type !== 'gravar').map((i) => ({ carrossel: 'carrossel', reels: 'Reels', story: 'story' })[i.type]);
     if (post.length) add('semana', `${today}:${post.join()}`, `Para postar hoje: ${post.join(' e ')}.`, 'posts');
   }

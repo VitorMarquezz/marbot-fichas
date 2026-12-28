@@ -24,6 +24,8 @@ export function proposedDays(orders, today = isoDate()) {
 }
 
 const dueOn = (orders, day) => orders.filter((o) => isLive(o) && o.due_date === day);
+/** O que dá para gravar em `day`: as encomendas do dia seguinte. De hoje em diante, só as que ainda vão ser feitas: a pronta e a entregue já não têm preparo. */
+const toShoot = (orders, day, today) => dueOn(orders, addDays(day, 1)).filter((o) => day < today || o.status === 'confirmada');
 /** Os doces dessas encomendas, do que sai em maior quantidade para o menor. Só o nome do doce: nada da cliente. */
 export function orderProducts(list) {
   const count = new Map();
@@ -35,7 +37,7 @@ export function orderProducts(list) {
 export function shootDays(orders, prefs = {}, today = isoDate()) {
   const days = weekDays(today);
   if (prefs.dias?.length) return days.filter((d) => prefs.dias.includes(dow(d)));
-  const busy = days.map((day) => ({ day, n: dueOn(orders, addDays(day, 1)).length })).filter((d) => d.n > 0);
+  const busy = days.map((day) => ({ day, n: toShoot(orders, day, today).length })).filter((d) => d.n > 0);
   if (busy.length) return busy.sort((a, b) => b.n - a.n).slice(0, MAX_SHOOTS).map((d) => d.day).sort();
   const usual = proposedDays(orders, today);
   return days.filter((d) => usual.includes(dow(d)));
@@ -91,11 +93,11 @@ export function planWeek({ items = [], orders = [], prefs = {}, today = isoDate(
     const produz = shoots.includes(day);
     const add = (type, title, note, x) => list.push({ key: `${day}:${type}`, type, title, note, ...x });
     if (produz) {
-      const due = dueOn(orders, addDays(day, 1));
+      const due = toShoot(orders, day, today);
       const products = orderProducts(due);
       const shown = (products.length ? products : usual).slice(0, 2);
-      add('gravar', shown.length ? `Gravar: ${shown.join(' e ')}` : 'Gravar o preparo',
-        due.length ? `${due.length} ${due.length === 1 ? 'encomenda' : 'encomendas'} para ${DAYS[dow(addDays(day, 1))]}. Grave enquanto produz.` : 'Sem encomenda marcada para o dia seguinte. Grave o que você for fazer.',
+      add('gravar', due.length && shown.length ? `Gravar: ${shown.join(' e ')}` : 'Gravar: o que você for fazer',
+        due.length ? `${due.length} ${due.length === 1 ? 'encomenda' : 'encomendas'} para ${DAYS[dow(addDays(day, 1))]}. Grave enquanto produz.` : 'Sem encomenda para o dia seguinte. Se for produzir, aproveite para gravar.',
         { shots: shotList(day, shown), orders: due.length });
     }
     const c = CAROUSEL_DAYS.indexOf(dow(day));
