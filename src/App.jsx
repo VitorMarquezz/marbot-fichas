@@ -258,7 +258,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     if (Date.now() - recipeCache.current.at < 300_000) return recipeCache.current.list;
     const c = await ensureCatalog();
     const lists = await Promise.all(c.tabs.map((t) => client.loadFichas(t.title)));
-    const list = lists.flatMap((fichas, i) => fichas.map((f) => ({ tab: c.tabs[i].title, name: f.name, price: f.hasErrors ? null : f.totals.unitPrice, cost: f.hasErrors ? null : unitSummary(f.totals).cost, yieldUnits: f.totals.yieldUnits, ingredients: f.ingredients, packaging: f.packaging })));
+    const list = lists.flatMap((fichas, i) => fichas.map((f) => ({ tab: c.tabs[i].title, name: f.name, price: f.hasErrors ? null : f.totals.unitPrice, cost: f.hasErrors ? null : unitSummary(f.totals).cost, yieldUnits: f.totals.yieldUnits, ingredients: f.ingredients, packaging: f.packaging, totals: f.totals, charged: f.charged, hasErrors: f.hasErrors })));
     recipeCache.current = { at: Date.now(), list };
     return list;
   }
@@ -268,6 +268,12 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     if (!sheetsOk) return null;
     const c = await ensureCatalog(force);
     return { recipes: await loadRecipes(), catalog: c };
+  }
+
+  /** Preços novos da notinha: grava na planilha e relê tudo o que depende deles. */
+  async function savePrices(list) {
+    await client.savePrices(list);
+    recipeCache.current.at = 0;
   }
 
   function skipName() {
@@ -478,7 +484,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. {crm && !operator ? 'Dá para consultar tudo e anotar orçamentos novos. As outras mudanças voltam com a conexão.' : 'Dá para consultar tudo. As mudanças voltam com a conexão.'}
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} topSpot={topSpot} newOrder={newOrder} onNewOrder={() => setNewOrder(false)} onTeam={setTeam} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
+      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} topSpot={topSpot} newOrder={newOrder} onNewOrder={() => setNewOrder(false)} onTeam={setTeam} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} savePrices={savePrices} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
 
       {view === 'install' && <InstallView />}
 

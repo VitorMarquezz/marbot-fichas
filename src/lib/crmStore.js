@@ -367,7 +367,7 @@ export class DemoCrmStore {
   async payDisconnect() { this.data.pay_settings = null; }
   async payTold(order) { this.data.payments.forEach((p) => { if (p.order_id === order) p.told_at ||= new Date().toISOString(); }); }
   /** Leitura de exemplo: a foto não sai do aparelho. */
-  async readNote() { return { text: '3 | 395 g | Leite condensado Moça\n1 | 1 kg | Chocolate meio amargo\n2 | 200 g | Manteiga sem sal\n1 | | Forminhas de papel', cut: false }; }
+  async readNote() { return { text: 'MERCADO: Atacadão\n3 | 395 g | Leite condensado Moça | 26,97\n1 | 1 kg | Chocolate meio amargo | 74,90\n2 | 200 g | Manteiga sem sal | 23,98\n1 | | Forminhas de papel | 6,90', cut: false }; }
   async answerRequest(id, changes) { Object.assign(this.data.order_requests.find((r) => r.id === id), changes); }
   async requestOrder(id) { return this.data.orders.find((o) => o.id === id) || null; }
   async acceptOrder(row) { const old = await this.requestOrder(row.id); return old ? { row: old, added: false } : { row: await this.save('orders', row), added: true }; }

@@ -2,12 +2,13 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { costParts, money, priceParts, qtyFmt, unitSummary } from '../lib/costs.js';
 import { lacksUnitProfit } from '../lib/browse.js';
 import { toNum } from '../lib/number.js';
-import { OLD_AFTER, ago, isOld, oldInRecipe, priceCheck } from '../lib/priceAge.js';
+import { OLD_AFTER, ago, isOld, oldInRecipe, priceCheck, priceMove } from '../lib/priceAge.js';
 import { norm } from '../lib/match.js';
 import AppPrices from './AppPrices.jsx';
 import FichaEditor from './FichaEditor.jsx';
 import PackagingPanel, { RowNote, rowKeys } from './PackagingPanel.jsx';
 import ParamsView from './ParamsView.jsx';
+import RecipeHealth, { CompareRecipes } from './RecipeHealth.jsx';
 import TabCarousel from './TabCarousel.jsx';
 import { IconAlert, IconExternal, IconPencil, IconPlus, IconTrash } from './Icons.jsx';
 
@@ -133,6 +134,25 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
     await loadCatalog(true);
   }
 
+  const [comparing, setComparing] = useState(false); // todas as receitas lado a lado
+  const [reading, setReading] = useState(false);
+  async function compare() {
+    if (comparing) { setComparing(false); return; }
+    setReading(true);
+    try {
+      const lists = await Promise.all(catalog.tabs.map((t) => client.loadFichas(t.title)));
+      setCache(Object.fromEntries(catalog.tabs.map((t, i) => [t.title, lists[i]])));
+      setComparing(true);
+    } catch (e) {
+      onError(e.message);
+    }
+    setReading(false);
+  }
+  async function saveCharged(f, price) {
+    await client.saveCharged(tab.title, tab.sheetId, f, price);
+    await load(true);
+  }
+
   const [adding, setAdding] = useState(false);
   /** Põe a linha "Lucro por unidade" nas receitas antigas de todas as abas da planilha do Google. */
   async function addUnitProfit() {
@@ -166,7 +186,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
   const keyOf = (f) => `${active}:${f.row}`;
   // em tela larga sempre há uma receita aberta: a escolhida ou a primeira da lista
   const picked = wide ? fichas.find((f) => open.has(keyOf(f))) || fichas[0] : null;
-  const body = (f) => <FichaBody key={`${keyOf(f)}:${f.name}`} f={f} startEditing={editNow === f.name} onEditing={setEditing} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onSaveApps={saveApps} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />;
+  const body = (f) => <FichaBody key={`${keyOf(f)}:${f.name}`} f={f} startEditing={editNow === f.name} onEditing={setEditing} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onSaveApps={saveApps} onCharged={(price) => saveCharged(f, price)} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />;
   const toggle = (key) => setOpen((s) => { if (wide) return new Set([key]); const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
   return (
@@ -177,7 +197,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
           <p className="muted small">
             {tab?.isParams ? 'Margem, taxa do cartão, perda e custo fixo' : tab?.isIngredients
               ? `${catalog.ingredients.length} ingredientes · ${catalog.packaging.length} embalagens`
-              : loading && !cache[active] ? 'Carregando receitas…' : `${fichas.length} ${fichas.length === 1 ? 'receita' : 'receitas'} em ${tab?.label || ''}, na sua planilha do Google`}
+              : comparing ? 'Todas as receitas, lado a lado' : loading && !cache[active] ? 'Carregando receitas…' : `${fichas.length} ${fichas.length === 1 ? 'receita' : 'receitas'} em ${tab?.label || ''}, na sua planilha do Google`}
           </p>
         </div>
         <div className="browser-tools">
@@ -185,6 +205,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
             <span className="sr-only">Buscar</span>
             <input type="search" placeholder="Buscar ingrediente" value={query} onChange={(e) => setQuery(e.target.value)} />
           </label>}
+          {recipes && <button className="btn small" aria-pressed={comparing} onClick={compare} disabled={reading || editing}>{reading ? 'Abrindo…' : comparing ? 'Voltar às receitas' : 'Comparar receitas'}</button>}
           <button className="btn small ghost" onClick={refresh} disabled={loading}>{loading ? 'Atualizando…' : 'Atualizar'}</button>
           {sheetUrl && tab && (
             <a className="btn small ghost" href={sheetUrl(tab.sheetId)} target="_blank" rel="noreferrer"><IconExternal width={16} height={16} /> Abrir planilha</a>
@@ -195,9 +216,14 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
         </div>
       </div>
 
-      {recipes && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Tipos de doce" disabled={editing} />}
+      {recipes && !comparing && <TabCarousel tabs={tabs} active={active} onPick={setActive} label="Tipos de doce" disabled={editing} />}
 
-      {tab?.isParams ? (
+      {recipes && comparing ? (
+        <CompareRecipes
+          list={catalog.tabs.flatMap((t) => (cache[t.title] || []).map((f) => ({ tab: t.title, label: pretty(t.title), f })))}
+          onOpen={(title, f) => { setComparing(false); setActive(title); setOpen(new Set([`${title}:${f.row}`])); }}
+        />
+      ) : tab?.isParams ? (
         <ParamsView params={catalog.params} tabs={catalog.tabs} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} storageKey={settings.demo ? 'demo' : settings.spreadsheetId} />
       ) : tab?.isIngredients ? (
         <IngredientsView catalog={catalog} query={query} client={client} reload={() => loadCatalog(true)} onError={onError} readOnly={readOnly} />
@@ -272,7 +298,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
 const WIDE = '(min-width: 1100px)';
 const TIMES = [[0.5, '½', 'Meia receita'], [1, '1x', 'Uma receita'], [2, '2x', 'Duas receitas'], [3, '3x', 'Três receitas']];
 
-function FichaBody({ f, startEditing = false, onEditing, tab, sheetUrl, sheetId, catalog, onDelete, onSave, onSaveApps, readOnly }) {
+function FichaBody({ f, onCharged, startEditing = false, onEditing, tab, sheetUrl, sheetId, catalog, onDelete, onSave, onSaveApps, readOnly }) {
   const t = f.totals;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -314,6 +340,7 @@ function FichaBody({ f, startEditing = false, onEditing, tab, sheetUrl, sheetId,
       {old.length > 0 && <p className="limit-note small">{old.length === 1 ? 'Um preço desta receita pode ter mudado' : 'Alguns preços desta receita podem ter mudado'}: {old.join(', ')}. Confira em Ingredientes.</p>}
       <FichaSum t={t} times={times} />
       {catalog.params && !f.hasErrors && <AppPrices apps={catalog.params.apps} cost={sum.cost ?? 0} profit={sum.profit} onSave={onSaveApps} readOnly={readOnly} />}
+      <RecipeHealth key={f.charged ?? 'sem'} f={f} catalog={catalog} unitOf={unitOf} onCharged={onCharged} readOnly={readOnly} />
       <div className="ficha-times">
         <span className="small" id={`times-${f.row}`}>Quanto vai fazer?</span>
         <div className="segmented mini" role="radiogroup" aria-labelledby={`times-${f.row}`}>
@@ -422,6 +449,14 @@ function FichaSum({ t, times }) {
       </details>
     </div>
   );
+}
+
+/** "▲ 12% desde 10/10", pelos preços que a anotação guardou. */
+export function Moved({ item }) {
+  const m = priceMove(item);
+  if (!m) return null;
+  const up = m.change > 0;
+  return <small className={`price-move ${up ? '' : 'down'}`}>{up ? '▲ subiu' : '▼ caiu'} {Math.round(Math.abs(m.change) * 100)}% desde {m.since.slice(8, 10)}/{m.since.slice(5, 7)}</small>;
 }
 
 const EMPTY = { name: '', pack: '', unit: 'g', price: '' };
@@ -540,7 +575,7 @@ function IngredientsView({ catalog, query, client, reload, onError, readOnly }) 
                 <tr className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
                   <td className="num" data-label="Pacote">{qtyFmt(i.pack)} {i.unit || 'g'}</td>
-                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}</td>
+                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}<Moved item={i} /></td>
                   <td className="num muted row-tools">
                     {removing === i.row ? (
                       <span className="confirm-del">

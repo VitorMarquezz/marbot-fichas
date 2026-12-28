@@ -576,3 +576,36 @@ button.pie-row:hover { background: var(--bg); }
 .segmented { border: 1px solid var(--line); }
 .cal-day:not(.out):not(.on):not(.selected) { background: var(--card); border-color: var(--line); }
 .cal-day.out { background: var(--bg); }
+
+/* saúde da receita, comparação e histórico de preço */
+.health { display: grid; gap: 10px; margin-bottom: 18px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); }
+.health p { margin: 0; }
+.health-row { display: flex; flex-wrap: wrap; gap: 14px 28px; align-items: center; justify-content: space-between; }
+.health-score { display: flex; gap: 12px; align-items: center; flex: 1 1 240px; }
+.health-score small { display: block; font-size: 12px; }
+.score { display: inline-grid; place-items: center; min-width: 40px; height: 40px; border-radius: 999px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.score.good { background: var(--ok-soft); color: var(--ok); }
+.score.mid { background: var(--warn-soft); color: var(--warn); }
+.score.bad { background: var(--bad-soft); color: var(--bad); }
+.health-price { margin: 0; }
+.health-price input { width: 120px; }
+.health-trend ol { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 14px; margin: 8px 0 0; padding: 0; list-style: none; }
+.health-trend li { display: grid; justify-items: center; gap: 3px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.health-trend i { width: 26px; border-radius: 5px 5px 0 0; background: var(--brand-mid); }
+.health-trend .up { color: var(--bad); }
+.health-trend .down { color: var(--ok); }
+.health-stores { margin: 0; padding-left: 18px; }
+.compare td small { display: block; }
+.compare .loss { color: var(--bad); }
+.price-move { display: block; font-size: 12px; color: var(--bad); }
+.price-move.down { color: var(--ok); }
+.compare .btn.text { justify-content: flex-start; text-align: left; padding-left: 0; }
+@media (max-width: 640px) {
+  .compare table, .compare tbody, .compare tr, .compare td { display: block; width: 100%; min-width: 0; }
+  .compare .mini-table.wide { min-width: 0; }
+  .compare thead { display: none; }
+  .compare tr { padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .compare td { border: 0; padding: 2px 0; text-align: left; }
+  .compare td.num { display: flex; justify-content: space-between; }
+  .compare td.num::before { content: attr(data-label); color: var(--ink-3); }
+}

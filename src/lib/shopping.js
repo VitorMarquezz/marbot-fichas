@@ -11,8 +11,8 @@ export const amountText = (n, unit) => `${qtyFmt(n)}${unit ? ` ${unit}` : ''}`;
 
 /** Ingredientes e embalagens da planilha num formato só. Embalagem pode ser em unidades ou metros: a planilha não diz, então fica sem medida. */
 export const kitchenItems = (catalog) => [
-  ...catalog.ingredients.map((x) => ({ kind: 'ing', name: x.name, unit: x.unit || '', pack: toNum(x.pack), price: toNum(x.price) })),
-  ...catalog.packaging.map((x) => ({ kind: 'pack', name: x.name, unit: '', pack: toNum(x.qty), price: toNum(x.price) })),
+  ...catalog.ingredients.map((x) => ({ kind: 'ing', name: x.name, unit: x.unit || '', pack: toNum(x.pack), price: toNum(x.price), row: x.row })),
+  ...catalog.packaging.map((x) => ({ kind: 'pack', name: x.name, unit: '', pack: toNum(x.qty), price: toNum(x.price), row: x.row })),
 ];
 
 /** Quantas vezes a receita é feita para um produto da encomenda, ou o motivo de não dar para saber. */

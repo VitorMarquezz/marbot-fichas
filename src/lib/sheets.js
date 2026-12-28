@@ -1,9 +1,9 @@
 import { sheetsRequest } from './google.js';
 import { APPS, isFee } from './appPrices.js';
 import { missingTabs, newSpreadsheet, prepareRequests, recipeTabRequests } from './newSheet.js';
-import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, methodFromNote, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula } from './formulas.js';
+import { BOX_ROWS, buildFichaRequests, buildFichaValues, chargedFromNote, fichaLayout, methodFromNote, noteWithCharged, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula } from './formulas.js';
 import { parseFichas, readBox, unitProfitPlan } from './browse.js';
-import { checkFromNote, noteWithCheck } from './priceAge.js';
+import { checkFromNote, historyFromNote, noteWithCheck } from './priceAge.js';
 import { OfflineError, assertOnline, cacheGet, cacheSet, isNetworkError, isOffline, setOffline } from './net.js';
 
 // Linhas fixas da aba PARÂMETROS
@@ -103,12 +103,13 @@ export class SheetsClient {
       this.loadPriceNotes().catch(() => null), // sem as datas, o resto funciona igual
     ]);
     const checked = (kind, row, price) => (notes ? checkFromNote(notes[kind][row], price) : undefined);
+    const history = (kind, row) => (notes ? historyFromNote(notes[kind][row]) : []);
     const header = (n) => /^(ingrediente|produto)s?$/.test(norm(n));
     const ingredients = ing
-      .map((r, i) => ({ name: str(r[0]), pack: num(r[1]), unit: str(r[2]), price: num(r[3]), row: 5 + i, checked: checked('ing', 5 + i, num(r[3])) }))
+      .map((r, i) => ({ name: str(r[0]), pack: num(r[1]), unit: str(r[2]), price: num(r[3]), row: 5 + i, checked: checked('ing', 5 + i, num(r[3])), history: history('ing', 5 + i) }))
       .filter((x) => x.name && !header(x.name));
     const packaging = pack
-      .map((r, i) => ({ name: str(r[0]), qty: num(r[1]), price: num(r[2]), row: 5 + i, checked: checked('pack', 5 + i, num(r[2])) }))
+      .map((r, i) => ({ name: str(r[0]), qty: num(r[1]), price: num(r[2]), row: 5 + i, checked: checked('pack', 5 + i, num(r[2])), history: history('pack', 5 + i) }))
       .filter((x) => x.name && !header(x.name));
     const tabs = sheets
       .filter((x) => x.title !== s.ingredientsTab && x.title !== this.paramsTab && !x.hidden)
@@ -212,7 +213,7 @@ export class SheetsClient {
     await this.setValues(
       list.map((x, i) => ({ range: `${tab}!B${row + i}:E${row + i}`, values: [[plainText(x.name), Number(x.pack), x.unit, Number(x.price)]] }))
     );
-    await this.stampPrices(list.map((x, i) => ({ kind: 'ing', row: row + i, price: x.price }))).catch(() => {});
+    await this.stampPrices(list.map((x, i) => ({ kind: 'ing', row: row + i, price: x.price, pack: x.pack, store: x.store }))).catch(() => {});
   }
 
   // ---------- data em que cada preço foi conferido (anotação da célula do preço; ver priceAge.js) ----------
@@ -227,12 +228,12 @@ export class SheetsClient {
     return { ing: rows(ing), pack: rows(pack) };
   }
 
-  /** @param {{kind:'ing'|'pack', row:number, price:number}[]} list */
+  /** @param {{kind:'ing'|'pack', row:number, price:number, pack?:number, store?:string, was?:object}[]} list com `pack`, o preço entra também no histórico */
   async stampPrices(list) {
     const [notes, sheetId] = await Promise.all([this.loadPriceNotes(), this.ingredientsSheetId()]);
-    await this.batch(list.map(({ kind, row, price }) => {
+    await this.batch(list.map(({ kind, row, price, ...paid }) => {
       const col = kind === 'ing' ? 4 : 8;
-      return { updateCells: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col, endColumnIndex: col + 1 }, rows: [{ values: [{ note: noteWithCheck(notes[kind][row], price) }] }], fields: 'note' } };
+      return { updateCells: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col, endColumnIndex: col + 1 }, rows: [{ values: [{ note: noteWithCheck(notes[kind][row], price, undefined, paid) }] }], fields: 'note' } };
     }));
   }
 
@@ -245,6 +246,31 @@ export class SheetsClient {
     if (isOffline()) throw new OfflineError();
     if (!list.every(same)) throw new Error('A lista mudou na planilha. Clique em Atualizar e tente de novo.');
     await this.stampPrices(list);
+  }
+
+  /**
+   * Preços novos de vários itens de uma vez (a notinha). Muda só a célula do preço e relê os nomes antes: se a lista mudou, não grava nada.
+   * @param {{kind:'ing'|'pack', row:number, name:string, price:number, pack:number, store?:string}[]} list
+   */
+  async savePrices(list) {
+    assertOnline();
+    if (!list.length) return;
+    const t = quoteTab(this.s.ingredientsTab);
+    const [ing, pack] = await this.getValues([`${t}!B5:E`, `${t}!G5:I`]);
+    if (isOffline()) throw new OfflineError();
+    const old = list.map(({ kind, row }) => { const r = (kind === 'ing' ? ing : pack)[row - 5] || []; return { name: str(r[0]), pack: num(r[1]), price: num(r[kind === 'ing' ? 3 : 2]) }; });
+    if (list.some((x, i) => old[i].name !== x.name || old[i].pack !== Number(x.pack))) throw new Error('A lista de ingredientes mudou na planilha, e os preços não foram trocados. Clique em Atualizar e tente de novo.');
+    await this.setValues(list.map((x) => ({ range: `${t}!${x.kind === 'ing' ? 'E' : 'I'}${x.row}`, values: [[Number(x.price)]] })));
+    await this.stampPrices(list.map((x, i) => ({ kind: x.kind, row: x.row, price: x.price, pack: x.pack, store: x.store, was: old[i] }))).catch(() => {}); // o preço já foi salvo
+  }
+
+  /** Guarda na receita o preço que ela cobra de verdade; null tira. */
+  async saveCharged(tab, sheetId, ficha, price) {
+    assertOnline();
+    const { row } = await this.freshFicha(tab, ficha);
+    const notes = await this.loadTabNotes(tab);
+    if (isOffline()) throw new OfflineError(); // com a cópia velha, o modo de preparo mudado em outro aparelho se perderia
+    await this.batch([{ updateCells: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: 1, endColumnIndex: 2 }, rows: [{ values: [{ note: noteWithCharged(notes[row - 1], price) }] }], fields: 'note' } }]);
   }
 
   async createTabFromTemplate(newName, catalog) {
@@ -335,7 +361,7 @@ export class SheetsClient {
   /** Receitas da aba, com o modo de preparo de cada uma. Se as anotações não vierem, `method` fica undefined. */
   async loadFichas(tab) {
     const [rows, notes] = await Promise.all([this.loadTabRows(tab), this.loadTabNotes(tab).catch(() => null)]);
-    return parseFichas(rows).map((f) => ({ ...f, method: notes ? methodFromNote(notes[f.row - 1]) : undefined }));
+    return parseFichas(rows).map((f) => ({ ...f, method: notes ? methodFromNote(notes[f.row - 1]) : undefined, charged: notes ? chargedFromNote(notes[f.row - 1]) : null }));
   }
 
   async readFicha(tab, layout) {
@@ -453,17 +479,18 @@ export class SheetsClient {
 
   /** Confere se a linha ainda tem o ingrediente esperado (a lista pode ter mudado na planilha). */
   async checkIngredientRow(row, name) {
-    const [vals] = await this.getValues([`${quoteTab(this.s.ingredientsTab)}!B${row}:B${row}`]);
+    const [vals] = await this.getValues([`${quoteTab(this.s.ingredientsTab)}!B${row}:E${row}`]);
     if (str(vals?.[0]?.[0]).toLowerCase() !== String(name).trim().toLowerCase()) {
       throw new Error('A lista de ingredientes mudou na planilha. Clique em Atualizar e tente de novo.');
     }
+    return { pack: num(vals[0][1]), price: num(vals[0][3]) };
   }
 
   async updateIngredient(row, oldName, x) {
     assertOnline();
-    await this.checkIngredientRow(row, oldName);
+    const was = await this.checkIngredientRow(row, oldName);
     await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!B${row}:E${row}`, values: [[plainText(x.name), Number(x.pack), x.unit, Number(x.price)]] }]);
-    await this.stampPrices([{ kind: 'ing', row, price: x.price }]).catch(() => {}); // o preço já foi salvo; a data é só um lembrete
+    await this.stampPrices([{ kind: 'ing', row, price: x.price, pack: x.pack, store: x.store, was }]).catch(() => {}); // o preço já foi salvo; a data é só um lembrete
   }
 
   /** Remove só as células B:E da linha (as embalagens, em G:I, ficam onde estão). */
@@ -485,22 +512,23 @@ export class SheetsClient {
     await this.writePackaging(x, row);
   }
 
-  async writePackaging(x, row) {
+  async writePackaging(x, row, was) {
     await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!G${row}:I${row}`, values: [[plainText(x.name), Number(x.qty), Number(x.price)]] }]);
-    await this.stampPrices([{ kind: 'pack', row, price: x.price }]).catch(() => {});
+    await this.stampPrices([{ kind: 'pack', row, price: x.price, pack: x.qty, store: x.store, was }]).catch(() => {});
   }
 
   async checkPackagingRow(row, name) {
-    const [vals] = await this.getValues([`${quoteTab(this.s.ingredientsTab)}!G${row}:G${row}`]);
+    const [vals] = await this.getValues([`${quoteTab(this.s.ingredientsTab)}!G${row}:I${row}`]);
     if (str(vals?.[0]?.[0]).toLowerCase() !== String(name).trim().toLowerCase()) {
       throw new Error('A lista de embalagens mudou na planilha. Clique em Atualizar e tente de novo.');
     }
+    return { pack: num(vals[0][1]), price: num(vals[0][2]) };
   }
 
   async updatePackaging(row, oldName, x) {
     assertOnline();
-    await this.checkPackagingRow(row, oldName);
-    await this.writePackaging(x, row);
+    const was = await this.checkPackagingRow(row, oldName);
+    await this.writePackaging(x, row, was);
   }
 
   /** Remove só as células G:I da linha (os ingredientes, em B:E, ficam onde estão). */

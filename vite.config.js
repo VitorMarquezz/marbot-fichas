@@ -68,6 +68,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), ...(mode === 'web' ? [publicPages(), offlineFiles()] : [googleClient(mode)])],
     base: './',
     envPrefix: PUBLIC,
+    // o PDF é escrito direto (lib/pdf.js): as partes da biblioteca que convertem página em imagem não entram
+    resolve: { alias: Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((name) => [name, new URL('./src/lib/pdfSemTela.js', import.meta.url).pathname])) },
     server: { port: 5173, strictPort: true },
     preview: { port: 5173, strictPort: true },
   };

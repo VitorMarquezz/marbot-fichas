@@ -17,6 +17,10 @@ export const SAMPLE_RECIPE = `Brownie de chocolate meio amargo
 
 Modo de preparo: derreta o chocolate com a manteiga, misture os ovos e o açúcar, incorpore os secos e as nozes. Asse a 180 °C por 25 minutos.`;
 
+// preços de exemplo que subiram (ou caíram) nos últimos meses, para o histórico ter o que mostrar
+const PAST = { 'Leite condensado': [[-90, 5.99, 'Atacadão'], [-55, 6.79, 'Mercado Central'], [-12, 7.49, 'Atacadão']], 'Chocolate ao leite': [[-80, 104.9, 'Atacadão'], [-20, 129.9, 'Loja do Chocolate']], 'Açúcar': [[-60, 5.99, 'Mercado Central'], [-20, 5.29, 'Atacadão']] };
+const past = (name, pack) => (PAST[name] || []).map(([days, price, store]) => ({ date: addDays(isoDate(), days), price, pack, store }));
+
 const CATALOG = {
   title: 'Claude Marbot (exemplo)',
   tabs: ['BRIGADEIROS', 'BOMBONS', 'TARTELETE', 'CHOUX', 'OUTROS', 'BROWNIES', 'BISCOITOS'].map((t, i) => ({ title: t, sheetId: 100 + i, index: i + 1 })),
@@ -35,7 +39,7 @@ const CATALOG = {
     ['Castanha de caju', 500, 'g', 39.9],
     ['Amêndoas laminadas', 200, 'g', 22.5],
     ['Pistache', 250, 'g', 59.9],
-  ].map(([name, pack, unit, price], i) => ({ name, pack, unit, price, row: 5 + i, checked: addDays(isoDate(), [-12, -95, -70][i] ?? -20) })),
+  ].map(([name, pack, unit, price], i) => ({ name, pack, unit, price, row: 5 + i, checked: addDays(isoDate(), [-12, -95, -70][i] ?? -20), history: past(name, pack) })),
   packaging: [
     { name: 'Forminha nº 4', qty: 100, price: 6.9, row: 6, checked: addDays(isoDate(), -20) },
     { name: 'Caixa brownie individual', qty: 50, price: 42, row: 7, checked: addDays(isoDate(), -20) },
@@ -69,6 +73,19 @@ export class DemoClient {
   async saveParams(p) { await this.wait(); this.catalog.params = { ...this.catalog.params, ...p, perTab: p.perTab.map((x, i) => ({ ...x, row: 12 + i })) }; }
   async saveApps(patch) { await this.wait(); this.catalog.params.apps = { ...this.catalog.params.apps, ...patch }; }
   async prefetchAll() {}
+  async savePrices(list) {
+    await this.wait();
+    const put = (kind, key) => (x) => {
+      const y = list.find((u) => u.kind === kind && u.row === x.row);
+      return y ? { ...x, price: y.price, checked: isoDate(), history: [...(x.history || []), { date: isoDate(), price: y.price, pack: x[key], store: y.store || '' }] } : x;
+    };
+    this.catalog.ingredients = this.catalog.ingredients.map(put('ing', 'pack'));
+    this.catalog.packaging = this.catalog.packaging.map(put('pack', 'qty'));
+  }
+  async saveCharged(tab, _sheetId, ficha, price) {
+    await this.wait();
+    this.fichas[tab] = (this.fichas[tab] || []).map((f) => (f.name === ficha.name ? { ...f, charged: price } : f));
+  }
   async deleteFicha(tab, _sheetId, ficha) { await this.wait(); this.fichas[tab] = (this.fichas[tab] || []).filter((f) => f.name !== ficha.name); }
   async deleteTab(tab) {
     await this.wait();
@@ -85,7 +102,7 @@ export class DemoClient {
   }
   async updateIngredient(row, _old, x) {
     await this.wait();
-    this.catalog.ingredients = this.catalog.ingredients.map((i) => (i.row === row ? { ...x, pack: Number(x.pack), price: Number(x.price), row, checked: isoDate() } : i));
+    this.catalog.ingredients = this.catalog.ingredients.map((i) => (i.row === row ? { ...x, pack: Number(x.pack), price: Number(x.price), row, checked: isoDate(), history: Number(x.price) === i.price ? i.history : [...(i.history || []), { date: isoDate(), price: Number(x.price), pack: Number(x.pack), store: x.store || '' }] } : i));
   }
   async removeIngredient(row) {
     await this.wait();
@@ -147,7 +164,7 @@ export class DemoClient {
   }
   async loadFichas(tab) {
     const list = this.fichas[tab] || [];
-    return parseFichas(await this.loadTabRows(tab)).map((f, i) => ({ ...f, method: list[i]?.method || '' }));
+    return parseFichas(await this.loadTabRows(tab)).map((f, i) => ({ ...f, method: list[i]?.method || '', charged: list[i]?.charged ?? null }));
   }
   async formatFicha() { await this.wait(350); }
   async readFicha() {
@@ -169,7 +186,7 @@ const DEMO_FICHAS = {
       { qty: 300, name: 'Chocolate meio amargo' }] },
   ],
   BRIGADEIROS: [
-    { name: 'Brigadeiro tradicional', yieldUnits: 25, ingredients: [
+    { name: 'Brigadeiro tradicional', charged: 1.5, yieldUnits: 25, ingredients: [
       { qty: 395, name: 'Leite condensado' }, { qty: 20, name: 'Cacau em pó 100%' }, { qty: 15, name: 'Manteiga' }, { qty: 50, name: 'Nata' }], packaging: [{ qty: 25, name: 'Forminha nº 4' }] },
   ],
   BROWNIES: [

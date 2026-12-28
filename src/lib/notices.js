@@ -2,13 +2,15 @@
 import { QUOTE, addDays, byDue, isLive, isoDate } from './crm.js';
 import { paymentText, recentPayments, untoldPayments } from './payments.js';
 import { openRequests, untoldRequests } from './requests.js';
+import { money } from './costs.js';
+import { health, lowProfit } from './recipeHealth.js';
 import { stockAlerts } from './shopping.js';
 import { billAlerts, dueText } from './finance/bills.js';
 
 /** Tipos de aviso que a pessoa pode desligar. */
 export const KINDS = [
   ['pedidos', 'Pedidos novos do cardápio'], ['pagamentos', 'Pagamentos pelo link'], ['entregas', 'Encomendas para hoje e amanhã'], ['atrasadas', 'Encomendas atrasadas'],
-  ['estoque', 'Falta no estoque'], ['contas', 'Contas a pagar'], ['orcamentos', 'Orçamentos sem resposta'],
+  ['estoque', 'Falta no estoque'], ['contas', 'Contas a pagar'], ['orcamentos', 'Orçamentos sem resposta'], ['lucro', 'Receitas com pouco lucro'],
 ];
 const QUIET = 3; // dias sem resposta para lembrar de um orçamento
 
@@ -16,7 +18,7 @@ const QUIET = 3; // dias sem resposta para lembrar de um orçamento
  * Lista do mais urgente para o menos. O `id` muda quando o assunto muda: é por ele que o app sabe o que já foi visto.
  * @returns {{ id:string, kind:string, text:string, view:string, stage?:string }[]}
  */
-export function notices({ clients, orders, bills, order_requests, payments, stock }, today = isoDate(), clock = Date.now()) {
+export function notices({ clients, orders, bills, order_requests, payments, stock, recipes }, today = isoDate(), clock = Date.now()) {
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const who = (o) => name.get(o.client_id) || 'cliente';
   const out = [];
@@ -40,6 +42,8 @@ export function notices({ clients, orders, bills, order_requests, payments, stoc
   const old = addDays(today, -QUIET);
   orders.filter((o) => o.status === QUOTE.id && !o.waiting && !o.pay_until && o.created_at && isoDate(new Date(o.created_at)) <= old && o.due_date >= today)
     .forEach((o) => add('orcamentos', o.id, `O orçamento de ${who(o)} está sem resposta. Que tal perguntar?`, 'orders', QUOTE.id));
+  // só de receita em que ela disse quanto cobra: o preço sugerido da planilha já acompanha o custo
+  lowProfit(recipes || []).forEach((f) => { const h = health(f); add('lucro', `${f.tab}|${f.name}|${h.profit.toFixed(2)}`, h.loss ? `${f.name} está dando prejuízo de ${money(-h.profit)} em cada um.` : `${f.name} está sobrando pouco: ${Math.round(h.margin * 100)}% em cada um, e a sua margem é ${Math.round(h.goal * 100)}%.`, 'sheet'); });
   return out;
 }
 

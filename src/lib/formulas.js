@@ -143,6 +143,20 @@ export function noteWithMethod(note, method) {
   return [own, text && METHOD_MARK + text].filter(Boolean).join('\n\n');
 }
 
+// O preço que ela cobra de verdade fica na mesma anotação, antes do modo de preparo.
+const CHARGED = /^Preço que eu cobro: ([\d.]+)$/m;
+const beforeMethod = (note) => { const s = String(note || ''); const i = s.indexOf(METHOD_MARK); return i < 0 ? [s, ''] : [s.slice(0, i), s.slice(i)]; };
+/** Preço de venda de uma unidade que ela disse cobrar; null se não disse. */
+export function chargedFromNote(note) {
+  const m = beforeMethod(note)[0].match(CHARGED);
+  return m && Number(m[1]) > 0 ? Number(m[1]) : null;
+}
+/** Anotação com o preço cobrado novo; sem preço, tira a linha. O resto fica como estava. */
+export function noteWithCharged(note, price) {
+  const [own, method] = beforeMethod(note);
+  return [[own.replace(CHARGED, '').trim(), price > 0 && `Preço que eu cobro: ${Number(price)}`].filter(Boolean).join('\n'), method].filter(Boolean).join('\n\n');
+}
+
 /** Pedidos de batchUpdate: mesclas, menus suspensos e formatos. Nada de cor (a aba usa formatação condicional). */
 export function buildFichaRequests({ sheetId, layout, ingredientsTab = 'INGREDIENTES', note = null }) {
   const { R, M, firstIng, lastIng, firstPack, lastPack } = layout;

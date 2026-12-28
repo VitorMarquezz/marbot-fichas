@@ -126,6 +126,14 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 
 ---
 
+## Acompanhar o lucro e gerar PDF
+
+- **Preço pela notinha:** o app lê o valor pago e o mercado. Marcando "Atualizar o preço na planilha", só a célula do preço muda. Quando a mudança é grande demais, a marca começa desligada. **Precisa publicar a função `assistente` de novo.**
+- **Histórico de preço:** fica na anotação da célula do preço, com as últimas 12 compras. Aparece em "Ingredientes" e na receita.
+- **Preço que você cobra:** fica na anotação do nome da receita. Sobrando 10 pontos a menos que a margem, o app avisa na receita e no sino.
+- **Nota de 0 a 100 e "Comparar receitas":** 70 pontos pela margem e 30 pelo peso dos ingredientes no preço. É uma régua do app, não uma regra do mercado.
+- **PDF:** ficha técnica (com ou sem preços) e cardápio, feitos no próprio aparelho.
+
 ## 4. Assistentes com IA
 
 ### Para quem usa

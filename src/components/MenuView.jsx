@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { siteUrl } from '../lib/account.js';
 import { knownProducts } from '../lib/crm.js';
 import { MAX_PHOTOS, MAX_SIZES, byPosition, cleanSizes, daysText, itemPhotos, itemProblem, lowestPrice, menuCategories, menuGroups, menuProblem, menuSlug, menuUrl, moveCategory, moveItem, nextPosition, oldPrice, photoUrl, priceCents, priceLabel, publicView, readDays, sameCategory, sizesProblem } from '../lib/menu.js';
-import { hasLook, instagramUser } from '../lib/menuLook.js';
+import { PALETTES, brandColors, hasLook, instagramUser, lookOf } from '../lib/menuLook.js';
+import { menuPdf } from '../lib/pdf.js';
 import { shrinkPhoto } from '../lib/photo.js';
 import Combo from './Combo.jsx';
 import FormDrawer from './FormDrawer.jsx';
@@ -15,6 +16,7 @@ import MenuShow from './MenuShow.jsx';
 export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPatch, attempt, store, pay_settings, team, onPay }) {
   const [preview, setPreview] = useState(false);
   const [note, setNote] = useState('');
+  const [printing, setPrinting] = useState(false);
   /** Só a posição: o resto do produto pode ter mudado em outro aparelho. */
   const move = (rows) => attempt(async () => { for (const r of rows) await onPatch('menu_items', r.id, { position: r.position }); });
   if (!menus || !menu_items) {
@@ -43,6 +45,14 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPa
   const split = named > 0;
   const shown = items.filter((i) => i.visible).length;
   const link = store.demo ? '' : menuUrl(siteUrl(), menu.slug);
+  const print = async () => {
+    setPrinting(true); setNote('');
+    try {
+      const view = publicView(menu, items);
+      await menuPdf(view, { photoBase: store.photoBase, color: (PALETTES[lookOf(view).palette] || (brandColors(view.brand) || PALETTES.jabuticaba)).main });
+    } catch { setNote('Não consegui montar o PDF. Confira a internet e tente de novo.'); }
+    setPrinting(false);
+  };
   const publish = (published) => { setNote(''); attempt(() => onPatch('menus', menu.id, { published })); };
   const share = () => navigator.share({ title: menu.title, url: link }).catch(() => {}); // fechou sem escolher para quem mandar
   const look = () => (hasLook(menu) ? openDrawer('menu_look', menu) : setNote('Falta um passo no banco de dados: no SQL Editor do Supabase, rode o arquivo 012_cardapio_aparencia.sql, da pasta supabase/migrations. Nada é apagado. Depois, atualize esta página.'));
@@ -57,6 +67,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPa
         </div>
         <div className="browser-tools">
           <button className="btn small" onClick={() => setPreview(true)}>Ver como a cliente vê</button>
+          <button className="btn small" disabled={printing || !shown} onClick={print}>{printing ? 'Montando…' : 'Baixar em PDF'}</button>
           <button className="btn small primary" onClick={() => openDrawer('menu_item', {})} disabled={readOnly}><IconPlus width={16} height={16} /> Novo produto</button>
         </div>
       </div>

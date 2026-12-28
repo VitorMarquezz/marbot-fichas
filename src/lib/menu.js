@@ -27,7 +27,8 @@ export const byPosition = (a, b) => a.position - b.position || String(a.created_
  */
 export function menuGroups(items) {
   const map = new Map();
-  [...items].sort(byPosition).forEach((i) => {
+  // no link, os produtos já chegam na ordem dela e sem a posição: ordenar de novo embaralharia pelo código de cada um
+  (items.every((i) => i.position !== undefined) ? [...items].sort(byPosition) : items).forEach((i) => {
     const key = norm(i.category || '');
     if (!map.has(key)) map.set(key, { name: (i.category || '').trim(), items: [] });
     map.get(key).items.push(i);
