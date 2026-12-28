@@ -1,5 +1,4 @@
 // Histórico de preço, preço que ela cobra, nota, preço pela notinha e PDF.
-import { DemoClient } from '../src/lib/demo.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { byStore, historyFromNote, noteWithCheck, priceMove, checkFromNote } from '../src/lib/priceAge.js';
