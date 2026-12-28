@@ -99,7 +99,7 @@ Na receita aberta: «Nota» de 0 a 100 compara as receitas. Em «Quanto você co
 # Minhas receitas, ingredientes e embalagens
 Tela «Minhas receitas»: escolha o tipo de doce e toque na receita para ver custo, preço e lucro. No computador, a lista fica à esquerda e a receita aberta, ao lado. «Editar receita» muda; termine em «Salvar receita». Os botões ½, 1x, 2x e 3x só mostram outras medidas.
 Apagar uma receita: abra a receita e toque na lixeira. Apagar um tipo de doce inteiro: escolha a aba, «Excluir aba», embaixo da lista, e «Sim, excluir a aba». As receitas dela saem junto e o app não desfaz.
-Tela «Ingredientes»: «Adicionar ingrediente» pede nome, o que vem no pacote e o preço. O lápis muda o preço. As embalagens ficam na mesma tela, em «Adicionar embalagem». Preço há mais de 60 dias sem conferir gera aviso: «Ver quais» e «Ainda vale».
+Tela «Ingredientes»: «Adicionar ingrediente» pede nome, o que vem no pacote e o preço. O lápis muda o preço. As embalagens ficam na mesma tela, em «Adicionar embalagem». Renomear troca nas receitas. Há a opção «Esperam eu clicar»: a receita mostra «Atualizar receita». Preço há mais de 60 dias sem conferir gera aviso: «Ver quais» e «Ainda vale».
 
 # Como o preço é calculado
 Tela «Como calculo o preço», botão «Editar valores»: perda, margem, taxa do cartão e custo fixo por unidade.
@@ -124,7 +124,7 @@ Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um t
 Precisa da planilha conectada e de «Receita usada» e «Cada 1 usa» em cada produto da encomenda.
 «Lista de compras»: soma os ingredientes das encomendas confirmadas do período. «Ver a conta» mostra a soma. Dá para mudar o que já tem e quanto comprar, «Acrescentar item» e «Enviar no WhatsApp». «Falta conferir» mostra o que ficou fora e por quê.
 «Estoque»: só dos itens escolhidos em «Acompanhar um item». Botões: «Comprei», «Perdi» e «Contei agora», que corrige o total. Avisa no sino quando falta ou está acabando.
-«Ler notinha»: foto da notinha do supermercado, uma por dia. A pessoa confere e toca em «Guardar no estoque». O app lê também o valor pago e o mercado: marcando «Atualizar o preço na planilha», o preço do ingrediente é trocado.
+«Ler notinha» (também em «Ingredientes»): foto da notinha do supermercado, uma por dia. A pessoa confere e toca em «Guardar no estoque». O app lê também o valor pago e o mercado: marcando «Atualizar o preço na planilha», o preço do ingrediente é trocado.
 Encomenda pronta sai do estoque sozinha; se voltar ou for cancelada, ele se acerta. O que não saiu fica em «Não saiu do estoque», com o motivo.
 
 # Dinheiro

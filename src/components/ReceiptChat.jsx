@@ -13,7 +13,7 @@ const TIP = 'Estique o papel, num lugar claro, e deixe a notinha inteira aparece
 const found = (n) => `Encontrei ${n === 1 ? '1 item' : `${n} itens`}. Confira cada um: eu posso errar. O que não for do estoque, deixe em “Não guardar”.`;
 
 /** Conversa para pôr no estoque o que veio na notinha. A IA só lê a foto; nada entra sem ela conferir. */
-export default function ReceiptChat({ store, stock, items, reload, onClose, onPrices }) {
+export default function ReceiptChat({ store, stock, items, reload, onClose, onPrices, priceMode }) {
   const places = receiptItems(stock, items);
   const [ok, setOk] = useState(() => !!store.readNote || agreed('note'));
   const [kept] = useState(keptReceipt); // leitura que ela não terminou de conferir
@@ -96,7 +96,7 @@ export default function ReceiptChat({ store, stock, items, reload, onClose, onPr
       let note = '';
       const list = updates.filter(changes);
       if (list.length) {
-        try { await onPrices(list); note = ` Troquei ${list.length === 1 ? '1 preço' : `${list.length} preços`} na planilha, e as receitas já usam ${list.length === 1 ? 'o valor novo' : 'os valores novos'}.`; } catch (err) { note = ` Os preços não foram trocados: ${err.message}`; }
+        try { await onPrices(list); note = ` Troquei ${list.length === 1 ? '1 preço' : `${list.length} preços`} na planilha, ${priceMode === 'manual' ? 'e as receitas esperam você tocar em “Atualizar”' : `e as receitas já usam ${list.length === 1 ? 'o valor novo' : 'os valores novos'}`}.`; } catch (err) { note = ` Os preços não foram trocados: ${err.message}`; }
       }
       keepReceipt('');
       setRows([]);

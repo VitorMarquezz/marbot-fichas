@@ -1,7 +1,8 @@
 import { sheetsRequest } from './google.js';
 import { APPS, isFee } from './appPrices.js';
 import { missingTabs, newSpreadsheet, prepareRequests, recipeTabRequests } from './newSheet.js';
-import { BOX_ROWS, buildFichaRequests, buildFichaValues, chargedFromNote, fichaLayout, methodFromNote, noteWithCharged, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula } from './formulas.js';
+import { BOX_ROWS, buildFichaRequests, buildFichaValues, chargedFromNote, fichaLayout, methodFromNote, noteWithCharged, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula, priceFormulas } from './formulas.js';
+import { isBehind, listed, sameName } from './recipeSync.js';
 import { parseFichas, readBox, unitProfitPlan } from './browse.js';
 import { checkFromNote, historyFromNote, noteWithCheck } from './priceAge.js';
 import { OfflineError, assertOnline, cacheGet, cacheSet, isNetworkError, isOffline, setOffline } from './net.js';
@@ -14,6 +15,10 @@ const P_TABLE_LAST = 60;
 const P_APPS_FIRST = 62;
 const P_APPS_LAST = P_APPS_FIRST + APPS.length;
 const P_APPS_TITLE = 'Taxas dos aplicativos de entrega';
+// Se as receitas pegam o preço novo sozinhas ou esperam o clique
+const P_MODE_ROW = 66;
+const P_MODE_TITLE = 'Atualização dos preços nas receitas';
+const MANUAL = 'pelo botão';
 const SAME_MARGIN = '=$C$7';
 const SAME_FIXED = '=$C$8';
 const FOLLOWS_GENERAL = /^=\s*\$?C\$?[78]\s*$/i;
@@ -128,9 +133,10 @@ export class SheetsClient {
   /** Lê a aba PARÂMETROS: valores gerais e a tabela por aba. */
   async loadParams() {
     const t = quoteTab(this.paramsTab);
-    const [[gen, table], apps] = await Promise.all([
+    const [[gen, table], apps, priceMode] = await Promise.all([
       this.getValues([`${t}!${P_GENERAL}`, `${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`]),
       this.loadApps().catch(() => ({})), // planilha curta ou sem cópia no aparelho: o resto funciona igual
+      this.loadPriceMode().catch(() => 'auto'),
     ]);
     const g = (i) => num(gen[i]?.[0]);
     // célula que só repete o valor geral (=$C$8) ou vazia: a aba não tem valor próprio
@@ -139,7 +145,7 @@ export class SheetsClient {
     const perTab = table
       .map((r, i) => ({ tab: str(r[0]), fixed: own(r, i, 1), margin: own(r, i, 2), row: P_TABLE_FIRST + i }))
       .filter((x) => x.tab);
-    return { loss: g(0), card: g(1), margin: g(2), fixed: g(3), perTab, nextRow: P_TABLE_FIRST + table.length, apps };
+    return { loss: g(0), card: g(1), margin: g(2), fixed: g(3), perTab, nextRow: P_TABLE_FIRST + table.length, apps, priceMode };
   }
 
   /** Taxa de cada aplicativo de entrega: { ifood: 0.152, '99food': null }. */
@@ -172,6 +178,100 @@ export class SheetsClient {
   }
 
   /** Grava os parâmetros. p = { loss, card, margin, fixed, perTab:[{tab,fixed,margin,row?}] } (percentuais em fração: 0,05 = 5%). */
+  async loadPriceMode() {
+    const [rows] = await this.getValues([`${quoteTab(this.paramsTab)}!B${P_MODE_ROW}:C${P_MODE_ROW}`]);
+    return str(rows[0]?.[0]) === P_MODE_TITLE && str(rows[0]?.[1]) === MANUAL ? 'manual' : 'auto';
+  }
+
+  async savePriceMode(mode) {
+    assertOnline();
+    const tab = (await this.meta()).sheets.map((x) => x.properties).find((x) => x.title === this.paramsTab);
+    if (!tab) throw new Error(`Não achei a aba ${this.paramsTab} na planilha.`);
+    const lacking = P_MODE_ROW - (tab.gridProperties?.rowCount ?? P_MODE_ROW);
+    if (lacking <= 0) {
+      const [rows] = await this.getValues([`${quoteTab(this.paramsTab)}!B${P_MODE_ROW}:C${P_MODE_ROW}`]);
+      if (str(rows[0]?.[0]) !== P_MODE_TITLE && rows[0]?.some((v) => str(v))) throw new Error(`A linha ${P_MODE_ROW} da aba ${this.paramsTab} já tem outra coisa escrita. Mude de lugar na planilha e tente de novo.`);
+    }
+    if (isOffline()) throw new OfflineError();
+    const text = (v) => ({ userEnteredValue: { stringValue: v } });
+    await this.batch([
+      ...(lacking > 0 ? [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: lacking } }] : []),
+      { updateCells: { start: { sheetId: tab.sheetId, rowIndex: P_MODE_ROW - 1, columnIndex: 1 }, rows: [{ values: [text(P_MODE_TITLE), text(mode === 'manual' ? MANUAL : 'automática')] }], fields: 'userEnteredValue' } },
+    ]);
+  }
+
+  // ---------- receitas x lista de preços ----------
+
+  /** Linhas de ingrediente e embalagem de todas as receitas das abas, com os valores e o que está escrito em cada célula. */
+  async recipeLines(tabs) {
+    const out = [];
+    for (const tab of tabs) {
+      const range = `${quoteTab(tab.title)}!B1:I`;
+      const [[rows], [written]] = [await this.getValues([range]), await this.getValues([range], 'FORMULA')];
+      for (const f of parseFichas(rows)) {
+        for (const [kind, lines] of [['ing', f.ingredients], ['pack', f.packaging]]) {
+          for (const line of lines) {
+            // B é o índice 0: preço, pacote e custo (D, E, F) são 2, 3 e 4
+            const typed = [2, 3, 4].some((i) => !String(written[line.row - 1]?.[i] ?? '').startsWith('='));
+            if (line.type === 'item') out.push({ tab: tab.title, recipeRow: f.row, kind, line, typed });
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Religa as linhas à lista (volta a fórmula), e confere se a planilha entendeu. */
+  async linkLines(lines) {
+    if (!lines.length) return;
+    const write = (syntax) => this.setValues(lines.map(({ tab, kind, line }) => {
+      const { D, E, F } = priceFormulas(kind, line.row, syntax, this.s.ingredientsTab);
+      return { range: `${quoteTab(tab)}!D${line.row}:F${line.row}`, values: [[D, E, F]] };
+    }));
+    const first = this.s.formulaSyntax === 'intl' ? 'intl' : 'ptbr';
+    await write(first);
+    const { tab, line } = lines[0];
+    const [rows] = await this.getValues([`${quoteTab(tab)}!D${line.row}:F${line.row}`]);
+    if (hasParseError(rows)) await write(first === 'ptbr' ? 'intl' : 'ptbr');
+  }
+
+  /** Guarda nas receitas o preço de antes, para o novo não entrar sozinho. Chamar antes de mudar a lista. */
+  async holdRecipes(tabs, changes) {
+    if (!changes.length) return;
+    const data = (await this.recipeLines(tabs)).flatMap(({ tab, kind, line }) => {
+      const c = changes.find((x) => x.kind === kind && sameName(x.name, line.name));
+      // quem já está para trás guarda um preço mais antigo: fica como está
+      if (!c || line.price == null || isBehind(line, c.was)) return [];
+      return [{ range: `${quoteTab(tab)}!D${line.row}:E${line.row}`, values: [[c.was.price, c.was.pack]] }];
+    });
+    if (data.length) await this.setValues(data);
+  }
+
+  /** Modo automático: religa o que foi digitado à mão nas linhas dos itens que mudaram (sem `changes`, em todas). */
+  async refreshRecipes(tabs, catalog, changes) {
+    await this.linkLines((await this.recipeLines(tabs)).filter(({ kind, line, typed }) => {
+      if (changes && !changes.some((x) => x.kind === kind && sameName(x.name, line.name))) return false;
+      const now = listed(catalog, kind, line.name);
+      return !!now && (typed || isBehind(line, now));
+    }));
+  }
+
+  /** O botão "Atualizar" de uma receita: relê antes, para não escrever em linha que mudou de lugar. */
+  async updateRecipe(tab, ficha, catalog) {
+    assertOnline();
+    const fresh = await this.freshFicha(tab, ficha);
+    const lines = [['ing', fresh.ingredients], ['pack', fresh.packaging]].flatMap(([kind, list]) =>
+      list.filter((line) => isBehind(line, listed(catalog, kind, line.name))).map((line) => ({ tab, kind, line })));
+    await this.linkLines(lines);
+  }
+
+  /** Troca o nome nas receitas que usam o item, para elas não ficarem sem preço. */
+  async renameInRecipes(tabs, kind, from, to) {
+    const data = (await this.recipeLines(tabs)).filter((x) => x.kind === kind && sameName(x.line.name, from))
+      .map(({ tab, line }) => ({ range: `${quoteTab(tab)}!C${line.row}`, values: [[plainText(to)]] }));
+    if (data.length) await this.setValues(data);
+  }
+
   async saveParams(p) {
     if (p.perTab.length > P_TABLE_LAST - P_TABLE_FIRST + 1) throw new Error(`A planilha guarda valores próprios de até ${P_TABLE_LAST - P_TABLE_FIRST + 1} tipos de doce. Tire algum da lista e salve de novo.`);
     const t = quoteTab(this.paramsTab);
@@ -252,7 +352,7 @@ export class SheetsClient {
    * Preços novos de vários itens de uma vez (a notinha). Muda só a célula do preço e relê os nomes antes: se a lista mudou, não grava nada.
    * @param {{kind:'ing'|'pack', row:number, name:string, price:number, pack:number, store?:string}[]} list
    */
-  async savePrices(list) {
+  async savePrices(list, { tabs = [], mode = 'auto' } = {}) {
     assertOnline();
     if (!list.length) return;
     const t = quoteTab(this.s.ingredientsTab);
@@ -260,8 +360,14 @@ export class SheetsClient {
     if (isOffline()) throw new OfflineError();
     const old = list.map(({ kind, row }) => { const r = (kind === 'ing' ? ing : pack)[row - 5] || []; return { name: str(r[0]), pack: num(r[1]), price: num(r[kind === 'ing' ? 3 : 2]) }; });
     if (list.some((x, i) => old[i].name !== x.name || old[i].pack !== Number(x.pack))) throw new Error('A lista de ingredientes mudou na planilha, e os preços não foram trocados. Clique em Atualizar e tente de novo.');
+    const changes = list.map((x, i) => ({ kind: x.kind, name: old[i].name, was: { price: old[i].price, pack: old[i].pack } }));
+    if (mode === 'manual') await this.holdRecipes(tabs, changes);
     await this.setValues(list.map((x) => ({ range: `${t}!${x.kind === 'ing' ? 'E' : 'I'}${x.row}`, values: [[Number(x.price)]] })));
     await this.stampPrices(list.map((x, i) => ({ kind: x.kind, row: x.row, price: x.price, pack: x.pack, store: x.store, was: old[i] }))).catch(() => {}); // o preço já foi salvo
+    if (mode !== 'manual') {
+      const item = (x) => ({ name: x.name, price: Number(x.price), pack: Number(x.pack), qty: Number(x.pack) });
+      await this.refreshRecipes(tabs, { ingredients: list.filter((x) => x.kind === 'ing').map(item), packaging: list.filter((x) => x.kind === 'pack').map(item) }, changes);
+    }
   }
 
   /** Guarda na receita o preço que ela cobra de verdade; null tira. */
@@ -486,11 +592,16 @@ export class SheetsClient {
     return { pack: num(vals[0][1]), price: num(vals[0][3]) };
   }
 
-  async updateIngredient(row, oldName, x) {
+  async updateIngredient(row, oldName, x, { tabs = [], mode = 'auto' } = {}) {
     assertOnline();
     const was = await this.checkIngredientRow(row, oldName);
+    const change = { kind: 'ing', name: oldName, was };
+    const moved = was.price !== Number(x.price) || was.pack !== Number(x.pack);
+    if (moved && mode === 'manual') await this.holdRecipes(tabs, [change]);
     await this.setValues([{ range: `${quoteTab(this.s.ingredientsTab)}!B${row}:E${row}`, values: [[plainText(x.name), Number(x.pack), x.unit, Number(x.price)]] }]);
     await this.stampPrices([{ kind: 'ing', row, price: x.price, pack: x.pack, store: x.store, was }]).catch(() => {}); // o preço já foi salvo; a data é só um lembrete
+    if (oldName.trim() !== x.name.trim()) await this.renameInRecipes(tabs, 'ing', oldName, x.name);
+    if (moved && mode !== 'manual') await this.refreshRecipes(tabs, { ingredients: [{ name: x.name, price: Number(x.price), pack: Number(x.pack) }], packaging: [] }, [{ ...change, name: x.name }]);
   }
 
   /** Remove só as células B:E da linha (as embalagens, em G:I, ficam onde estão). */
@@ -525,10 +636,15 @@ export class SheetsClient {
     return { pack: num(vals[0][1]), price: num(vals[0][2]) };
   }
 
-  async updatePackaging(row, oldName, x) {
+  async updatePackaging(row, oldName, x, { tabs = [], mode = 'auto' } = {}) {
     assertOnline();
     const was = await this.checkPackagingRow(row, oldName);
+    const change = { kind: 'pack', name: oldName, was };
+    const moved = was.price !== Number(x.price) || was.pack !== Number(x.qty);
+    if (moved && mode === 'manual') await this.holdRecipes(tabs, [change]);
     await this.writePackaging(x, row, was);
+    if (oldName.trim() !== x.name.trim()) await this.renameInRecipes(tabs, 'pack', oldName, x.name);
+    if (moved && mode !== 'manual') await this.refreshRecipes(tabs, { ingredients: [], packaging: [{ name: x.name, price: Number(x.price), qty: Number(x.qty) }] }, [{ ...change, name: x.name }]);
   }
 
   /** Remove só as células G:I da linha (os ingredientes, em B:E, ficam onde estão). */

@@ -2,6 +2,7 @@
 import { parseFichas } from './browse.js';
 import { addDays, isoDate } from './crm.js';
 import { computeCosts } from './costs.js';
+import { behind, listed, sameName } from './recipeSync.js';
 import { buildFichaValues, fichaLayout } from './formulas.js';
 
 export const SAMPLE_RECIPE = `Brownie de chocolate meio amargo
@@ -73,8 +74,27 @@ export class DemoClient {
   async saveParams(p) { await this.wait(); this.catalog.params = { ...this.catalog.params, ...p, perTab: p.perTab.map((x, i) => ({ ...x, row: 12 + i })) }; }
   async saveApps(patch) { await this.wait(); this.catalog.params.apps = { ...this.catalog.params.apps, ...patch }; }
   async prefetchAll() {}
-  async savePrices(list) {
+  async savePriceMode(mode) { await this.wait(); this.catalog.params = { ...this.catalog.params, priceMode: mode }; }
+  /** Como na planilha: a receita guarda o preço de antes até a pessoa pedir o novo. */
+  holdRecipes(changes) {
+    for (const f of Object.values(this.fichas).flat()) {
+      for (const { kind, name, was } of changes) {
+        const uses = (kind === 'ing' ? f.ingredients : f.packaging || []).some((l) => sameName(l.name, name));
+        if (uses) f.held = { [`${kind}:${name}`]: was, ...f.held };
+      }
+    }
+  }
+  async refreshRecipes() { Object.values(this.fichas).flat().forEach((f) => { delete f.held; }); }
+  async updateRecipe(tab, ficha) { await this.wait(); (this.fichas[tab] || []).forEach((f) => { if (f.name === ficha.name) delete f.held; }); }
+  renameInRecipes(kind, from, to) {
+    for (const f of Object.values(this.fichas).flat()) {
+      for (const l of (kind === 'ing' ? f.ingredients : f.packaging || [])) if (sameName(l.name, from)) l.name = to;
+      if (f.held?.[`${kind}:${from}`]) { f.held[`${kind}:${to}`] = f.held[`${kind}:${from}`]; delete f.held[`${kind}:${from}`]; }
+    }
+  }
+  async savePrices(list, { mode } = {}) {
     await this.wait();
+    if (mode === 'manual') this.holdRecipes(list.map((x) => ({ kind: x.kind, name: x.name, was: listed(this.catalog, x.kind, x.name) })));
     const put = (kind, key) => (x) => {
       const y = list.find((u) => u.kind === kind && u.row === x.row);
       return y ? { ...x, price: y.price, checked: isoDate(), history: [...(x.history || []), { date: isoDate(), price: y.price, pack: x[key], store: y.store || '' }] } : x;
@@ -100,8 +120,11 @@ export class DemoClient {
     this.fichas[tab] = (this.fichas[tab] || []).map((f) => (f.name === ficha.name ? { ...data, fixedTimes: data.fixedTimes ?? f.fixedTimes } : f));
     return { syntax: 'ptbr' };
   }
-  async updateIngredient(row, _old, x) {
+  async updateIngredient(row, old, x, { mode } = {}) {
     await this.wait();
+    const was = listed(this.catalog, 'ing', old);
+    if (mode === 'manual' && was && (was.price !== Number(x.price) || was.pack !== Number(x.pack))) this.holdRecipes([{ kind: 'ing', name: old, was }]);
+    if (old !== x.name) this.renameInRecipes('ing', old, x.name);
     this.catalog.ingredients = this.catalog.ingredients.map((i) => (i.row === row ? { ...x, pack: Number(x.pack), price: Number(x.price), row, checked: isoDate(), history: Number(x.price) === i.price ? i.history : [...(i.history || []), { date: isoDate(), price: Number(x.price), pack: Number(x.pack), store: x.store || '' }] } : i));
   }
   async removeIngredient(row) {
@@ -117,8 +140,11 @@ export class DemoClient {
     await this.wait();
     this.catalog.packaging = [...this.catalog.packaging, { ...x, checked: isoDate(), row: this.catalog.nextPackagingRow++ }];
   }
-  async updatePackaging(row, _old, x) {
+  async updatePackaging(row, old, x, { mode } = {}) {
     await this.wait();
+    const was = listed(this.catalog, 'pack', old);
+    if (mode === 'manual' && was && (was.price !== Number(x.price) || was.pack !== Number(x.qty))) this.holdRecipes([{ kind: 'pack', name: old, was }]);
+    if (old !== x.name) this.renameInRecipes('pack', old, x.name);
     this.catalog.packaging = this.catalog.packaging.map((i) => (i.row === row ? { ...x, row, checked: isoDate() } : i));
   }
   async removePackaging(row) {
@@ -148,7 +174,10 @@ export class DemoClient {
   /** Monta as linhas de uma ficha com os valores já calculados (como a planilha mostraria). */
   render(f, tab, startRow) {
     const { values, layout } = buildFichaValues({ name: f.name, ingredients: f.ingredients, packaging: f.packaging || [], yieldUnits: f.yieldUnits, startRow, syntax: 'ptbr', tab, fixedTimes: f.fixedTimes });
-    const c = computeCosts(f.ingredients, this.catalog.ingredients, f.yieldUnits, { params: this.catalog.params, tab, packaging: f.packaging || [], packCatalog: this.catalog.packaging, fixedTimes: f.fixedTimes });
+    const held = (kind, sizeKey) => (x) => { const h = f.held?.[`${kind}:${x.name}`]; return h ? { ...x, price: h.price, [sizeKey]: h.pack } : x; };
+    const ings = this.catalog.ingredients.map(held('ing', 'pack'));
+    const packs = this.catalog.packaging.map(held('pack', 'qty'));
+    const c = computeCosts(f.ingredients, ings, f.yieldUnits, { params: this.catalog.params, tab, packaging: f.packaging || [], packCatalog: packs, fixedTimes: f.fixedTimes });
     const rows = values.map((r) => r.map((v) => (typeof v !== 'string' ? v : v.startsWith('=') ? '' : v.replace(/^'/, '')))); // o Google também esconde o apóstrofo de texto
     c.lines.forEach((l, i) => { const r = rows[layout.firstIng - layout.R + i]; r[2] = l.price ?? ''; r[3] = l.pack ?? ''; r[4] = l.cost; });
     c.packLines.forEach((l, i) => { const r = rows[layout.firstPack - layout.R + i]; r[2] = l.price ?? ''; r[3] = l.pack ?? ''; r[4] = l.cost; });

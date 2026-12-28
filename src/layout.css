@@ -609,3 +609,6 @@ button.pie-row:hover { background: var(--bg); }
   .compare td.num { display: flex; justify-content: space-between; }
   .compare td.num::before { content: attr(data-label); color: var(--ink-3); }
 }
+
+.price-mode .inline { flex-wrap: wrap; align-items: center; }
+.price-mode p { margin: 8px 0 0; }

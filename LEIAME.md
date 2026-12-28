@@ -128,7 +128,10 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 
 ## Acompanhar o lucro e gerar PDF
 
-- **Preço pela notinha:** o app lê o valor pago e o mercado. Marcando "Atualizar o preço na planilha", só a célula do preço muda. Quando a mudança é grande demais, a marca começa desligada. **Precisa publicar a função `assistente` de novo.**
+- **Lista de compras automática:** além do que as encomendas pedem, entra o que está acabando no estoque: abaixo do mínimo escolhido ou, sem mínimo, com menos de um quarto de um pacote.
+- **Notinha em Ingredientes:** o mesmo "Ler notinha" de Compras e estoque; o que é guardado entra no estoque.
+- **Receitas e preços:** em **Ingredientes**, escolha se as receitas **atualizam sozinhas** ou **esperam o clique** (botão **Atualizar receita**). Custo digitado à mão na planilha aparece na receita com o mesmo botão, e no modo automático volta a ser fórmula quando aquele preço muda. Trocar o nome de um item pelo app troca também nas receitas. A escolha fica na linha 66 da aba PARÂMETROS.
+- **Preço pela notinha:** o app lê o valor pago e o mercado. Marcando "Atualizar o preço na planilha", a célula do preço muda na lista. Quando a mudança é grande demais, a marca começa desligada. **Precisa publicar a função `assistente` de novo.**
 - **Histórico de preço:** fica na anotação da célula do preço, com as últimas 12 compras. Aparece em "Ingredientes" e na receita.
 - **Preço que você cobra:** fica na anotação do nome da receita. Sobrando 10 pontos a menos que a margem, o app avisa na receita e no sino.
 - **Nota de 0 a 100 e "Comparar receitas":** 70 pontos pela margem e 30 pelo peso dos ingredientes no preço. É uma régua do app, não uma regra do mercado.

@@ -43,6 +43,18 @@ export function fichaLayout(startRow, nIngredients, nPack = 3) {
   return { R, n, p, firstIng, lastIng, M, firstPack, lastPack, end };
 }
 
+/** Fórmulas que ligam uma linha da ficha à lista de preços: preço do pacote (D), tamanho dele (E) e custo (F). `T` já vem com aspas. */
+function lineFormulas(kind, r, S, T) {
+  const look = (range, col) => `=IFERROR(VLOOKUP(C${r}${S}${T}!${range}${S}${col}${S}0)${S}"")`;
+  const cost = `IFERROR(D${r}/E${r}*B${r}${S}0)`;
+  return kind === 'ing'
+    ? { D: look('B:E', 4), E: look('B:E', 2), F: `=${cost}` }
+    : { D: look('G:I', 3), E: look('G:I', 2), F: `=IF(C${r}=""${S}""${S}${cost})` };
+}
+
+/** As mesmas fórmulas, para religar uma linha que já existe. */
+export const priceFormulas = (kind, row, syntax, ingredientsTab) => lineFormulas(kind, row, syntax === 'intl' ? ',' : ';', quoteTabForFormula(ingredientsTab));
+
 /**
  * @param {object} o
  * @param {string} o.name nome da receita
@@ -79,9 +91,7 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
     if (ing.type === 'note') { set(r, 'C', plainText(ing.name)); return; } // observação
     set(r, 'B', Number(ing.qty));
     set(r, 'C', plainText(ing.name));
-    set(r, 'D', `=IFERROR(VLOOKUP(C${r}${S}${T}!B:E${S}4${S}0)${S}"")`);
-    set(r, 'E', `=IFERROR(VLOOKUP(C${r}${S}${T}!B:E${S}2${S}0)${S}"")`);
-    set(r, 'F', `=IFERROR(D${r}/E${r}*B${r}${S}0)`);
+    Object.entries(lineFormulas('ing', r, S, T)).forEach(([col, v]) => set(r, col, v));
   });
 
   set(M, 'B', 'Embalagem');
@@ -93,9 +103,7 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
       set(r, 'B', Number(pk.qty));
       set(r, 'C', plainText(pk.name));
     }
-    set(r, 'D', `=IFERROR(VLOOKUP(C${r}${S}${T}!G:I${S}3${S}0)${S}"")`);
-    set(r, 'E', `=IFERROR(VLOOKUP(C${r}${S}${T}!G:I${S}2${S}0)${S}"")`);
-    set(r, 'F', `=IF(C${r}=""${S}""${S}IFERROR(D${r}/E${r}*B${r}${S}0))`);
+    Object.entries(lineFormulas('pack', r, S, T)).forEach(([col, v]) => set(r, col, v));
   }
 
   const I = (k) => `I${R + k}`;

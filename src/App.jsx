@@ -272,7 +272,8 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
 
   /** Preços novos da notinha: grava na planilha e relê tudo o que depende deles. */
   async function savePrices(list) {
-    await client.savePrices(list);
+    const c = await ensureCatalog();
+    await client.savePrices(list, { tabs: c.tabs, mode: c.params?.priceMode });
     recipeCache.current.at = 0;
   }
 
@@ -503,6 +504,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
             <SheetBrowser
               key={`${demo}-${dataVersion}-${view}`}
               section={view}
+              store={crm}
               openRecipe={openRecipe}
               onOpened={() => setOpenRecipe(null)}
               client={client}
