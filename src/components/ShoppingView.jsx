@@ -39,10 +39,7 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
   return (
     <div className="browser shopping">
       <div className="browser-bar">
-        <div>
-          <h1 className="display browser-title">Compras e estoque</h1>
-          <p className="muted small">A lista se monta sozinha: o que as encomendas pedem e o que está acabando</p>
-        </div>
+        <h1 className="display browser-title">Compras e estoque</h1>
         <div className="browser-tools">
           <button className="btn small" disabled={kitchen === undefined} onClick={() => { loadSheet(true); loadStock(); }}>Atualizar</button>
           <button className="btn small primary" disabled={readOnly || !stock || (!items.length && !now.items.length)} onClick={() => setReading(true)}>Ler notinha</button>
@@ -57,7 +54,7 @@ export default function ShoppingView({ orders, clients, store, readOnly, openOrd
       {sheetError && <div className="callout bad" role="alert"><p>{sheetError}</p></div>}
       {kitchen === null && !sheetError && !operator && (
         <section className="panel">
-          <p><strong>Falta conectar a planilha.</strong> A lista é feita com as receitas e os ingredientes que estão nela.</p>
+          <p><strong>Falta conectar a planilha.</strong> A lista sai das receitas que estão nela.</p>
           <button className="btn small primary" onClick={() => onGo('sheet')}>Ir para Minhas receitas</button>
         </section>
       )}
@@ -109,10 +106,10 @@ function ShoppingList({ orders, names, recipes, items, stock, shop, setShop, ope
         {l.missing > 0 && l.have > 0 && <>{dot} Falta <b>{amountText(l.missing, l.unit)}</b></>}
         {!l.missing && <>{dot} O que você tem dá.</>}{l.missing > 0 && dot}
       </p>
-      {l.clash && <p className="limit-note small">No estoque, a medida deste item é outra. Ele não foi descontado.</p>}
+      {l.clash && <p className="limit-note small">Estoque em outra medida: não descontei.</p>}
       <div className="shop-fields">
         <label className="field"><span>Já tenho{l.unit && ` (${l.unit})`}</span><input inputMode="decimal" placeholder={qtyFmt(l.have)} value={shop.edits[l.key]?.have ?? ''} onChange={(e) => edit(l.key, { have: e.target.value })} />{l.stockId && <small className="muted">Do estoque</small>}</label>
-        <label className="field"><span>Comprar{l.pack > 0 ? ' (pacotes)' : l.unit && ` (${l.unit})`}</span><input inputMode="decimal" placeholder={qtyFmt(l.suggested)} value={shop.edits[l.key]?.packs ?? ''} onChange={(e) => edit(l.key, { packs: e.target.value })} /><small className="muted">{l.pack > 0 ? `cada um com ${amountText(l.pack, l.unit)}` : 'sem tamanho de pacote na planilha'}</small></label>
+        <label className="field"><span>Comprar{l.pack > 0 ? ' (pacotes)' : l.unit && ` (${l.unit})`}</span><input inputMode="decimal" placeholder={qtyFmt(l.suggested)} value={shop.edits[l.key]?.packs ?? ''} onChange={(e) => edit(l.key, { packs: e.target.value })} /><small className="muted">{l.pack > 0 ? `de ${amountText(l.pack, l.unit)}` : 'falta o tamanho do pacote'}</small></label>
       </div>
       {l.uses.length > 0 && <button className="btn text small" aria-expanded={open === l.key} onClick={() => setOpen(open === l.key ? '' : l.key)}>{open === l.key ? 'Esconder a conta' : 'Ver a conta'}</button>}
       {open === l.key && (
@@ -130,13 +127,13 @@ function ShoppingList({ orders, names, recipes, items, stock, shop, setShop, ope
         <div className="chips" role="group" aria-label="Período">
           {PERIODS.map(([n, label]) => <button key={n} className={`chip ${shop.days === n ? 'on' : ''}`} aria-pressed={shop.days === n} onClick={() => period(n)}>Próximos {label}</button>)}
         </div>
-        <p className="muted small">De {dateBr(from).slice(0, 5)} a {dateBr(to).slice(0, 5)}: {needs.orders.length === 1 ? '1 encomenda confirmada' : `${needs.orders.length} encomendas confirmadas`}. Orçamentos e encomendas já prontas não entram.</p>
+        <p className="muted small">{dateBr(from).slice(0, 5)} a {dateBr(to).slice(0, 5)} · {needs.orders.length === 1 ? '1 encomenda confirmada' : `${needs.orders.length} encomendas confirmadas`}</p>
       </div>
 
       {needs.review.length > 0 && (
         <section className="panel shop-review" aria-labelledby="review-title">
           <h2 className="section-title" id="review-title">Falta conferir</h2>
-          <p className="muted small">Isto não entrou na conta. A lista pode estar menor do que você precisa.</p>
+          <p className="muted small">Não entrou na lista:</p>
           <ul className="cash-list setup-list">
             {needs.review.map((r, n) => (
               <li key={n}>
@@ -161,7 +158,7 @@ function ShoppingList({ orders, names, recipes, items, stock, shop, setShop, ope
           <input aria-label="Outro item para comprar" placeholder="Ex.: 2 rolos de fita rosa" value={extra} maxLength={80} onChange={(e) => setExtra(e.target.value)} />
           <button className="btn small"><IconPlus width={15} height={15} /> Acrescentar item</button>
         </form>
-        {total > 0 && <p className="small">Vai custar perto de <b>{money(total)}</b>, pelos preços da sua planilha.</p>}
+        {total > 0 && <p className="small">Total aproximado: <b>{money(total)}</b></p>}
         {(buying.length > 0 || shop.extras.length > 0) && (
           <div className="inline">
             <button className="btn small primary" onClick={copy}>Copiar lista</button>
@@ -174,7 +171,7 @@ function ShoppingList({ orders, names, recipes, items, stock, shop, setShop, ope
 
       {enough.length > 0 && <section className="panel" aria-labelledby="enough-title"><h2 className="section-title" id="enough-title">Não precisa comprar</h2><ul className="shop-list">{enough.map(row)}</ul></section>}
       {removed.length > 0 && <p className="small shop-removed">Você tirou: {removed.map((l) => <button key={l.key} className="btn text small" onClick={() => edit(l.key, { off: false })}>{l.name} (voltar)</button>)}</p>}
-      {needs.skipped.length > 0 && <p className="muted small">Marcados como “Sem receita”, por isso fora da conta: {needs.skipped.join(', ')}.</p>}
+      {needs.skipped.length > 0 && <p className="muted small">Sem receita, fora da lista: {needs.skipped.join(', ')}</p>}
     </>
   );
 }

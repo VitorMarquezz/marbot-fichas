@@ -17,7 +17,7 @@ export default function FixedCostHelper({ storageKey, onUse }) {
 
   return (
     <div className="fixed-help">
-      <p className="small">Escreva só o que você paga por mês e souber. Deixe o resto em branco. <strong>Não coloque ingredientes nem embalagens</strong>: eles já entram na receita.</p>
+      <p className="small"><strong>Sem ingredientes nem embalagens.</strong> O que não souber, deixe em branco.</p>
       <ul className="fixed-rows">
         {data.rows.map((x, i) => (
           <li key={x.id}>
@@ -54,16 +54,15 @@ export default function FixedCostHelper({ storageKey, onUse }) {
       <label className="field fixed-units">
         <span>Quantas unidades você faz num mês, mais ou menos?</span>
         <input inputMode="numeric" value={data.units} onChange={(e) => update({ ...data, units: e.target.value })} placeholder="Ex.: 300" />
-        <small>Conte cada doce, pote ou bolo que sai. Um chute serve. Para a conta ficar justa, cada fatia, brownie ou pote conta como {SIZES[1].times}, e cada bolo inteiro, como {SIZES[2].times}. Exemplo: 200 brigadeiros e 4 bolos são {200 + 4 * SIZES[2].times}.</small>
+        <small>Um chute serve. Fatia, brownie ou pote conta como {SIZES[1].times}; bolo inteiro, como {SIZES[2].times}.</small>
       </label>
       <button type="button" className="btn text" onClick={() => onUse(SUGGESTION)}>Não sei, usar a sugestão de {money(SUGGESTION)}</button>
 
       <div className="fixed-result" role="status">
         {missing.length > 0 ? <p>Falta dizer quanto é da confeitaria em: {missing.join(', ')}.</p>
-          : perUnit == null ? <p>A conta aparece aqui quando houver pelo menos um gasto e a quantidade do mês.</p>
+          : perUnit == null ? <p>Falta um gasto e a quantidade do mês.</p>
             : (<>
-              <p>Gastos da confeitaria: <strong>{money(total)}</strong> por mês ÷ {qtyFmt(toNum(data.units))} unidades = <strong>{money(perUnit)} por unidade</strong>.</p>
-              <p className="small">É uma estimativa, com o que você informou.</p>
+              <p>{money(total)} ÷ {qtyFmt(toNum(data.units))} unidades = <strong>{money(perUnit)} por unidade</strong></p>
               <button type="button" className="btn primary small" onClick={() => onUse(perUnit)}>Usar {money(perUnit)}</button>
             </>)}
       </div>

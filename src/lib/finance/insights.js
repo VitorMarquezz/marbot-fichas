@@ -94,7 +94,7 @@ export const outsideNotes = (items, ym) => OUTSIDE.flatMap(([kind, names, say]) 
 });
 
 /**
- * Frases curtas sobre o mês: o maior gasto e a comparação com o mês anterior. Cada uma: { text, tone: 'info' | 'good' | 'bad' }.
+ * Frases curtas sobre o mês: a comparação com o mês anterior. Cada uma: { text, tone: 'good' | 'bad' }.
  * @param friendly troca nomes de contador pelos do dia a dia
  */
 export function monthTips(items, lines, ym, today, friendly = (s) => s) {
@@ -102,10 +102,6 @@ export function monthTips(items, lines, ym, today, friendly = (s) => s) {
   const now = today.slice(0, 7);
   const months = lastMonths(items, lines, ym, today, 2);
   const [prev, cur] = months;
-  const spends = items.filter((x) => x.kind === 'saida' && x.date.slice(0, 7) === ym);
-  const biggest = spends.reduce((a, x) => (!a || x.amount > a.amount ? x : a), null);
-  if (biggest && spends.length > 1) tips.push({ tone: 'info', text: `Seu maior gasto foi ${biggest.description}: ${fmt(biggest.amount)}, no dia ${Number(biggest.date.slice(8, 10))}.` });
-
   // comparar só meses que já acabaram e têm extrato nos dois lados
   const closed = (m) => m.ym < now && m.hasBank && m.count > 0;
   if (closed(prev) && closed(cur)) {
@@ -125,8 +121,3 @@ export function monthTips(items, lines, ym, today, friendly = (s) => s) {
   return tips;
 }
 
-/** De cada R$ 100 que entraram, quantos ficaram. null quando nada entrou, faltou dinheiro ou nada saiu. */
-export function keptOf100(income, spent) {
-  if (!(income > 0) || !(spent > 0) || spent > income) return null;
-  return Math.round(((income - spent) / income) * 100);
-}

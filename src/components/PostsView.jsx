@@ -141,7 +141,7 @@ function TextPosts({ orders, menu_items, store, readOnly, profile, posts, setPos
       </section>
       <section className="panel" aria-labelledby="posts-mine">
         <h2 className="section-title" id="posts-mine">Seus posts</h2>
-        {!posts.length && <p className="muted small">A vitrine ainda está vazia. Os posts que você criar ficam aqui, prontos para copiar de novo.</p>}
+        {!posts.length && <p className="muted small">Nenhum post ainda.</p>}
         <ul className="posts-list">
           {posts.map((p) => (
             <li key={p.id}><button onClick={() => go('post', { id: p.id })}>
@@ -236,7 +236,7 @@ function Ask({ start, step = 'objetivo', products, onDone, onBack }) {
             <button className="btn primary" disabled={!p.produto?.trim()}>Continuar</button>
           </form></>
       )}
-      {at === 'formato' && <><Title watch={at}>Como vai ser o post?</Title><p className="muted small">Tocar em um dos dois cria as ideias e usa 1 criação do mês.</p><Choices label="Formato" list={FORMATS} value={p.formato} onPick={(formato) => next({ formato })} /></>}
+      {at === 'formato' && <><Title watch={at}>Como vai ser o post?</Title><p className="muted small">Usa 1 criação do mês.</p><Choices label="Formato" list={FORMATS} value={p.formato} onPick={(formato) => next({ formato })} /></>}
       <div className="actions"><button className="btn ghost" onClick={back}><IconArrowLeft /> Voltar</button></div>
     </section>
   );
@@ -248,7 +248,7 @@ function Free({ start, onDone, onBack }) {
   return (
     <section className="panel posts-step">
       <Title>Qual é a sua ideia?</Title>
-      <p className="lede" id="free-hint">Conte do seu jeito: o doce, para quando e o que quer dizer. Não escreva nome nem telefone de cliente.</p>
+      <p className="lede" id="free-hint">O doce, para quando e o que quer dizer. Sem nome nem telefone de cliente.</p>
       <textarea aria-label="Sua ideia" aria-describedby="free-hint" rows={4} maxLength={MAX.livre} value={livre} onChange={(e) => setLivre(e.target.value)} />
       <Choices label="Formato" list={FORMATS} value={formato} onPick={setFormato} />
       <div className="actions">

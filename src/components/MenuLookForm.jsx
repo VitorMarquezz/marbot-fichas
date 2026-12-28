@@ -82,7 +82,7 @@ export default function MenuLookForm({ row, menu_items, store, onSave, onClose }
     <FormDrawer title="Aparência do cardápio" onSave={save} onClose={onClose} dirty={dirty} saveDisabled={logoNew.reading || coverNew.reading}>
       <div className="look-preview" aria-hidden="true"><div ref={frame} tabIndex={-1}><div inert=""><MenuShow menu={preview} photoBase={store.photoBase} /></div></div></div>
 
-      <ImageField label="Logo" noun="logo" image={logoNew} value={logo} hint="Opcional. Sem logo, aparece só o nome da confeitaria." onPick={() => show('.menu-show')} onClear={() => patch({ logo: '' })} />
+      <ImageField label="Logo" noun="logo" image={logoNew} value={logo} hint="Opcional" onPick={() => show('.menu-show')} onClear={() => patch({ logo: '' })} />
       {logo && (
         <>
           <Choice label="Formato da logo" name="logo_shape" options={LOGO_SHAPES} value={f.logo_shape} onPick={patchTop} />
@@ -90,7 +90,7 @@ export default function MenuLookForm({ row, menu_items, store, onSave, onClose }
         </>
       )}
 
-      <ImageField label="Foto de capa" noun="capa" image={coverNew} value={cover} hint="Opcional. Fica no topo, de um lado ao outro. Prefira uma foto deitada, sem texto." onPick={() => patchTop(cover ? {} : { header: 'cover' })} onClear={() => patch({ cover: '', header: f.header === 'cover' ? 'plain' : f.header })} />
+      <ImageField label="Foto de capa" noun="capa" image={coverNew} value={cover} hint="Opcional. Prefira uma foto deitada, sem texto." onPick={() => patchTop(cover ? {} : { header: 'cover' })} onClear={() => patch({ cover: '', header: f.header === 'cover' ? 'plain' : f.header })} />
       {cover && <Choice label="Parte da foto que aparece" name="cover_focus" options={COVER_FOCUS} value={f.cover_focus} onPick={patchTop} />}
 
       <fieldset className="look-field">
@@ -116,13 +116,13 @@ export default function MenuLookForm({ row, menu_items, store, onSave, onClose }
                 <label><span>{name}</span><small>{where}</small><input value={codes[part]} onChange={(e) => setCode(part, e.target.value)} aria-invalid={!hexColor(codes[part])} maxLength={9} placeholder="#C2257A" autoComplete="off" autoCapitalize="none" spellCheck={false} /></label>
               </div>
             ))}
-            <small role="status">{menuColors(f).ink === brandColors(f.brand).ink ? 'Suas cores ficam guardadas, mesmo se você testar uma paleta pronta.' : 'Com essa cor de fundo, o texto ficaria difícil de ler. No cardápio, ele aparece num tom mais forte.'}</small>
+            <small role="status">{menuColors(f).ink === brandColors(f.brand).ink ? '' : 'No cardápio, o texto aparece num tom mais forte, para dar para ler.'}</small>
           </>
         )}
       </fieldset>
 
       <Choice label="Topo da página" name="header" options={cover ? HEADERS : only(HEADERS, ['plain', 'color'])} value={!cover && f.header === 'cover' ? 'plain' : f.header} onPick={patchTop} />
-      <Choice label="Como mostrar os produtos" name="layout" options={LAYOUTS} value={f.layout} onPick={patchProducts} hint="Lista funciona bem com poucas fotos. Grade e Fotos grandes pedem foto em quase todos." />
+      <Choice label="Como mostrar os produtos" name="layout" options={LAYOUTS} value={f.layout} onPick={patchProducts} hint="Com poucas fotos, prefira Lista." />
       <Choice label="Letras" name="font" options={Object.fromEntries(Object.entries(FONTS).map(([k, x]) => [k, <span key={k} style={{ fontFamily: `'${x.title}', sans-serif` }}>{x.name}</span>]))} value={f.font_title && f.font_text ? '' : f.font} onPick={(x) => patchTop({ ...x, ...(hasFonts(row) && { font_title: '', font_text: '' }) })} />
       {hasFonts(row) && (
         <>

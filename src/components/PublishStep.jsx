@@ -29,7 +29,7 @@ export function PublishStep({ progress, error, onBack, onRetry }) {
           <IconAlert />
           <div>
             <p>{error}</p>
-            <p className="small">Pode tentar de novo: o app refaz a receita no mesmo lugar, sem duplicar.</p>
+            <p className="small">Pode tentar de novo: não duplica.</p>
           </div>
         </div>
       )}
@@ -70,7 +70,7 @@ export function ResultStep({ result, draft, spreadsheetUrl, onNew, onSeeTab, onF
 
       {draft.yieldEstimated && (
         <div className="yield-check">
-          <p>Calculei que rende <strong>{draft.yieldUnits} unidades</strong>. É uma estimativa: quando fizer a receita, confira.</p>
+          <p>Rende cerca de <strong>{draft.yieldUnits} unidades</strong>. Confira quando fizer.</p>
           <button className="btn small" onClick={onFixYield}>Corrigir rendimento</button>
         </div>
       )}

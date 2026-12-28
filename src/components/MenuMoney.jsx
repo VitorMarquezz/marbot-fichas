@@ -36,7 +36,7 @@ export function MenuMoney({ menu, pay_settings: pay, team, store, readOnly, open
     } catch (e) { setNote(e.message); }
     setBusy(false);
   }
-  const about = !pay ? 'A cliente paga por Pix ou cartão, o dinheiro vai direto para a sua conta do Mercado Pago, e a encomenda se confirma sozinha.'
+  const about = !pay ? 'A cliente paga por Pix ou cartão, e a encomenda se confirma sozinha.'
     : pay.broken ? 'A autorização no Mercado Pago deixou de valer. Conecte de novo para voltar a receber.'
       : !pay.active ? 'Desligado. A conta continua conectada.'
         : `Ligado. A cliente paga ${pay.part === 'metade' ? 'metade como sinal' : 'o total'} por Pix ou cartão.`;
@@ -78,13 +78,13 @@ export function MenuMoney({ menu, pay_settings: pay, team, store, readOnly, open
 const PayFees = () => (
   <section className="pay-fees">
     <h3>Quanto o Mercado Pago cobra</h3>
-    <p className="small">A taxa é do Mercado Pago e sai do valor de cada venda. O Forná não cobra nada por isso.</p>
+    <p className="small">O Forná não cobra nada por isso.</p>
     <table>
       <thead><tr><th>Se a cliente paga com</th><th>Taxa</th><th>De R$ 100, ficam</th></tr></thead>
       <tbody>{FEES.list.map(([name, percent]) => <tr key={name}><td>{name}</td><td>{String(percent).replace('.', ',')}%</td><td>{money(afterFee(10_000, percent) / 100)}</td></tr>)}</tbody>
     </table>
-    <p className="small">No cartão, a taxa é menor se você aceitar receber em 14 ou 30 dias. Você escolhe isso no app do Mercado Pago, em “Seu negócio”, “Custos”. A taxa da sua conta aparece ali e pode ser diferente.</p>
-    <p className="muted small">Em Dinheiro, o Forná mostra o valor cheio da venda, sem descontar a taxa. Valores conferidos em {FEES.checked}. <a href={FEES.page} target="_blank" rel="noreferrer">Ver no site do Mercado Pago</a></p>
+    <p className="small">A sua taxa pode ser outra. Confira no app do Mercado Pago, em “Seu negócio”, “Custos”: receber em 14 ou 30 dias sai mais barato.</p>
+    <p className="muted small">Em Dinheiro, a venda aparece sem descontar a taxa. Valores de {FEES.checked}. <a href={FEES.page} target="_blank" rel="noreferrer">Ver no site do Mercado Pago</a></p>
   </section>
 );
 
@@ -121,7 +121,7 @@ export function DeliveryFeeForm({ row, onSave, onClose }) {
             ))}
             {f.zones.length < 80 && <button type="button" className="btn text" onClick={() => patch({ zones: [...f.zones, { key: '', price: '' }] })}><IconPlus width={15} height={15} /> Adicionar bairro</button>}
           </fieldset>
-          <p className="muted small">A cliente escolhe o bairro nesta lista. Se o dela não estiver, o pedido chega com a taxa a combinar.</p>
+          <p className="muted small">Bairro fora da lista: taxa a combinar.</p>
         </>
       )}
     </FormDrawer>
@@ -135,8 +135,8 @@ export function PaySettingsForm({ row, store, onSaved, onClose }) {
   return (
     <FormDrawer title={row.fresh ? 'Mercado Pago conectado' : 'Pagamento pelo link'} onSave={async () => onSaved(await store.savePaySettings({ part, active }))} onClose={onClose}
       onRemove={row.fresh ? undefined : async () => { await store.payDisconnect(); onSaved(null); }} removeLabel="Desconectar" removeText="Desconectar o Mercado Pago? Os links que você já enviou deixam de confirmar a encomenda sozinhos.">
-      <p className="muted small">{row.nickname ? `O dinheiro vai direto para a sua conta ${row.nickname}, no Mercado Pago.` : 'O dinheiro vai direto para a sua conta do Mercado Pago.'}</p>
-      <p className="limit-note small"><strong>Para receber por Pix, a sua conta do Mercado Pago precisa ter uma chave Pix.</strong> Sem ela, a cliente só vê as outras formas de pagar. Cadastre no app do Mercado Pago, na área Pix.</p>
+      <p className="muted small">{row.nickname ? `O dinheiro vai para a sua conta ${row.nickname}, no Mercado Pago.` : 'O dinheiro vai para a sua conta do Mercado Pago.'}</p>
+      <p className="limit-note small"><strong>Para receber por Pix, cadastre uma chave Pix no app do Mercado Pago.</strong></p>
       <fieldset className="choices">
         <legend>Quanto a cliente paga para confirmar?</legend>
         <Choice name="pay-part" checked={part === 'total'} onChange={() => setPart('total')} title="O total" />

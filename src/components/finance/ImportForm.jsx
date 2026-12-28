@@ -163,7 +163,7 @@ export default function ImportForm({ store, accounts, onClose, onDone }) {
         </section>
       )}
 
-      {preview && st?.unread > 0 && <p className="warn-text small">{st.unread === 1 ? '1 linha do arquivo não foi lida' : `${st.unread} linhas do arquivo não foram lidas`}: a data ou o valor não faz sentido. Confira no banco e, se precisar, anote à mão.</p>}
+      {preview && st?.unread > 0 && <p className="warn-text small">{st.unread === 1 ? '1 linha do arquivo não foi lida' : `${st.unread} linhas do arquivo não foram lidas`}: confira no banco e, se precisar, anote à mão.</p>}
       {file?.format === 'csv' && !columns && <button type="button" className="btn text" onClick={() => setColumns(true)}>Algo está errado?</button>}
       {file?.format === 'csv' && columns && (
         <fieldset className="field setup-accounts">

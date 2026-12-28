@@ -151,7 +151,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
         <button className="btn text add-row" onClick={() => setDraft({ ...draft, packaging: [...packaging, { qty: draft.yieldUnits || 1, name: '' }] })}>
           <IconPlus width={16} height={16} /> Adicionar embalagem
         </button>
-        {packaging.length === 0 && <p className="muted small">Sem embalagens: dá para escolher depois, em “Editar receita”.{catalog.packaging.length === 0 && ' Para cadastrar caixas, formas e fitas, toque em Ingredientes no menu.'}</p>}
+        {packaging.length === 0 && <p className="muted small">Sem embalagens.{catalog.packaging.length === 0 && ' Cadastre em Ingredientes.'}</p>}
 
         <label className="field method-field">
           <span>Modo de preparo (opcional)</span>
@@ -192,8 +192,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
           <div className="profit"><dt>Lucro total</dt><dd>{money(c.profit)}</dd></div>
         </dl>
         {draft.yieldNote && <p className="tag-note">{draft.yieldNote}</p>}
-        <p className="tag-note">Margem de {pctFmt(c.margin)} sobre o preço de venda{c.card ? ` e taxa do cartão de ${pctFmt(c.card)}` : ''}. Para mudar, abra “Como calculo o preço”.</p>
-        <p className="tag-note">Seu tempo só entra se estiver no custo fixo. Impostos e entrega não entram.</p>
+        <p className="tag-note">Margem de {pctFmt(c.margin)}{c.card ? `, cartão ${pctFmt(c.card)}` : ''}, sem imposto nem entrega</p>
         {catalog.params && <AppPrices apps={catalog.params.apps} cost={c.unit} profit={c.unitProfit} onSave={onSaveApps} readOnly={readOnly} />}
       </aside>
 

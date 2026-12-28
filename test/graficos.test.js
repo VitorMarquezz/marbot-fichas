@@ -50,14 +50,6 @@ test('bolo do mês: gastou mais do que entrou, sem cobertura e com a linha de at
   assert.equal(monthCake([item('2026-12-02', 'saida', 50, 'Gás')], '2026-12').lineAt, 0);
 });
 
-test('frases: no mês em andamento, só o maior gasto', () => {
-  const items = [item('2026-12-02', 'saida', 210.4, 'Ingredientes', { description: 'Atacadão' }), item('2026-12-03', 'saida', 15, '', { line: {}, description: 'Pix' })];
-  const texts = monthTips(items, [line('2026-12-03', -1500)], '2026-12', '2026-12-21').map((t) => t.text);
-  assert.deepEqual(texts, [
-    'Seu maior gasto foi Atacadão: R$ 210,40, no dia 2.',
-  ]);
-});
-
 test('explica empréstimo e dinheiro pessoal que entram no "Sobrou"', () => {
   const items = [
     item('2026-12-02', 'entrada', 5000, 'Empréstimos'), item('2026-12-03', 'saida', 600, 'Retirada dos sócios'), item('2026-12-09', 'saida', 400, 'Retirada dos sócios'),
@@ -83,7 +75,3 @@ test('frases: compara só meses fechados e com extrato', () => {
   assert.ok(!monthTips(items, lines, '2026-12', '2026-12-21').some((t) => /novembro/.test(t.text)));
 });
 
-test('de cada R$ 100 que entraram, quantos ficaram', async () => {
-  const { keptOf100 } = await import('../src/lib/finance/insights.js');
-  assert.deepEqual([keptOf100(4260, 2330), keptOf100(100, 100), keptOf100(0, 50), keptOf100(100, 120), keptOf100(100, 0)], [45, 0, null, null, null]);
-});

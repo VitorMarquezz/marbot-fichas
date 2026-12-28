@@ -138,11 +138,11 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
           <div><dt>Preço da receita</dt><dd>{money(c.recipe)}</dd></div>
           <div className="profit"><dt>Lucro por unidade</dt><dd>{money(c.unitProfit)}</dd></div>
           <div className="profit"><dt>Lucro total</dt><dd>{money(c.profit)}</dd></div>
-          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; o app confere ao salvar. Seu tempo só entra se estiver no custo fixo. Impostos e entrega não entram.</dt></div>
+          <div><dt className="small">Margem de {pctFmt(c.margin)}, sem imposto nem entrega</dt></div>
         </dl>
       </div>
 
-      {(badIng > 0 || badPack > 0) && <p className="warn-text small">Use nomes cadastrados em Ingredientes (a lista aparece ao digitar).</p>}
+      {(badIng > 0 || badPack > 0) && <p className="warn-text small">Use nomes cadastrados em Ingredientes.</p>}
       {negative && <p className="warn-text small">A quantidade não pode ser negativa.</p>}
       {!negative && free > 0 && <p className="warn-text small">{free === 1 ? '1 item está sem quantidade e não entra' : `${free} itens estão sem quantidade e não entram`} no custo.</p>}
       {err && <p className="warn-text small" role="alert">{err}</p>}

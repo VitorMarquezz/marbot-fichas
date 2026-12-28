@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { colorSlots, spread, wholeParts } from '../src/lib/chartLayout.js';
-import { bestPair, buyersOf, champions, mixTips, openPie, periodRange, pickForChart, productMix, productTypes } from '../src/lib/productMix.js';
+import { buyersOf, champions, openPie, periodRange, pickForChart, productMix, productTypes, shortName } from '../src/lib/productMix.js';
 
 const order = (items, x = {}) => ({ due_date: '2026-12-10', status: 'entregue', items: items.map(([name, qty, price, recipe]) => ({ name, qty, price, ...(recipe !== undefined && { recipe }) })), ...x });
 const recipes = [{ tab: 'DOCES', name: 'Brigadeiro', cost: 1, yieldUnits: 25 }, { tab: 'BOLOS', name: 'Bolo', cost: 5, yieldUnits: 10 }];
@@ -46,15 +46,10 @@ test('torta: o mais vendido aparece mesmo trazendo pouco, e o resto vira Outros 
   assert.ok(!pickForChart(mix.slice(0, 5)).some((p) => p.others));
 });
 
-test('frases: quanto um vale do outro, prejuízo e dupla que sai junta', () => {
-  const orders = Array.from({ length: 3 }, () => order([['Brigadeiro', 40, 2.5, doce], ['Bolo', 1, 250, inteiro]]));
-  const texts = mixTips(productMix(orders, { recipes }), orders).map((t) => t.text);
-  assert.equal(texts[0], 'Vender 1 Bolo traz mais ou menos o mesmo dinheiro que vender 100 de Brigadeiro.');
-  assert.match(texts[1], /saíram juntos em 3 encomendas/);
-  const bad = [order([['Brigadeiro', 10, 0.5, doce], ['Bolo', 1, 250, inteiro]])];
-  assert.ok(mixTips(productMix(bad, { recipes }), bad).some((t) => t.tone === 'bad' && /Brigadeiro custa mais/.test(t.text)));
-  assert.equal(bestPair(orders.slice(1)), null); // duas vezes ainda é acaso
-  assert.deepEqual(mixTips([], []), []);
+test('nome curto: tira o recado de rendimento e deixa o tamanho', () => {
+  assert.equal(shortName('Massa choux base (rende cerca de 24 a 28 unidades pequenas)'), 'Massa choux base');
+  assert.equal(shortName('Bolo de cenoura (Pequeno)'), 'Bolo de cenoura (Pequeno)');
+  assert.equal(shortName('(rende 10)'), '(rende 10)');
 });
 
 test('medidas: textos sem encostar, partes que somam 100 e cor fixa', () => {

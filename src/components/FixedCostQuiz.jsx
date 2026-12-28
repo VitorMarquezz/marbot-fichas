@@ -34,12 +34,11 @@ export default function FixedCostQuiz({ storageKey, onUse, onAdjust }) {
             {result.lines.map((x) => <li key={x.id}><div><strong>{x.name}</strong><span>{money(x.value)}</span></div><small>{x.why}</small></li>)}
           </ul>
         )}
-        {answers.place === 'home' && <p className="small">O aluguel ficou de fora: você pagaria o mesmo sem a confeitaria.</p>}
-        {result.unknown.length > 0 && <p className="small warn-text">Ficou de fora, porque você não informou o valor: {result.unknown.join(', ')}.</p>}
+        {answers.place === 'home' && <p className="small">Sem o aluguel, que você pagaria de qualquer jeito.</p>}
+        {result.unknown.length > 0 && <p className="small warn-text">Sem valor, ficou de fora: {result.unknown.join(', ')}.</p>}
         <div className="fixed-result">
-          {perUnit == null ? <p>Com essas respostas não há gasto para dividir. Volte e informe pelo menos uma conta.</p> : (<>
-            <p><strong>{money(result.total)}</strong> por mês ÷ {qtyFmt(result.units)} unidades pequenas = <strong>{money(perUnit)} por unidade</strong>.</p>
-            <p className="small">É uma estimativa com as suas respostas, não uma média do mercado. Refaça quando as contas mudarem.</p>
+          {perUnit == null ? <p>Falta o valor de pelo menos uma conta.</p> : (<>
+            <p>{money(result.total)} por mês ÷ {qtyFmt(result.units)} unidades pequenas = <strong>{money(perUnit)} por unidade</strong></p>
           </>)}
         </div>
         <div className="inline">
@@ -68,7 +67,7 @@ export default function FixedCostQuiz({ storageKey, onUse, onAdjust }) {
         </span>
       )}
       {q.bills && (<>
-        <p className="small">{answers.place === 'own' ? 'Só as contas do espaço da confeitaria.' : 'Pode colocar a conta inteira da casa: eu separo a parte da confeitaria.'} O que não souber, deixe em branco.</p>
+        <p className="small">{answers.place === 'own' ? 'Só as contas da confeitaria.' : 'Coloque a conta inteira da casa: eu separo a parte da confeitaria.'}</p>
         <div className="quiz-fields">
           {billsFor(answers).map((b) => (
             <label key={b.id}><span>{b.name}</span>

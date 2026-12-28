@@ -54,7 +54,7 @@ export default function HomeView({ clients, orders, recipes, bills, answers, rea
             <li key={s.id}>
               <button className="shortcut" onClick={() => (s.view ? onGo(s.view) : openOrder())} disabled={!s.view && readOnly}>
                 <span className="kpi-icon"><Icon width={20} height={20} /></span>
-                <span><strong>{s.title}</strong><small>{s.text}</small></span>
+                <span><strong>{s.title}</strong></span>
               </button>
             </li>
           );
@@ -89,7 +89,7 @@ export default function HomeView({ clients, orders, recipes, bills, answers, rea
       {orders.length === 0 && (
         <section className="panel first-step" aria-label="Por onde começar">
           <h2 className="section-title">Comece pelo seu primeiro orçamento</h2>
-          <p>Anote o cliente, os produtos e a data. Quando o cliente aprovar, o orçamento vira encomenda, e esta tela passa a mostrar suas vendas e o que falta receber.</p>
+          <p>Só precisa do cliente, dos produtos e da data.</p>
           <button className="btn primary" onClick={() => openOrder()}><IconPlus width={16} height={16} /> Fazer o primeiro orçamento</button>
         </section>
       )}
@@ -98,10 +98,10 @@ export default function HomeView({ clients, orders, recipes, bills, answers, rea
       <div className="home-grid">
         <div className="home-main">
           <div className="kpis">
-            <Kpi label="Para entregar hoje" value={dueToday.length} note={late.length ? `${late.length} ${late.length === 1 ? 'atrasada' : 'atrasadas'}` : ready ? `${ready} já ${ready === 1 ? 'está pronta' : 'estão prontas'}` : dueToday.length ? 'nenhuma pronta ainda' : 'nada para hoje'} bad={late.length > 0} Pic={TreatBox} onClick={() => onGo('orders')} />
-            <Kpi tone="caramel" label={`Vendas de ${monthLabel(today)}`} value={money(month.total)} note={`com as agendadas; mês passado, ${money(before.total)}`} Pic={TreatSlice} onClick={() => onGo('agenda')} />
-            <Kpi tone="honey" label="Falta receber" value={money(owing.reduce((a, o) => a + orderBalance(o), 0))} note={`de ${owing.length} ${owing.length === 1 ? 'encomenda' : 'encomendas'}`} Pic={TreatCoins} onClick={() => onGo('orders')} />
-            <Kpi tone="plain" label="Orçamentos" value={quotes} note={quotes === 1 ? 'esperando a resposta do cliente' : 'esperando a resposta dos clientes'} Pic={TreatNote} onClick={() => onGo('orders', QUOTE.id)} />
+            <Kpi label="Para entregar hoje" value={dueToday.length} note={late.length ? `${late.length} ${late.length === 1 ? 'atrasada' : 'atrasadas'}` : ready ? `${ready} ${ready === 1 ? 'pronta' : 'prontas'}` : dueToday.length ? 'nenhuma pronta' : ''} bad={late.length > 0} Pic={TreatBox} onClick={() => onGo('orders')} />
+            <Kpi tone="caramel" label="Vendas + agendadas" value={money(month.total)} note={`${monthLabel(`${last}-01`)}: ${money(before.total)}`} Pic={TreatSlice} onClick={() => onGo('agenda')} />
+            <Kpi tone="honey" label="Falta receber" value={money(owing.reduce((a, o) => a + orderBalance(o), 0))} note={`${owing.length} ${owing.length === 1 ? 'encomenda' : 'encomendas'}`} Pic={TreatCoins} onClick={() => onGo('orders')} />
+            <Kpi tone="plain" label="Orçamentos" value={quotes} note={'esperando resposta'} Pic={TreatNote} onClick={() => onGo('orders', QUOTE.id)} />
           </div>
 
           <BestSellers orders={orders} recipes={recipes} clients={clients} menuItems={menu_items} />
@@ -207,7 +207,6 @@ function AskName({ onSave, onSkip }) {
   return (
     <section className="panel shop-ask" aria-labelledby="shop-title">
       <h2 id="shop-title" className="section-title">Qual é o nome da sua confeitaria?</h2>
-      <p className="muted small">É só para o app cumprimentar você. Dá para mudar depois.</p>
       <form onSubmit={save}>
         <label className="field"><span>Nome da confeitaria</span><input value={name} onChange={(e) => setName(e.target.value)} maxLength={SHOP_NAME_MAX} autoComplete="organization" /></label>
         <button className="btn primary" disabled={busy || !name.trim()}>{busy ? 'Guardando…' : 'Guardar'}</button>

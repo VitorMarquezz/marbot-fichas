@@ -50,7 +50,7 @@ export default function PostPhoto({ drive, store, readOnly, agreed, onAgree, onU
     <section className="panel posts-photo">
       <Talk who="lumi" pose={made ? 'done' : 'hello'}>
         <h2 className="display hero">{made ? 'Olha como ficou!' : photo ? 'Que lindo! O que eu faço com ela?' : 'Me mostra uma foto do seu doce?'}</h2>
-        {!photo && <p>Uma foto do celular já serve. O doce inteiro, sem gente e perto da janela dá o melhor resultado.</p>}
+        {!photo && <p>O doce inteiro, sem gente e perto da janela.</p>}
       </Talk>
       {photo && (
         <div className="posts-pair">
@@ -61,9 +61,9 @@ export default function PostPhoto({ drive, store, readOnly, agreed, onAgree, onU
       {made && (
         <>
           {store.demo && <p className="muted small">No exemplo, a foto não é enviada e volta igual.</p>}
-          <p><strong>Compare as duas.</strong> Se a IA mudou o tamanho, a cobertura ou a quantidade, não publique: a cliente vai esperar o doce da foto.</p>
+          <p><strong>Compare as duas.</strong> Se a IA mudou o doce, não publique.</p>
           <div className="inline"><a className="btn primary" href={made.url} download={`forna-post.${made.url.slice(11, 14) === 'png' ? 'png' : 'jpg'}`}>Baixar foto</a></div>
-          <p className="muted small">{saved ? 'Uma cópia foi para a pasta Forná do seu Drive, por 30 dias.' : 'O Forná não guarda esta foto. No iPhone, segure o dedo nela para salvar.'}</p>
+          <p className="muted small">{saved ? 'Uma cópia foi para a pasta Forná do seu Drive, por 30 dias.' : 'Esta foto não fica guardada. No iPhone, segure o dedo nela para salvar.'}</p>
         </>
       )}
       <label className={`btn ${photo ? '' : 'primary'}`}>{photo ? 'Trocar a foto' : 'Escolher foto'}<input className="sr-only" type="file" accept="image/*" onChange={pick} disabled={busy || readOnly} /></label>

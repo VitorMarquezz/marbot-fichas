@@ -26,9 +26,9 @@ export default function DriveCard({ drive, products, readOnly }) {
   return (
     <section className="panel" aria-labelledby="drive-card">
       <h2 className="section-title" id="drive-card">Fotos dos seus doces</h2>
-      {!drive ? <p className="muted small">Conecte o Google para o Forná guardar as suas fotos na pasta Forná do seu Drive.</p> : (
+      {!drive ? <p className="muted small">Conecte o Google para guardar as fotos no seu Drive.</p> : (
         <>
-          <p className="muted small">Ficam na pasta Forná do seu Google Drive e vão para a lixeira depois de {KEEP_DAYS} dias. Envie por aqui: o app não enxerga o que você arrasta direto para o Drive.</p>
+          <p className="muted small">Na pasta Forná do seu Drive, por {KEEP_DAYS} dias. Envie por aqui: o app não vê o que você põe direto no Drive.</p>
           {ending > 0 && <p className="small" role="status">{ending === 1 ? '1 arquivo vai' : `${ending} arquivos vão`} para a lixeira nos próximos 5 dias. Se quiser guardar, baixe no seu Drive.</p>}
           <label className="field"><span>De qual doce são?</span><select value={product} onChange={(e) => setProduct(e.target.value)}><option value="">Sem doce marcado</option>{products.map((p) => <option key={p.name} value={p.name.slice(0, MAX.produto)}>{p.name}</option>)}</select></label>
           <label className="btn">Escolher fotos<input className="sr-only" type="file" accept="image/*" multiple disabled={readOnly} onChange={add} /></label>

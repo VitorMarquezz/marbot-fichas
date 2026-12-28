@@ -51,7 +51,7 @@ function LoginCard({ notice, onEnter, onEntered, onDemo }) {
             <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); try { localStorage.setItem(SEEN, e.target.checked ? '1' : ''); } catch { /* sem memória no aparelho */ } }} />
             <span><strong>Entendi:</strong> o Forná usa o meu Google Drive para guardar a planilha, as fotos e os posts. Preciso ter espaço livre nele. Fotos e posts vão para a lixeira depois de 30 dias.</span>
           </label>
-          <p className="muted small">Use a mesma conta Google de sempre. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
+          <p className="muted small">O Google vai pedir acesso para criar uma planilha e um calendário. O Forná não vê seus outros arquivos.</p>
         </>
       ) : (
         <>

@@ -31,7 +31,7 @@ export default function SetupView({ organizations, units, accounts, categories, 
       <div className="browser-bar">
         <div>
           <h1 className="display browser-title">Ajustes</h1>
-          <p className="muted small">{org.name}. Só mexa aqui se quiser mudar alguma coisa.</p>
+          <p className="muted small">{org.name}</p>
         </div>
         <button className="btn small" onClick={() => openDrawer('setup', {})} disabled={readOnly}>Mudar nome</button>
       </div>
@@ -121,7 +121,7 @@ export function SetupForm({ organizations, onPatch, onClose }) {
   }
   return (
     <FormDrawer title="Seu negócio" onSave={save} onClose={onClose}>
-      <label className="field"><span>Nome do negócio</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus autoComplete="off" maxLength={SHOP_NAME_MAX} /><small>Aparece na saudação da tela Início e na ajuda. O nome do cardápio é mudado na tela Cardápio.</small></label>
+      <label className="field"><span>Nome do negócio</span><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} autoFocus autoComplete="off" maxLength={SHOP_NAME_MAX} /><small>O nome do cardápio muda na tela Cardápio.</small></label>
     </FormDrawer>
   );
 }
@@ -143,7 +143,7 @@ export function AccountForm({ row, onSave, onArchive, onClose }) {
         <label className="field"><span>Quanto tinha</span><input inputMode="decimal" placeholder="0,00" value={f.initial} onChange={set('initial')} /></label>
         <label className="field"><span>Em que dia</span><input type="date" value={f.initial_date} onChange={set('initial_date')} /></label>
       </div>
-      <p className="muted small">Se a conta estava no negativo, use o sinal de menos. Exemplo: -150,00.</p>
+      <p className="muted small">No negativo, use o sinal de menos: -150,00.</p>
     </FormDrawer>
   );
 }
@@ -163,7 +163,7 @@ export function CategoryForm({ row, categories, onSave, onArchive, onClose }) {
       <div className="field">
         <label htmlFor={`${id}g`}>Faz parte de</label>
         <select id={`${id}g`} aria-describedby={`${id}h`} value={f.dre_group} onChange={(e) => setF({ ...f, dre_group: e.target.value })}>{DRE_GROUPS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
-        <small id={`${id}h`}>“Não é venda nem gasto” serve para empréstimo, por exemplo.</small>
+        <small id={`${id}h`}>“Não é venda nem gasto”: empréstimo, por exemplo.</small>
       </div>
     </FormDrawer>
   );

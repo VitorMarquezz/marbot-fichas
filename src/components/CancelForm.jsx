@@ -22,11 +22,11 @@ export default function CancelForm({ row, clients, onPatch, onClose }) {
           <div className="picks" role="radiogroup" aria-label="Devolver o dinheiro">
             {[[true, 'Sim, vou devolver'], [false, 'Não, fica comigo']].map(([v, l]) => <button type="button" key={l} role="radio" aria-checked={giveBack === v} className={giveBack === v ? 'on' : ''} onClick={() => setGiveBack(v)}>{l}</button>)}
           </div>
-          {giveBack === true && <label className="field"><span>Dia da devolução</span><input type="date" value={on} onChange={(e) => setOn(e.target.value)} /><small>Os {money(paid)} vão aparecer como saída no Dinheiro, nesse dia. O app não faz o pagamento: a devolução é com você.</small></label>}
-          {giveBack === false && <p className="muted small">Os {money(paid)} continuam contando como entrada no Dinheiro.</p>}
+          {giveBack === true && <label className="field"><span>Dia da devolução</span><input type="date" value={on} onChange={(e) => setOn(e.target.value)} /><small>O app não faz a devolução: só anota a saída no Dinheiro.</small></label>}
+          {giveBack === false && <p className="muted small">Os {money(paid)} continuam no Dinheiro.</p>}
         </>
       )}
-      <p className="muted small">{quote ? 'O orçamento' : 'A encomenda sai da agenda e das vendas, e'} fica guardad{quote ? 'o' : 'a'} em “Ver canceladas”, no fim da tela Encomendas.</p>
+      <p className="muted small">Fica em “Ver canceladas”, no fim de Encomendas.</p>
     </FormDrawer>
   );
 }
@@ -53,7 +53,7 @@ export function CanceledForm({ row, clients, onPatch, onRemove, onClose }) {
           </div>
         </div>
       )}
-      <p className="muted small">Desfazer leva de volta para {[QUOTE, ...STATUS].find((s) => s.id === to).plural}{refund > 0 ? ' e tira a devolução do Dinheiro' : ''}. Se o cliente quer uma encomenda nova, use “Pedir de novo”.</p>
+      <p className="muted small">Desfazer leva de volta para {[QUOTE, ...STATUS].find((s) => s.id === to).plural}{refund > 0 ? ' e tira a devolução do Dinheiro' : ''}.</p>
     </FormDrawer>
   );
 }

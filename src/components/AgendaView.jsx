@@ -128,7 +128,7 @@ function Prepare({ orders, day }) {
       {list.length === 0 ? <p className="muted small">Nada para preparar {week ? 'nesta semana' : 'neste dia'}.</p> : (
         <>
           <ul>{list.map((p) => <li key={p.name}><strong>{br(p.qty)}</strong> {p.name}</li>)}</ul>
-          <p className="muted small">Soma só as encomendas confirmadas. As prontas e entregues já saíram da conta.</p>
+          <p className="muted small">Só as confirmadas</p>
         </>
       )}
     </section>
@@ -157,7 +157,7 @@ function LimitSettings({ settings, onSave, readOnly }) {
           </select>
         </div>
       )}
-      <small className="muted">{settings.limit_on ? 'É só um aviso: você pode aceitar mais.' : 'Sem limite: a agenda aceita quantas encomendas você quiser.'}</small>
+      <small className="muted">{settings.limit_on ? 'Só avisa: você pode aceitar mais.' : 'Sem limite'}</small>
     </div>
   );
 }

@@ -239,7 +239,7 @@ export default function SheetBrowser({ store, section = 'sheet', openRecipe, onO
       ) : (<>
         {!readOnly && fichas.some(lacksUnitProfit) && (
           <div className="unit-profit-add">
-            <p>Na planilha do Google, algumas receitas ainda não mostram o lucro de 1 unidade.</p>
+            <p>Falta o lucro por unidade em algumas receitas da planilha.</p>
             <button className="btn small" onClick={addUnitProfit} disabled={adding || loading}>{adding ? 'Colocando…' : 'Colocar em todas as receitas'}</button>
           </div>
         )}
@@ -357,10 +357,10 @@ function FichaBody({ f, onCharged, onUpdate, startEditing = false, onEditing, ta
   const sum = unitSummary(t);
   return (
     <div className="ficha-body">
-      {old.length > 0 && <p className="limit-note small">{old.length === 1 ? 'Um preço desta receita pode ter mudado' : 'Alguns preços desta receita podem ter mudado'}: {old.join(', ')}. Confira em Ingredientes.</p>}
+      {old.length > 0 && <p className="limit-note small">Preço sem conferir há mais de {OLD_AFTER} dias: {old.join(', ')}</p>}
       {waiting.length > 0 && (
         <div className="callout info price-check" role="status">
-          <p><strong>Esta receita não está com os preços de agora.</strong> {waiting.map((w) => `${w.name}: ${money(w.was)} → ${money(w.now)}`).join('; ')}.</p>
+          <p><strong>Preços desatualizados.</strong> {waiting.map((w) => `${w.name}: ${money(w.was)} → ${money(w.now)}`).join('; ')}.</p>
           {!readOnly && <button className="btn small primary" onClick={doUpdate} disabled={busy}>{busy ? 'Atualizando…' : 'Atualizar receita'}</button>}
         </div>
       )}
@@ -374,7 +374,7 @@ function FichaBody({ f, onCharged, onUpdate, startEditing = false, onEditing, ta
             <button key={n} role="radio" aria-checked={times === n} aria-label={spoken} className={times === n ? 'on' : ''} onClick={() => setTimes(n)}>{label}</button>
           ))}
         </div>
-        {times !== 1 && <p className="muted small" role="status">Conta só para olhar: a planilha não muda. As observações e o modo de preparo continuam com as medidas de 1 receita, e o tempo de forno pode ser outro.</p>}
+        {times !== 1 && <p className="muted small" role="status">A planilha não muda. O modo de preparo continua para 1 receita.</p>}
       </div>
       <div className="ficha-ings">
           <table className="mini-table">
@@ -471,7 +471,7 @@ function FichaSum({ t, times }) {
           <div className="total"><dt>Venda da receita</dt><dd>{shown(x(t.recipePrice))}</dd></div>
           {u.cardFee != null && <div><dt>Taxa do cartão</dt><dd>{money(x(t.card))}</dd></div>}
         </dl>
-        <p className="muted small">Lucro estimado da venda direta: seu tempo só conta se estiver no custo fixo; impostos e entrega não entram.</p>
+        <p className="muted small">Sem imposto nem entrega. Seu tempo só conta se estiver no custo fixo.</p>
       </details>
     </div>
   );
@@ -587,8 +587,8 @@ function IngredientsView({ store, catalog, query, client, reload, onError, readO
       {toCheck.length > 0 && (
         <div className="callout info price-check">
           <p>
-            {old.length > 0 && <><strong>{old.length === 1 ? '1 preço está' : `${old.length} preços estão`} há mais de {OLD_AFTER} dias sem conferir.</strong> Se mudou no mercado, o custo das receitas está errado. </>}
-            {unknown.length > 0 && <>O app não sabe de quando {unknown.length === 1 ? 'é 1 preço' : `são ${unknown.length} preços`}.</>}
+            {old.length > 0 && <><strong>{old.length === 1 ? '1 preço está' : `${old.length} preços estão`} há mais de {OLD_AFTER} dias sem conferir.</strong> </>}
+            {unknown.length > 0 && <>{unknown.length === 1 ? '1 preço' : `${unknown.length} preços`} sem data.</>}
           </p>
           <span className="inline">
             <button className="btn small" onClick={() => setOnlyOld(!onlyOld)}>{onlyOld ? 'Ver a lista toda' : 'Ver quais'}</button>
@@ -605,24 +605,19 @@ function IngredientsView({ store, catalog, query, client, reload, onError, readO
             </div>
             {mode === 'manual' && !readOnly && <button className="btn small" onClick={updateAll} disabled={busy}>{busy ? 'Atualizando…' : 'Atualizar todas agora'}</button>}
           </div>
-          <p className="muted small" role="status">{mode === 'manual' ? (updated ? 'Pronto, todas as receitas estão com os preços de agora.' : 'Cada receita guarda o preço antigo e mostra um botão “Atualizar”.') : 'O custo das receitas muda junto com o preço.'}</p>
+          {mode === 'manual' && updated && <p className="muted small" role="status">Pronto, todas atualizadas.</p>}
         </section>
-      )}
-      {store && !readOnly && (
-        <div className="callout info price-check">
-          <p><strong>Fez compras?</strong> Mande a foto da notinha: o que veio entra no estoque, e os preços podem ser atualizados aqui.</p>
-          <button className="btn small primary" onClick={readReceiptNow} disabled={busy}>Ler notinha</button>
-        </div>
       )}
       {note && <ReceiptChat store={store} stock={note} items={kitchenItems(catalog)} reload={loadStock} onClose={() => setNote(null)}
         onPrices={async (list) => { await client.saveReceiptPrices(list); await reload(); }} />}
       {fromReceipt.length > 0 && (
         <div className="callout info price-check">
-          <p><strong>{fromReceipt.length === 1 ? '1 preço veio diferente' : `${fromReceipt.length} preços vieram diferentes`} na última notinha.</strong> Sua lista não mudou. Troque um por um, na lista abaixo, ou de uma vez.</p>
+          <p><strong>{fromReceipt.length === 1 ? '1 preço veio diferente' : `${fromReceipt.length} preços vieram diferentes`} na última notinha</strong></p>
           {!readOnly && fromReceipt.some((i) => !receiptDiff(i).odd) && <button className="btn small primary" disabled={busy} onClick={() => applyReceipt(fromReceipt.filter((i) => !receiptDiff(i).odd))}>{busy ? 'Atualizando…' : 'Atualizar todos'}</button>}
         </div>
       )}
       <div className="ing-toolbar">
+        {store && !readOnly && <button className="btn small primary ing-receipt" onClick={readReceiptNow} disabled={busy}>Ler notinha</button>}
         <span className="muted small">Ordem:</span>
         <div className="segmented mini" role="radiogroup" aria-label="Ordem da lista">
           <button role="radio" aria-checked={order === 'added'} className={order === 'added' ? 'on' : ''} onClick={() => pickOrder('added')}>Ordem de adição</button>

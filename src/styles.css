@@ -628,6 +628,7 @@ textarea {
 .param-head { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .param-value .tag { font-family: var(--ui); vertical-align: middle; }
 .help-btn { width: 28px; height: 28px; flex: none; border-radius: 50%; border: 1.5px solid var(--brand); background: #fff; color: var(--brand); font-weight: 700; cursor: pointer; }
+.help-tip p { margin: 6px 0 0; padding-right: 12px; }
 .help-btn[aria-expanded="true"] { background: var(--brand); color: #fff; }
 .help-box { position: relative; justify-self: stretch; display: grid; gap: 8px; justify-items: start; padding: 12px 44px 12px 12px; border-radius: var(--r-md); background: var(--brand-soft); }
 .help-close { position: absolute; top: 6px; right: 6px; }

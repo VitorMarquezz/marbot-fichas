@@ -3,9 +3,9 @@ import { whatsappLink } from './crm.js';
 
 export const ROLES = [
   ['dono', 'Dono', 'Vê e muda tudo, e cuida da equipe.'],
-  ['gerente', 'Gerente', 'Vê e muda clientes, encomendas, cardápio, estoque e dinheiro. Só não muda a equipe.'],
-  ['financeiro', 'Financeiro', 'O mesmo que gerente. Serve para quem cuida das contas.'],
-  ['operador', 'Produção', 'Vê o que precisa ficar pronto e para quando, os clientes e o estoque. Não vê preços nem dinheiro.'],
+  ['gerente', 'Gerente', 'Vê e muda tudo, menos a equipe.'],
+  ['financeiro', 'Financeiro', 'O mesmo que gerente.'],
+  ['operador', 'Produção', 'Vê encomendas, clientes e estoque. Não vê preços nem dinheiro.'],
 ];
 export const roleName = (id) => ROLES.find(([k]) => k === id)?.[1] || id;
 export const isOperator = (team) => team?.role === 'operador';

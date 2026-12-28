@@ -22,11 +22,9 @@ export default function MoneyCake({ items, months, month, tips, onPick }) {
   return (
     <section className="panel cake" aria-labelledby="cake-title">
       <h2 className="section-title" id="cake-title">O bolo de {longMonth(month)}</h2>
-      {!cake ? <p className="chart-help">Nada entrou nem saiu neste mês. Toque em outro mês para ver o bolo dele.</p> : (
+      {!cake ? <p className="chart-help">Nada entrou nem saiu neste mês.</p> : (
         <>
-          <p className="chart-help">{cake.left < 0
-            ? <>O bolo é tudo o que você gastou: {brl(cake.spent)}. O dinheiro que entrou só alcança até a <strong>linha tracejada</strong>.</>
-            : <>O bolo inteiro é o que entrou: {brl(cake.income)}. Cada camada é um gasto{cake.left > 0 && <>, e a <strong>cobertura é o que sobrou</strong> para você</>}.</>}</p>
+          <p className="cake-total">{cake.left < 0 ? 'Saiu' : 'Entrou'} <strong>{brl(cake.left < 0 ? cake.spent : cake.income)}</strong></p>
           <Cake cake={cake} ranking={ranking} />
         </>
       )}
@@ -55,6 +53,7 @@ function Cake({ cake, ranking }) {
           <ellipse cx="100" cy={TOP} rx="90" ry={RY} style={{ fill: layers[0].color }} /><ellipse cx="100" cy={TOP} rx="90" ry={RY} className="cake-shine" />
           {lineY != null && <path d={`M10 ${lineY}A90 ${RY} 0 0 0 190 ${lineY}`} className="cake-line" />}
         </svg>
+        {lineY != null && <span className="cake-tag" style={{ top: lineY + RY }}>Entrou {brl(cake.income)}</span>}
         {cake.left > 0 && <svg className="cake-cherry" viewBox="0 0 30 40" style={{ top: TOP - 34 }}><path d="M15 20C14 10 18 5 25 3" /><circle cx="15" cy="27" r="9" /><circle cx="12" cy="24" r="2.4" className="glow" /></svg>}
       </div>
       <svg className="cake-lines" viewBox={`0 0 20 ${height}`} preserveAspectRatio="none" style={{ height }} aria-hidden="true">
@@ -67,7 +66,7 @@ function Cake({ cake, ranking }) {
           </li>
         ))}
       </ul>
-      {cake.left < 0 && <p className="cake-short"><strong>Faltaram {brl(-cake.left)}</strong> para o que entrou ({brl(cake.income)}) pagar tudo.</p>}
+      {cake.left < 0 && <p className="cake-short"><strong>▼ Faltaram {brl(-cake.left)}</strong></p>}
     </div>
   );
 }
@@ -80,7 +79,7 @@ function Months({ months, current, onPick }) {
   const word = (m) => `${m.left < 0 ? 'faltou' : 'sobrou'} ${brl(Math.abs(m.left))}`;
   return (
     <div className="cake-months">
-      <h3>Compare com os outros meses</h3>
+      <h3>Outros meses</h3>
       <div className="cake-key" aria-hidden="true"><span className="spent">Gastos</span><span className="kept">Sobrou</span>{months.some((m) => m.left < 0) && <span className="short">Faltou</span>}</div>
       <div className="cake-row">
         {months.map((m) => (
@@ -96,7 +95,6 @@ function Months({ months, current, onPick }) {
           </button>
         ))}
       </div>
-      {months.some((m) => m.count > 0 && !m.hasBank) && <p className="chart-help">"Sem extrato" quer dizer que o banco daquele mês não foi trazido: ali só entram suas anotações e as encomendas.</p>}
     </div>
   );
 }

@@ -22,22 +22,15 @@ export const QUESTIONS = [
 
 /** Atalhos possíveis: todos abrem telas que já existem. `view` é a tela; sem ela, abre o formulário de orçamento. */
 export const SHORTCUTS = {
-  quote: { title: 'Fazer um orçamento', text: 'Anote o que o cliente pediu. Quando ele aprovar, vira encomenda.' },
-  orders: { view: 'orders', title: 'Ver as encomendas', text: 'Veja a etapa de cada uma e o que falta receber.' },
-  agenda: { view: 'agenda', title: 'Ver a agenda', text: 'Veja o que preparar no dia e na semana.' },
-  clients: { view: 'clients', title: 'Ver os clientes', text: 'Veja o que cada um já pediu e chame de novo.' },
-  menu: { view: 'menu', title: 'Mostrar o cardápio', text: 'Mande um link com fotos e preços para os clientes.' },
-  recipe: { view: 'new', title: 'Calcular uma receita', text: 'Descubra quanto custa fazer e por quanto vender.' },
-  sheet: { view: 'sheet', title: 'Ver as receitas', text: 'Confira as quantidades e o preparo de cada uma.' },
-  costs: { view: 'params', title: 'Acertar os gastos do mês', text: '' },
-  finance: { view: 'finance', title: 'Ver o dinheiro', text: 'Veja o que entrou, o que saiu e o que sobrou no mês.' },
-};
-
-const COSTS_TEXT = {
-  home: 'Conte só a parte da luz, da água e do gás de casa que é da confeitaria.',
-  shop: 'Inclua o aluguel, a luz e a água da loja no preço dos doces.',
-  shared: 'Inclua o que você paga pela cozinha no preço dos doces.',
-  other: 'Inclua o aluguel, a luz e o gás no preço dos doces.',
+  quote: { title: 'Fazer um orçamento' },
+  orders: { view: 'orders', title: 'Ver as encomendas' },
+  agenda: { view: 'agenda', title: 'Ver a agenda' },
+  clients: { view: 'clients', title: 'Ver os clientes' },
+  menu: { view: 'menu', title: 'Mostrar o cardápio' },
+  recipe: { view: 'new', title: 'Calcular uma receita' },
+  sheet: { view: 'sheet', title: 'Ver as receitas' },
+  costs: { view: 'params', title: 'Acertar os gastos do mês' },
+  finance: { view: 'finance', title: 'Ver o dinheiro' },
 };
 
 const BY_HARD = { orders: ['orders', 'agenda'], prices: ['recipe', 'costs'], money: ['finance', 'orders'], clients: ['menu', 'clients'], production: ['agenda', 'sheet'] };
@@ -67,7 +60,7 @@ export function firstScreen({ account, demo, offline, answers }) {
  * Atalhos da tela Início, do mais para o menos importante. Cada resposta dada muda pelo menos um.
  * @param {{place:string, sells:string, hard:string}|null} answers
  * @param {boolean} hasOrders sem nenhuma encomenda, a tela já mostra "Comece pelo seu primeiro orçamento"
- * @returns {{ shortcuts:{id:string, view?:string, title:string, text:string}[], beforeFirstQuote:boolean }}
+ * @returns {{ shortcuts:{id:string, view?:string, title:string}[], beforeFirstQuote:boolean }}
  */
 export function homePlan(answers, hasOrders) {
   const { place, sells, hard } = answers || SKIPPED;
@@ -76,7 +69,7 @@ export function homePlan(answers, hasOrders) {
     .filter((id) => id && (hasOrders || id !== 'quote'))
     .slice(0, MAX);
   return {
-    shortcuts: ids.map((id) => ({ id, ...SHORTCUTS[id], ...(id === 'costs' && { text: COSTS_TEXT[place || 'other'] }) })),
+    shortcuts: ids.map((id) => ({ id, ...SHORTCUTS[id] })),
     // quem vende por encomenda, ou se perde nelas, começa pelo orçamento; os outros, pelos atalhos
     beforeFirstQuote: hard ? hard !== 'orders' : sells === 'ready',
   };
@@ -85,9 +78,9 @@ export function homePlan(answers, hasOrders) {
 /** Os primeiros passos de quem está começando, na ordem em que um ajuda o outro. */
 export function firstSteps({ sheetReady, ingredients = 0, recipes = 0, stock = 0 }) {
   return [
-    { id: 'sheet', title: 'Criar a planilha', text: 'É onde ficam suas receitas e preços, no seu Google Drive.', button: 'Criar minha planilha', done: !!sheetReady },
-    { id: 'ingredients', title: 'Cadastrar os ingredientes', text: 'Nome, tamanho do pacote e quanto você paga.', button: 'Cadastrar ingredientes', done: ingredients > 0 },
-    { id: 'new', title: 'Fazer a primeira receita', text: 'Cole, anexe um arquivo ou foto, ou preencha à mão. O app calcula o preço.', button: 'Fazer uma receita', done: recipes > 0 },
-    { id: 'shopping', title: 'Contar o estoque', text: 'Diga o que você tem em casa. A lista de compras se monta sozinha.', button: 'Contar o estoque', done: stock > 0 },
+    { id: 'sheet', title: 'Criar a planilha', button: 'Criar minha planilha', done: !!sheetReady },
+    { id: 'ingredients', title: 'Cadastrar os ingredientes', button: 'Cadastrar ingredientes', done: ingredients > 0 },
+    { id: 'new', title: 'Fazer a primeira receita', button: 'Fazer uma receita', done: recipes > 0 },
+    { id: 'shopping', title: 'Contar o estoque', button: 'Contar o estoque', done: stock > 0 },
   ];
 }

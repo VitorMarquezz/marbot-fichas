@@ -5,6 +5,7 @@ import { norm } from '../lib/match.js';
 import { toNum } from '../lib/number.js';
 import { byStore, unitPrice } from '../lib/priceAge.js';
 import { costTrend, health, lowProfit, score } from '../lib/recipeHealth.js';
+import HelpTip from './HelpTip.jsx';
 import { recipePdf } from '../lib/pdf.js';
 
 const short = (iso) => dateBr(iso).slice(0, 5);
@@ -45,7 +46,7 @@ export default function RecipeHealth({ f, catalog, unitOf, onCharged, readOnly }
         {s && (
           <div className="health-score">
             <ScoreTag s={s} />
-            <p><strong>{s.label}</strong><small className="muted">Nota de 0 a 100: {s.profit} de 70 pela margem e {s.ingredients} de 30 pelo peso dos ingredientes no preço.</small></p>
+            <HelpTip about="a nota" head={<strong>{s.label}</strong>}>Nota de 0 a 100: {s.profit} de 70 pela margem e {s.ingredients} de 30 pelo peso dos ingredientes no preço.</HelpTip>
           </div>
         )}
         <form className="health-price field" onSubmit={save} noValidate>
@@ -56,11 +57,11 @@ export default function RecipeHealth({ f, catalog, unitOf, onCharged, readOnly }
           </div>
         </form>
       </div>
-      {h?.low && <p className="callout bad" role="status"><span>{h.loss ? <>Cobrando {money(h.price)}, você tem <strong>prejuízo de {money(-h.profit)}</strong> em cada um.</> : <>Cobrando {money(h.price)}, sobra <strong>{pctFmt(h.margin)}</strong> em cada um, menos que a sua margem de {pctFmt(h.goal)}.</>}</span></p>}
-      {h?.own && !h.low && <p className="small">Cobrando {money(h.price)}, sobram {money(h.profit)} em cada um ({pctFmt(h.margin)}).</p>}
+      {h?.low && <p className="callout bad" role="status"><span>{h.loss ? <strong>Prejuízo de {money(-h.profit)} em cada um</strong> : <>Sobra <strong>{pctFmt(h.margin)}</strong> em cada um. Sua margem é {pctFmt(h.goal)}.</>}</span></p>}
+      {h?.own && !h.low && <p className="small">Sobram <strong>{money(h.profit)}</strong> em cada um ({pctFmt(h.margin)})</p>}
       {trend && (
         <div className="health-trend">
-          <p className="small"><strong>Como o custo mudou.</strong> Ingredientes e embalagem de 1 unidade {Math.abs(trend.change) < 0.005 ? 'voltaram ao mesmo valor' : <>{trend.change > 0 ? 'subiram' : 'caíram'} <b className={trend.change > 0 ? 'up' : 'down'}>{pctFmt(Math.abs(trend.change))}</b> desde {short(trend.points[0].date)}, puxados por {trend.top}</>}.</p>
+          <p className="small"><strong>Como o custo mudou</strong> {Math.abs(trend.change) >= 0.005 && <><b className={trend.change > 0 ? 'up' : 'down'}>{trend.change > 0 ? '▲ subiu' : '▼ caiu'} {pctFmt(Math.abs(trend.change))}</b> · {trend.top}</>}</p>
           <ol>{trend.points.map((p) => <li key={p.date}><span>{money(p.cost)}</span><i style={{ height: `${Math.max(8, (p.cost / top) * 56)}px` }} aria-hidden="true" /><small>{short(p.date)}</small></li>)}</ol>
         </div>
       )}
@@ -112,8 +113,8 @@ export function CompareRecipes({ list, onOpen }) {
           </tbody>
         </table>
       </div>
-      {rows.length > ready.length && <p className="muted small">Ficaram de fora, por falta de preço ou rendimento: {rows.filter((x) => !(x.h && x.s)).map((x) => x.f.name).join(', ')}.</p>}
-      <p className="muted small">Custo, preço e lucro são de 1 unidade. A nota é uma régua do Forná para comparar as suas receitas.</p>
+      {rows.length > ready.length && <p className="muted small">Sem preço ou rendimento: {rows.filter((x) => !(x.h && x.s)).map((x) => x.f.name).join(', ')}.</p>}
+      <p className="muted small">Valores de 1 unidade.</p>
     </section>
   );
 }

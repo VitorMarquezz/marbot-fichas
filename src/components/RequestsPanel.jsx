@@ -52,7 +52,7 @@ export default function RequestsPanel({ order_requests, orders, readOnly, onAcce
               return (
                 <article className="order-card request untold" key={o.id}>
                   <header><strong>{c?.name || 'Cliente'}</strong><span className="pill s-confirmada">Paga e confirmada</span></header>
-                  <p className="small">{link ? 'A mensagem já vai escrita. É só tocar em enviar.' : 'Falta um WhatsApp válido no cadastro. Avise de outro jeito.'} No link do pedido, a confirmação já aparece sozinha.</p>
+                  <p className="small">{link ? 'A mensagem já vai escrita.' : 'Falta um WhatsApp válido no cadastro. Avise de outro jeito.'}</p>
                   <div className="inline">
                     {link && !readOnly && <a className="btn small primary" href={link} target="_blank" rel="noreferrer" onClick={() => later(o.id)}>Avisar no WhatsApp</a>}
                     <button className="btn small" disabled={readOnly} onClick={() => onTold(o.id)}>Já avisei</button>
@@ -73,7 +73,7 @@ export default function RequestsPanel({ order_requests, orders, readOnly, onAcce
               return (
                 <article className="order-card request untold" key={r.id}>
                   <header><strong>{r.name}</strong><span className={`pill ${no ? 's-cancelada' : 's-confirmada'}`}>{no ? 'Pedido recusado' : 'Pedido aceito'}</span></header>
-                  <p className="small">{link ? 'A mensagem já vai escrita. Envie no WhatsApp e depois toque em “Já avisei”.' : `O WhatsApp ${r.whatsapp} não abriu. Avise de outro jeito e toque em “Já avisei”.`} {r.name} também vê a resposta no link do pedido.</p>
+                  <p className="small">{link ? 'Envie no WhatsApp e depois toque em “Já avisei”.' : `O WhatsApp ${r.whatsapp} não abriu. Avise de outro jeito e toque em “Já avisei”.`}</p>
                   <div className="inline">
                     {link && <a className="btn small primary" href={link} target="_blank" rel="noreferrer">{no ? 'Avisar que não vou atender' : 'Avisar que aceitei'}</a>}
                     <button className="btn small" disabled={readOnly} onClick={() => onAnswer(r.id, { ...(!no && { status: 'aceito' }), told_at: new Date().toISOString() })}>Já avisei</button>

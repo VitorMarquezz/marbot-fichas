@@ -118,7 +118,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         <span className="unit-in pre"><span>R$</span><input autoFocus inputMode="decimal" placeholder="0,00" value={pricing.value} autoComplete="off"
           onChange={(e) => setPricing({ ...pricing, value: e.target.value })}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); if (!busy) run(() => answerPrice(true)); } }} /></span>
-        {!quote && <small>Para virar encomenda, o preço precisa estar combinado. Se for brinde, escreva 0.</small>}
+        {!quote && <small>Se for brinde, escreva 0.</small>}
       </label>
       <div className="inline">
         <button type="button" className="btn small text" disabled={busy} onClick={() => setPricing(null)}>Voltar</button>
@@ -130,10 +130,10 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
 
   return (
     <FormDrawer title={row.approved ? 'Orçamento aprovado' : isNew ? 'Novo orçamento' : `Editar ${canQuote ? 'orçamento' : 'encomenda'}`} saveText={quote ? 'Salvar orçamento' : canQuote || row.approved ? 'Confirmar encomenda' : undefined} closeText="Voltar" onSave={() => save()} dirty={changed || !!phone.trim() || !!blob} question={pricing && askPrice} onClose={onClose} onRemove={isNew ? null : () => onRemove('orders', f.id)} removeText={`${paid > 0 ? `Excluir tira do Dinheiro os ${money(paid)} que o cliente pagou. Se ele desistiu, use “Cancelar encomenda”.` : quote ? 'Excluir este orçamento?' : 'Excluir esta encomenda?'}${'deleted_at' in row ? ' Dá para recuperar depois, em Meus dados.' : ''}`}>
-      {away && <p className="limit-note small">Sem internet, o orçamento fica guardado neste aparelho e vai para a sua conta quando a conexão voltar. A foto e a aprovação ficam para depois.</p>}
-      {row.approved && <p className="limit-note small">Confira a data e os produtos. Se o cliente já pagou o sinal, anote aqui embaixo.</p>}
-      {row.request && <p className="limit-note small">Este pedido veio do seu cardápio. Confira os produtos, os preços e a taxa de entrega. Ao salvar, ele vira um orçamento, e você manda pelo WhatsApp.</p>}
-      {row.repeated && <p className="limit-note small">Copiei os produtos da encomenda anterior para um orçamento novo. Escolha a data nova e confira os preços. O sinal e o pagamento começam do zero.</p>}
+      {away && <p className="limit-note small">Sem internet: fica neste aparelho e vai para a sua conta quando a conexão voltar.</p>}
+      {row.approved && <p className="limit-note small">Confira a data e os produtos. Já recebeu o sinal? Anote abaixo.</p>}
+      {row.request && <p className="limit-note small">Pedido do cardápio. Confira os preços e a taxa de entrega.</p>}
+      {row.repeated && <p className="limit-note small">Produtos copiados. Escolha a data e confira os preços.</p>}
       <div className="field">
         <span>Cliente</span>
         <Combo aria-label="Cliente" placeholder="Nome do cliente" value={who} options={clients.map(label).sort((a, b) => a.localeCompare(b, 'pt-BR'))} onChange={setWho} />
@@ -142,7 +142,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         <label className="field">
           <span>WhatsApp do cliente novo</span>
           <input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Opcional" />
-          <small>“{who.trim()}” ainda não está cadastrado e entra nos clientes ao salvar.</small>
+          <small>Cliente novo: entra em Clientes ao salvar.</small>
         </label>
       )}
       {client?.allergies && <p className="allergy small"><strong>Alergias:</strong> {client.allergies}</p>}
@@ -151,7 +151,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         <label className="field"><span>Para quando é?</span><input type="date" value={f.due_date} onChange={set('due_date')} /></label>
         <label className="field"><span>Horário</span><input type="time" value={f.due_time} onChange={set('due_time')} /></label>
       </div>
-      {f.due_date && load.over && !quote && <p className="limit-note small">Com esta encomenda, {dateBr(f.due_date)} passa do seu limite: {br(load.used)} de {load.limit} {settings.limit_kind}. Você pode salvar mesmo assim.</p>}
+      {f.due_date && load.over && !quote && <p className="limit-note small">Com esta encomenda, {dateBr(f.due_date)} passa do seu limite: {br(load.used)} de {load.limit} {settings.limit_kind}.</p>}
 
       {agenda?.on && (
         <label className="field">
@@ -160,7 +160,6 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
             <option value="">Sem lembrete</option>
             {reminderOptions(f.due_time).map(([minutes, l]) => <option key={minutes} value={minutes}>{l}</option>)}
           </select>
-          <small>O aviso chega no celular que tem o Google Agenda com a sua conta.</small>
         </label>
       )}
 
@@ -173,7 +172,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
             <label><small aria-hidden="true">Qtd.</small><input aria-label="Quantidade" inputMode="decimal" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} /></label>
             <label><small aria-hidden="true">Preço un.</small><input aria-label="Preço por unidade" inputMode="decimal" placeholder="0,00" value={it.price} onChange={(e) => setItem(i, { price: e.target.value, from: '' })} /></label>
             <button type="button" className="icon-btn trash" aria-label="Remover produto" onClick={() => { skipped.current.clear(); patch({ items: f.items.length > 1 ? f.items.filter((_, j) => j !== i) : [LINE] }); }}><IconTrash width={15} height={15} /></button>
-            {it.from && <small className="item-from">{it.from}. Mude se combinou outro.</small>}
+            {it.from && <small className="item-from">{it.from}</small>}
             {it.name.trim() && <ItemRecipe product={it.name.trim()} link={linkOf(it)} recipes={recipes} onChange={(recipe) => setItem(i, { recipe })} />}
           </div>
         ))}
@@ -198,7 +197,7 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
           <div className="segmented" role="radiogroup" aria-label="O cliente já aprovou?">
             {[[QUOTE.id, 'Ainda não'], ['confirmada', 'Sim, aprovou']].map(([id, l]) => <button type="button" key={id} role="radio" aria-checked={f.status === id} className={f.status === id ? 'on' : ''} onClick={() => patch({ status: id })}>{l}</button>)}
           </div>
-          <small>{quote ? 'Fica em Orçamentos, esperando a resposta. Não conta como venda.' : 'Vira encomenda: entra na agenda e nas vendas. Se já recebeu o sinal, anote abaixo.'}</small>
+          <small>{quote ? 'Fica em Orçamentos e não conta como venda.' : 'Entra na agenda e nas vendas.'}</small>
         </div>
       )}
       {!quote && <div className="grid-2">

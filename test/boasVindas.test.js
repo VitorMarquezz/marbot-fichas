@@ -43,14 +43,6 @@ test('atalhos: cada resposta leva para a área que combina com ela', () => {
   assert.deepEqual(ids({ place: 'home', sells: 'both', hard: 'money' }), ['finance', 'quote', 'menu', 'costs']);
 });
 
-test('atalhos: onde trabalha muda o texto dos gastos', () => {
-  const text = (place) => homePlan({ ...SKIPPED, place }, true).shortcuts[0].text;
-  assert.match(text('home'), /casa/);
-  assert.match(text('shop'), /loja/);
-  assert.match(text('shared'), /cozinha/);
-  assert.equal(new Set(['home', 'shop', 'shared', 'other'].map(text)).size, 4);
-});
-
 test('atalhos: em qualquer combinação, toda resposta aparece, sem repetir e sem passar de 4', () => {
   for (const a of all) {
     const list = ids(a);
@@ -59,7 +51,7 @@ test('atalhos: em qualquer combinação, toda resposta aparece, sem repetir e se
     if (a.hard) assert.equal(list[0], ids({ ...SKIPPED, hard: a.hard })[0], about);
     if (a.sells) for (const id of ids({ ...SKIPPED, sells: a.sells })) assert.ok(list.includes(id), about);
     if (a.place) assert.ok(list.includes('costs'), about);
-    assert.ok(homePlan(a, true).shortcuts.every((s) => s.title && s.text), about);
+    assert.ok(homePlan(a, true).shortcuts.every((s) => s.title), about);
   }
   assert.deepEqual(ids(SKIPPED), []);
   assert.deepEqual(ids(null), []);

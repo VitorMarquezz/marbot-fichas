@@ -1,7 +1,6 @@
 // O que mais vende, o que mais traz dinheiro e o que mais deixa lucro: cruza encomendas e receitas (sem tela e sem banco).
 // Regra: só fatos. Produto sem receita ligada fica sem lucro, em vez de ganhar um custo chutado.
 import { addDays, findRecipe, isLive, isUnpriced, isoDate, parseDate, shiftMonth, suggestRecipe } from './crm.js';
-import { qtyFmt } from './costs.js';
 import { norm } from './match.js';
 import { toNum } from './number.js';
 
@@ -61,6 +60,9 @@ export function productMix(orders, { recipes = [], all = orders } = {}) {
     .map((p) => ({ ...p, qty: r2(p.qty), total: r2(p.total), each: r2(p.total / p.qty), profit: p.profit == null ? null : r2(p.profit) }))
     .sort((a, b) => b.total - a.total || b.qty - a.qty);
 }
+
+/** Nome para a tela, sem o recado de rendimento: "Massa choux (rende cerca de 24 unidades)" vira "Massa choux". O tamanho, como "Bolo (Pequeno)", fica. */
+export const shortName = (name) => name.replace(/\s*\((?:rende|rendimento|faz|dá|cerca|aprox)[^)]*\)\s*$/i, '') || name;
 
 const byKey = (metric) => (a, b) => b[metric] - a[metric] || b.total - a.total;
 
@@ -139,35 +141,4 @@ export function openPie(mix, path, { orders = [], clients = [], menuItems = [] }
     list = pickForChart(inside, 4, inside[0]?.buyer ? 'clientes' : 'produtos');
   }
   return { list, trail };
-}
-
-const PAIR_MIN = 3;
-/** Os dois produtos que mais saem na mesma encomenda. Só vale com 3 encomendas ou mais e na metade das vendas do menos pedido. */
-export function bestPair(orders) {
-  const count = new Map();
-  const single = new Map();
-  for (const o of orders.filter(isLive)) {
-    const names = new Map((o.items || []).filter((i) => norm(i.name)).map((i) => [norm(i.name), i.name.trim()]));
-    const keys = [...names.keys()].sort();
-    keys.forEach((k, a) => {
-      single.set(k, (single.get(k) || 0) + 1);
-      keys.slice(a + 1).forEach((j) => { const id = `${k}|${j}`; const p = count.get(id) || { keys: [k, j], names: [names.get(k), names.get(j)], times: 0 }; p.times++; count.set(id, p); });
-    });
-  }
-  return [...count.values()].filter((p) => p.times >= PAIR_MIN && p.times >= Math.min(...p.keys.map((k) => single.get(k))) / 2)
-    .sort((a, b) => b.times - a.times)[0] || null;
-}
-
-/** Até duas frases do cruzamento, da mais importante para a menos. Cada uma: { text, tone: 'info' | 'bad' }. */
-export function mixTips(mix, orders) {
-  if (!mix.length) return [];
-  const tips = [];
-  const loss = mix.filter((p) => p.profit < 0).sort((a, b) => a.profit - b.profit)[0];
-  if (loss) tips.push({ tone: 'bad', text: `${loss.name} custa mais para fazer do que você cobra. Vale rever o preço.` });
-  const { qty, total } = champions(mix);
-  const times = Math.round(total.each / qty.each);
-  if (qty.key !== total.key && times >= 2) tips.push({ tone: 'info', text: `Vender 1 ${total.name} traz mais ou menos o mesmo dinheiro que vender ${qtyFmt(times)} de ${qty.name}.` });
-  const pair = bestPair(orders);
-  if (pair) tips.push({ tone: 'info', text: `${pair.names.join(' e ')} saíram juntos em ${pair.times} encomendas. Pode virar um kit.` });
-  return tips.slice(0, 2);
 }

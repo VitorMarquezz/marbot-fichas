@@ -33,7 +33,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPa
       <section className="panel menu-start">
         <IconCake width={40} height={40} />
         <h1 className="display browser-title">Mostre seus produtos com um link</h1>
-        <p>Coloque fotos e preços uma vez só e mande o link para as clientes. Elas olham e fazem a encomenda pelo WhatsApp.</p>
+        <p>Um link com fotos e preços para mandar às clientes.</p>
         <button className="btn primary" onClick={() => openDrawer('menu', {})} disabled={readOnly}>Montar meu cardápio</button>
       </section>
     );
@@ -75,7 +75,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPa
       <section className="panel menu-status">
         <div className="menu-status-text">
           <span className={`status ${menu.published ? 'ok' : ''}`}>{menu.published ? 'No ar' : 'Fora do ar'}</span>
-          <p>{menu.published ? 'Quem tem o link vê o cardápio. O que você mudar aqui aparece lá.' : shown ? 'Só você está vendo. Quando estiver pronto, coloque no ar para mandar o link.' : 'Coloque pelo menos um produto para poder mostrar.'}</p>
+          <p>{menu.published ? 'Quem tem o link vê o cardápio.' : shown ? 'Só você está vendo.' : 'Falta colocar um produto.'}</p>
         </div>
         {menu.published && link && <input className="menu-link" aria-label="Link do cardápio" readOnly value={link} onFocus={(e) => e.target.select()} />}
         {menu.published && !link && <p className="muted small">{store.demo ? 'Nos dados de exemplo não há link. Veja em “Ver como a cliente vê”.' : 'Para copiar o link, abra o Forná pelo site.'}</p>}
@@ -100,7 +100,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPa
           <IconBag width={30} height={30} />
           <div>
             <h2 className="section-title" id="menu-orders-title">{menu.take_orders ? 'Você recebe pedidos pelo link' : 'Receba pedidos pelo link'}</h2>
-            <p>{menu.take_orders ? <>A cliente monta o pedido no cardápio, {menu.min_days > 0 ? <>com pelo menos {menu.min_days} {menu.min_days === 1 ? 'dia' : 'dias'} de antecedência</> : 'até para o mesmo dia'}. Em cada produto dá para escolher outro prazo. O pedido chega em <strong>Encomendas</strong> e no sino, e só vale depois que você aceitar.{!menu.published && ' Falta colocar o cardápio no ar.'}</> : 'A cliente escolhe os produtos, o dia e a entrega no próprio cardápio, e o pedido chega pronto para você aceitar ou recusar. Hoje, o botão “Fazer encomenda” só abre o seu WhatsApp.'}</p>
+            <p>{menu.take_orders ? <>{menu.min_days > 0 ? <>Antecedência: {menu.min_days} {menu.min_days === 1 ? 'dia' : 'dias'}</> : 'Até para o mesmo dia'}. O pedido só vale depois que você aceitar.{!menu.published && ' Falta colocar o cardápio no ar.'}</> : 'A cliente pede pelo cardápio, e você aceita ou recusa.'}</p>
           </div>
           <button className={`btn ${menu.take_orders ? 'small ghost' : 'primary'}`} disabled={readOnly} onClick={() => attempt(() => onPatch('menus', menu.id, { take_orders: !menu.take_orders }))}>{menu.take_orders ? 'Parar de receber pedidos pelo link' : 'Receber pedidos pelo link'}</button>
         </section>
@@ -108,7 +108,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPa
 
       {menu.take_orders && hasFeeRule(menu) && <MenuMoney menu={menu} pay_settings={pay_settings} team={team} store={store} readOnly={readOnly} openDrawer={openDrawer} onPay={onPay} />}
 
-      {items.length === 0 && <section className="panel browser-empty"><p>Nenhum produto ainda. Comece pelo que você mais vende.</p></section>}
+      {items.length === 0 && <section className="panel browser-empty"><p>Nenhum produto ainda.</p></section>}
       {groups.map((g, at) => (
         <section key={g.name} className="menu-list-group">
           {split && (
@@ -120,7 +120,7 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPa
                   <button className="icon-btn" aria-label={`Descer a categoria ${g.name}`} title="Descer a categoria" disabled={readOnly || at === named - 1} onClick={() => move(moveCategory(items, g.name, 1))}>↓</button>
                 </div>
               )}
-              {!g.name && <span className="muted small">Para as clientes, aparece como “Outros”, no fim.</span>}
+              {!g.name && <span className="muted small">Aparece como “Outros”, no fim</span>}
             </div>
           )}
           <ul className="menu-list">
@@ -192,7 +192,7 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
   return (
     <FormDrawer title={isNew ? 'Montar cardápio' : 'Dados da confeitaria'} onSave={save} onClose={onClose}>
       <label className="field"><span>Nome da confeitaria</span><input value={f.title} onChange={set('title')} maxLength={80} autoFocus autoComplete="off" /></label>
-      <label className="field"><span>WhatsApp da confeitaria</span><input type="tel" value={f.whatsapp} onChange={set('whatsapp')} maxLength={30} placeholder="(31) 90000-0000" autoComplete="off" /><small>Quem abrir o link vai poder chamar você neste número.</small></label>
+      <label className="field"><span>WhatsApp da confeitaria</span><input type="tel" value={f.whatsapp} onChange={set('whatsapp')} maxLength={30} placeholder="(31) 90000-0000" autoComplete="off" /><small>Aparece no cardápio.</small></label>
       <label className="field"><span>Recado para as clientes</span><textarea rows={2} value={f.intro} onChange={set('intro')} maxLength={300} placeholder="Opcional. Ex.: doces feitos em casa, por encomenda" /></label>
       {more && (
         <>
@@ -203,7 +203,7 @@ export function MenuForm({ row, organizations, onSave, onClose }) {
           <p className="muted small">Tudo o que você escrever aqui aparece para quem abrir o link.</p>
         </>
       )}
-      {row.take_orders && <label className="field"><span>Pedidos com quantos dias de antecedência?</span><input inputMode="numeric" value={f.min_days} onChange={(e) => setF({ ...f, min_days: e.target.value.replace(/\D/g, '').slice(0, 2) })} /><small>No pedido pelo link, a cliente só escolhe datas a partir daí.</small></label>}
+      {row.take_orders && <label className="field"><span>Pedidos com quantos dias de antecedência?</span><input inputMode="numeric" value={f.min_days} onChange={(e) => setF({ ...f, min_days: e.target.value.replace(/\D/g, '').slice(0, 2) })} /></label>}
       <label className="toggle"><input type="checkbox" checked={f.show_prices} onChange={(e) => setF({ ...f, show_prices: e.target.checked })} /><span>Mostrar os preços para as clientes</span></label>
     </FormDrawer>
   );
@@ -308,7 +308,7 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
             </div>
           )}
         </div>
-        {rich && <small>Até {MAX_PHOTOS} fotos. A principal aparece na lista.</small>}
+        {rich && <small>Até {MAX_PHOTOS} fotos</small>}
         {photoNote && <small className="warn-text" role="alert">{photoNote}</small>}
       </div>
       <div className="field">
@@ -318,7 +318,7 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
       <div className="field">
         <span>Categoria</span>
         <Combo aria-label="Categoria" placeholder="Opcional. Ex.: Bolos" value={f.category} options={menuCategories(menu_items)} onChange={(v) => patch({ category: v })} />
-        <small>Escreva o nome que quiser. No cardápio, os produtos ficam separados por categoria.</small>
+        <small>Separa os produtos no cardápio.</small>
       </div>
       <label className="field"><span>Descrição</span><textarea rows={2} value={f.description} onChange={set('description')} maxLength={300} placeholder="Opcional. Ex.: massa de chocolate com recheio de ninho" /></label>
       {menus[0]?.take_orders && (
@@ -352,7 +352,7 @@ export function MenuItemForm({ row, menus, menu_items, orders, store, onSave, on
       </div>
       <label className="toggle"><input type="checkbox" checked={f.promo} onChange={(e) => patch({ promo: e.target.checked })} /><span>Está na promoção</span></label>
       {f.promo && (
-        <label className="field"><span>Preço da promoção</span><input inputMode="decimal" placeholder="0,00" value={f.promo_price} onChange={set('promo_price')} /><small>{hidden ? 'Os preços do seu cardápio estão escondidos, então a promoção não aparece. Para mostrar, use “Dados da confeitaria”.' : 'No cardápio, o preço normal aparece riscado, ao lado deste.'}</small></label>
+        <label className="field"><span>Preço da promoção</span><input inputMode="decimal" placeholder="0,00" value={f.promo_price} onChange={set('promo_price')} /><small>{hidden ? 'Não aparece: os preços do cardápio estão escondidos em “Dados da confeitaria”.' : 'O preço normal aparece riscado.'}</small></label>
       )}</>}
     </FormDrawer>
   );

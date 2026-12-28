@@ -72,22 +72,21 @@ export default function DataView({ store, readOnly, reload, ...data }) {
 
       <section className="panel" aria-labelledby="copy-title">
         <h2 className="section-title" id="copy-title">Guardar uma cópia</h2>
-        <p className="muted small">As tabelas abrem no Excel ou no Google Planilhas. Suas receitas não entram aqui: elas já ficam na sua planilha do Google.</p>
+        <p className="muted small">Abrem no Excel. As receitas já ficam na sua planilha do Google.</p>
         <div className="inline">
           {copies.map(([label, fn]) => <button key={label} className="btn small" disabled={!!busy} onClick={() => run(label, `Cópia baixada: ${label}.`, async () => fn())}>{label}</button>)}
           <button className="btn small primary" disabled={!!busy} onClick={() => run('whole', 'Cópia completa baixada.', whole)}>Tudo num arquivo só</button>
         </div>
-        <p className="muted small">O arquivo tem nome e contato dos seus clientes. Guarde num lugar só seu. As fotos não vão junto.</p>
+        <p className="muted small">Tem nome e contato dos clientes: guarde num lugar só seu. As fotos não vão junto.</p>
       </section>
 
       <section className="panel" aria-labelledby="trash-title">
         <h2 className="section-title" id="trash-title">Excluídos</h2>
         {!more && !error && <p className="muted small"><span className="spinner" aria-hidden="true" /> Carregando…</p>}
-        {more && !trash.length && <p className="muted small">Nada por aqui. O que você excluir em Clientes ou Encomendas aparece nesta lista e pode ser recuperado.</p>}
+        {more && !trash.length && <p className="muted small">Nada excluído.</p>}
         {trash.length > 0 && (
           <>
-            <p className="muted small">Ficam guardados até você recuperar ou apagar de vez.</p>
-            <ul className="cash-list setup-list">
+              <ul className="cash-list setup-list">
               {trash.map(({ table: t, row }) => (
                 <li key={row.id}>
                   <span>

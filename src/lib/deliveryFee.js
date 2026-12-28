@@ -3,9 +3,9 @@ import { norm } from './match.js';
 import { toNum } from './number.js';
 
 export const FEE_KINDS = [
-  ['combinar', 'Combinar depois', 'A cliente faz o pedido sem a taxa, e você diz o valor quando responder.'],
-  ['fixa', 'Valor fixo', 'O mesmo valor para qualquer endereço.'],
-  ['bairro', 'Por bairro', 'Você escreve os bairros que atende e o valor de cada um.'],
+  ['combinar', 'Combinar depois', 'Você diz o valor quando responder.'],
+  ['fixa', 'Valor fixo', ''],
+  ['bairro', 'Por bairro', ''],
 ];
 export const hasFeeRule = (menu) => 'delivery_kind' in menu; // banco sem a 025 não tem
 const brl = (cents) => (cents / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });

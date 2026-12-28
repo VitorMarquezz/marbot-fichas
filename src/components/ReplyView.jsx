@@ -16,7 +16,7 @@ export default function ReplyView({ menu_items, profile, saveProfile, readOnly }
   const copy = (r) => navigator.clipboard.writeText(r.text).then(() => setCopied(r.id), () => setError('Não deu para copiar. Selecione o texto.'));
   return (
     <section className="panel posts-step">
-      <Talk who="bala" pose="hello"><h2 className="section-title">Responda igual no WhatsApp e no Direct</h2><p className="small">Cadastre uma vez. Eu monto a resposta e você cola na conversa.</p></Talk>
+      <Talk who="bala" pose="hello"><h2 className="section-title">Responda igual no WhatsApp e no Direct</h2><p className="small">Eu monto a resposta, e você cola na conversa.</p></Talk>
       {error && <p className="warn-text small" role="alert">{error}</p>}
       {edit ? (
         <form onSubmit={save}>

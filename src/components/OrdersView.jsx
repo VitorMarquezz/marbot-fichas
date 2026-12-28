@@ -119,7 +119,7 @@ export function OrderCard({ o, dated = true, showStage = false, client, store, r
         <header><strong>{client?.name || 'Cliente'}</strong><span className="pill">Esperando internet</span></header>
         <p className="small">{dateBr(o.due_date)}{o.due_time && ` às ${o.due_time}`} · {o.delivery ? 'Entrega' : 'Retirada'}</p>
         <ul>{o.items.map((i, k) => <li key={k}>{String(i.qty).replace('.', ',')} × {i.name}</li>)}</ul>
-        {o.problem ? <p className="warn-text small">Não foi enviado: {o.problem}</p> : <p className="muted small">Está só neste aparelho. Vai para a sua conta quando a internet voltar.</p>}
+        {o.problem ? <p className="warn-text small">Não foi enviado: {o.problem}</p> : <p className="muted small">Só neste aparelho, até a internet voltar.</p>}
         {dropDraft && (dropping ? <div className="inline"><button className="btn small ghost" onClick={() => setDropping(false)}>Não</button><button className="btn small danger" onClick={() => dropDraft(o.id)}>Tirar deste aparelho</button></div> : <button className="btn text small" onClick={() => setDropping(true)}>Tirar</button>)}
       </article>
     );

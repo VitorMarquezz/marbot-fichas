@@ -16,13 +16,13 @@ export default function InstallView() {
   const kinds = [mine, ...Object.keys(STEPS).filter((k) => k !== mine)];
   return (
     <main className="main"><div className="browser">
-      <div className="browser-bar"><div><h1 className="display browser-title">Instalar o app</h1><p className="muted small">O Forná fica com ícone próprio, abre em tela cheia e mostra a cópia salva quando falta internet.</p></div></div>
+      <div className="browser-bar"><div><h1 className="display browser-title">Instalar o app</h1><p className="muted small">Abre em tela cheia e mostra a cópia salva sem internet</p></div></div>
       {isInstalled() || done ? <section className="panel"><p><strong>Pronto: o Forná está instalado neste aparelho.</strong></p></section>
-        : canInstall() && <section className="panel"><p>Este aparelho já pode instalar.</p><button className="btn primary" onClick={async () => { if (await askInstall()) setDone(true); }}>Instalar agora</button></section>}
+        : canInstall() && <section className="panel"><button className="btn primary" onClick={async () => { if (await askInstall()) setDone(true); }}>Instalar agora</button></section>}
       {kinds.map((k) => (
         <section className="panel" key={k}><h2 className="section-title">{STEPS[k][0]}{k === mine && <span className="tag new">este aparelho</span>}</h2><ol className="install-steps">{STEPS[k][1].map((s) => <li key={s}>{s}</li>)}</ol></section>
       ))}
-      <p className="muted small">É o mesmo Forná do site, sem loja de aplicativos. As novidades chegam sozinhas.</p>
+      <p className="muted small">Atualiza sozinho.</p>
     </div></main>
   );
 }

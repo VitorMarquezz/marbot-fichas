@@ -125,7 +125,7 @@ export function ClientForm({ row, onSave, onRemove, onClose }) {
           {MONTHS.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
         </select>
       </fieldset>
-      <label className="field"><span>Alergias e restrições</span><textarea rows={2} value={f.allergies} onChange={set('allergies')} placeholder="Ex.: amendoim, lactose" /><small>Aparece em destaque nas encomendas deste cliente.</small></label>
+      <label className="field"><span>Alergias e restrições</span><textarea rows={2} value={f.allergies} onChange={set('allergies')} placeholder="Ex.: amendoim, lactose" /></label>
       <label className="field"><span>Preferências</span><textarea rows={2} value={f.preferences} onChange={set('preferences')} placeholder="Ex.: gosta de menos doce" /></label>
     </FormDrawer>
   );

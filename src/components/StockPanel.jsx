@@ -30,7 +30,7 @@ export default function StockPanel({ store, stock, items, forecast, orders, clie
           <h2 className="section-title" id="stock-title">O que você acompanha</h2>
           <button className="btn small primary" disabled={readOnly || !connected} onClick={() => setDrawer({ kind: 'item', row: {} })}><IconPlus width={15} height={15} /> Acompanhar um item</button>
         </div>
-        {!forecast.length && <p className="muted small">Comece com três a cinco ingredientes que não podem faltar, como chocolate e leite condensado. Não precisa pôr todos.</p>}
+        {!forecast.length && <p className="muted small">Comece pelos que não podem faltar, como chocolate e leite condensado.</p>}
         <ul className="shop-list">
           {forecast.map((s) => (
             <li key={s.id} className="shop-line">
@@ -43,15 +43,15 @@ export default function StockPanel({ store, stock, items, forecast, orders, clie
                 <div><dt>Encomendas vão usar</dt><dd>{amountText(s.planned, s.unit)}</dd></div>
                 <div><dt>Deve sobrar</dt><dd>{s.after < 0 ? `faltam ${amountText(-s.after, s.unit)}` : amountText(s.after, s.unit)}</dd></div>
               </dl>
-              {s.low === 'now' && <p className="limit-note small">Está acabando: você pediu aviso abaixo de {amountText(s.min_qty, s.unit)}.</p>}
-              {s.low === 'soon' && <p className="limit-note small">{s.after < 0 ? 'Não dá para todas as encomendas confirmadas.' : `Vai ficar abaixo de ${amountText(s.min_qty, s.unit)} depois das encomendas confirmadas.`}</p>}
-              {s.clash && <p className="limit-note small">Na planilha, a medida deste item mudou. Pare de acompanhar e ponha de novo.</p>}
-              {connected && !info.has(keyOf(s)) && <p className="limit-note small">Não achei este nome em Ingredientes. Se mudou o nome na planilha, pare de acompanhar e ponha de novo.</p>}
+              {s.low === 'now' && <p className="limit-note small">Está acabando</p>}
+              {s.low === 'soon' && <p className="limit-note small">{s.after < 0 ? 'Não dá para as encomendas confirmadas' : 'Vai acabar com as encomendas confirmadas'}</p>}
+              {s.clash && <p className="limit-note small">A medida mudou na planilha. Pare de acompanhar e ponha de novo.</p>}
+              {connected && !info.has(keyOf(s)) && <p className="limit-note small">Não achei este nome em Ingredientes. Pare de acompanhar e ponha de novo.</p>}
               <div className="inline">{Object.entries(ACTIONS).map(([kind, a]) => <button key={kind} className="btn small" disabled={readOnly} aria-label={`${a.title}: ${s.name}`} onClick={() => setDrawer({ kind, row: s })}>{a.title}</button>)}</div>
             </li>
           ))}
         </ul>
-        <p className="muted small">{auto ? 'Quando uma encomenda fica pronta, o que ela usou sai de “Tem agora” sozinho.' : 'Para descontar sozinho as encomendas prontas, rode o arquivo 024_estoque_automatico.sql no Supabase.'} “Encomendas vão usar” é previsão, pelas confirmadas que têm receita.</p>
+        {!auto && <p className="muted small">Para descontar sozinho as encomendas prontas, rode o arquivo 024_estoque_automatico.sql no Supabase.</p>}
       </section>
 
       {moves.length > 0 && (
@@ -105,7 +105,7 @@ function ItemForm({ row, items, stock, store, reload, onClose }) {
         </label>
       )}
       {isNew && <label className="field"><span>Quanto tem agora?{unit}</span><input inputMode="decimal" value={have} onChange={(e) => setHave(e.target.value)} placeholder="Ex.: 1.500" />{chosen?.pack > 0 && <small>Um pacote tem {amountText(chosen.pack, chosen.unit)}.</small>}</label>}
-      <label className="field"><span>Avisar quando tiver menos de{unit}</span><input inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} placeholder="Ex.: 500" /><small>Opcional. A lista de compras também tenta manter essa quantidade.</small></label>
+      <label className="field"><span>Avisar quando tiver menos de{unit}</span><input inputMode="decimal" value={min} onChange={(e) => setMin(e.target.value)} placeholder="Ex.: 500" /><small>Opcional</small></label>
     </FormDrawer>
   );
 }
@@ -139,7 +139,7 @@ export function NotDeducted({ orders, names, openOrder, readOnly }) {
   return (
     <section className="panel shop-review" aria-labelledby="left-title">
       <h2 className="section-title" id="left-title">Não saiu do estoque</h2>
-      <p className="muted small">Estas encomendas já ficaram prontas, mas faltou um dado para descontar tudo. Complete a encomenda ou a receita, e o app desconta o que falta.</p>
+      <p className="muted small">Complete a encomenda ou a receita para descontar o que falta.</p>
       <ul className="cash-list setup-list">
         {orders.map((o) => (
           <li key={o.id}>

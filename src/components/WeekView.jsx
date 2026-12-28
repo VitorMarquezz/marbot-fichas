@@ -103,7 +103,7 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
         <section className="panel posts-step" aria-labelledby="week-script">
           <Talk who="churri" pose={script ? 'done' : 'hello'}>
             <h2 id="week-script" className="display hero">{script ? 'Os roteiros da semana estão prontos' : 'Eu escrevo o Reels e os stories'}</h2>
-            <p>Um toque escreve a semana inteira e usa 1 criação do mês.</p>
+            <p>Usa 1 criação do mês.</p>
           </Talk>
           <p className="field-label">Quem aparece no vídeo?</p>
           <div className="chips" role="group" aria-label="Quem aparece no vídeo">{WHO.map(([id, label]) => <button key={id} className={`chip ${who === id ? 'on' : ''}`} aria-pressed={who === id} onClick={() => setWho(id)}>{label}</button>)}</div>
@@ -136,7 +136,6 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
         {shoots.length > 0 && (
           <p className="week-shoot-days">{shoots.map((s) => <span key={s.key} className={marks[s.key] ? 'done' : ''}>{dayName(s.day).slice(0, 3)} {Number(s.day.slice(8))}{marks[s.key] ? ' ✓' : ''}</span>)}</p>
         )}
-        <p className="muted small">Os dias saem das encomendas da sua Agenda.</p>
       </section>
 
       <section className="panel week-main" aria-labelledby="week-today">
@@ -172,7 +171,7 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
 
       <aside className="week-you">
         <strong>Apareça nos stories e na sua página</strong>
-        <p>Doce parecido muita gente faz. Você, só a sua confeitaria tem. Quando a cliente vê quem faz e como faz, fica mais fácil confiar e encomendar. Não precisa de produção: fale uma frase enquanto trabalha.</p>
+        <p>A cliente confia mais quando vê quem faz. Uma frase enquanto você trabalha já basta.</p>
       </aside>
 
       <section className="panel" aria-labelledby="week-config">
@@ -180,7 +179,7 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
         {config && (
           <>
             <p className="field-label">Em quais dias gravar?</p>
-            <p className="muted small">Sem escolher, o Forná usa a véspera das entregas da Agenda.</p>
+            <p className="muted small">Sem escolher, vale a véspera das entregas.</p>
             {!!prefs.dias?.length && <button className="btn text small" disabled={readOnly} onClick={() => save({ dias: null })}>Voltar a usar a Agenda</button>}
             <div className="chips" role="group" aria-label="Dias de gravar">
               {[1, 2, 3, 4, 5, 6, 0].map((n) => {

@@ -74,7 +74,7 @@ export default function RecipeHelper({ off, onUse, onBack }) {
     return (
       <section className="panel recipe-in" aria-labelledby="ai-draft">
         <h1 id="ai-draft" className="display hero" ref={title} tabIndex={-1}>Confira o rascunho</h1>
-        <p className="lede">A IA pode errar. Confira as quantidades, o forno, a validade e as alergias, e teste a receita antes de vender. Você pode corrigir o texto aqui.</p>
+        <p className="lede">A IA pode errar. Confira quantidades, forno, validade e alergias, e teste antes de vender.</p>
         <label htmlFor="ai-text" className="sr-only">Rascunho da receita</label>
         <textarea id="ai-text" value={draft} maxLength={MAX.draft} rows={14} onChange={(e) => setDraft(e.target.value || ' ')} disabled={busy} />
         <form className="ai-change" onSubmit={(e) => { e.preventDefault(); if (change.trim() && draft.trim() && !busy) create({ draft, change }); }}>
@@ -87,7 +87,7 @@ export default function RecipeHelper({ off, onUse, onBack }) {
           <button className="btn ghost" onClick={onBack}>Descartar</button>
           <button className="btn primary" disabled={busy || !draft.trim()} onClick={() => onUse(draft.trim())}>Usar este rascunho</button>
         </div>
-        <p className="muted small">Usar o rascunho ainda não guarda a receita. Você confere tudo nas próximas etapas.</p>
+        <p className="muted small">Ainda não guarda a receita.</p>
       </section>
     );
   }
@@ -98,7 +98,7 @@ export default function RecipeHelper({ off, onUse, onBack }) {
         <p className="muted small">Pergunta {n + 1} de {STEPS.length}</p>
         <h1 id="ai-q" className="display hero" ref={title} tabIndex={-1}>{q.title}</h1>
         <p className="lede" id="ai-hint">{q.hint}{n > 0 && ' Se não souber, pode pular.'}</p>
-        {n === 0 && <p className="muted small">Você pode pedir até {RECIPES_A_DAY} rascunhos por dia. Pedir uma mudança também conta.</p>}
+        {n === 0 && <p className="muted small">Até {RECIPES_A_DAY} por dia, contando as mudanças.</p>}
         {q.id === 'ingredients'
           ? <textarea aria-labelledby="ai-q" aria-describedby="ai-hint" className="ai-short" rows={4} maxLength={MAX.ingredients} value={value} disabled={busy} onChange={(e) => setGiven({ ...given, [q.id]: e.target.value })} />
           : <div className="field"><input key={q.id} aria-labelledby="ai-q" aria-describedby="ai-hint" autoComplete="off" inputMode={q.id === 'units' ? 'numeric' : undefined} maxLength={q.id === 'units' ? 4 : MAX.idea} value={value} disabled={busy} onChange={(e) => setGiven({ ...given, [q.id]: e.target.value })} /></div>}

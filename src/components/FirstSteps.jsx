@@ -36,7 +36,7 @@ export default function FirstSteps({ sheetReady, loadKitchen, stock, onGo, demo 
         {steps.map((s, i) => (
           <li key={s.id} className={s.done ? 'done' : ''}>
             <span className="step-mark" aria-hidden="true">{s.done ? '✓' : i + 1}</span>
-            <span><strong>{s.title}</strong><small>{s.done ? 'Feito' : s.text}</small></span>
+            <span><strong>{s.title}</strong>{s.done && <span className="sr-only"> (feito)</span>}</span>
             {!s.done && <button type="button" className={`btn ${s === next ? 'primary' : 'ghost'}`} onClick={() => onGo(s.id)}>{s.button}</button>}
           </li>
         ))}

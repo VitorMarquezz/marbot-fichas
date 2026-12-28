@@ -37,8 +37,8 @@ export default function ReportPanel({ items, categories, month }) {
               <tfoot><tr><th scope="row">Vendas menos gastos</th><td className={`num ${report.result < 0 ? 'neg' : 'pos'}`}>{money(report.result)}</td><td className="num muted">{money(report.before)}</td></tr></tfoot>
             </table>
           </div>
-          {report.outside !== 0 && <p className="small">Fora desta conta: {money(report.outside)} de empréstimo ou dinheiro pessoal.</p>}
-          <p className="muted small">Conta o dia em que o dinheiro entrou ou saiu. Não é o cálculo de imposto do contador.</p>
+          {report.outside !== 0 && <p className="small">Não entrou na conta: {money(report.outside)} de empréstimo ou dinheiro pessoal.</p>}
+          <p className="muted small">Não serve para calcular imposto.</p>
           <button className="btn small" onClick={download}>Baixar para o Excel</button>
         </>
       )}

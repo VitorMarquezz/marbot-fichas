@@ -36,7 +36,7 @@ export default function RecipeStep({ text, setText, fields, setFields, onAnalyze
           ))}
         </div>
         {history.length === 0 ? (
-          <p className="muted small">As receitas que você gravar aparecem aqui, com o tipo de doce e o preço por unidade.</p>
+          <p className="muted small">Nenhuma receita ainda.</p>
         ) : (
           <ol className="hist-list">
             {history.slice(0, 8).map((h, i) => (
@@ -99,7 +99,7 @@ function PasteRecipe({ text, setText, onSplit, onManual, demo, aiOff, onSample, 
       onDrop={(e) => { e.preventDefault(); setDrag(false); addFile(e.dataTransfer.files[0]); }}
     >
       <h1 className="display hero">Qual receita vamos precificar?</h1>
-      <p className="lede">Cole a receita como ela veio, com modo de preparo e tudo. O app separa os ingredientes e você confere antes de continuar.</p>
+      <p className="lede">Cole a receita inteira. O app separa os ingredientes.</p>
 
       <label htmlFor="recipe" className="sr-only">Receita</label>
       <textarea
@@ -142,10 +142,10 @@ function CheckFields({ fields, setFields, text, onBack, onAnalyze, busy, ready }
   return (
     <section className="panel recipe-in" aria-labelledby="check-title">
       <h1 id="check-title" className="display hero">Está tudo no lugar certo?</h1>
-      <p className="lede">Confira e corrija o que precisar. Só os ingredientes são obrigatórios.</p>
+      <p className="lede">Confira antes de continuar.</p>
 
       {!hasIngredients && text.trim() && (
-        <div className="callout info" role="status"><p>Não achei os ingredientes nesta receita. Escreva ou cole a lista abaixo, um por linha.</p></div>
+        <div className="callout info" role="status"><p>Não achei os ingredientes. Escreva a lista abaixo.</p></div>
       )}
 
       {leftovers.length > 0 && (
@@ -174,7 +174,7 @@ function CheckFields({ fields, setFields, text, onBack, onAnalyze, busy, ready }
         <label className="field">
           <span>Ingredientes</span>
           <textarea value={fields.ingredients} onChange={set('ingredients')} placeholder={'200 g de chocolate\n3 ovos'} />
-          <small>Um por linha. Para separar partes, escreva o nome com dois pontos, como “Massa:”.</small>
+          <small>Um por linha. Para separar partes, use “Massa:”.</small>
         </label>
         <label className="field">
           <span>Modo de preparo (opcional)</span>
@@ -193,7 +193,7 @@ function CheckFields({ fields, setFields, text, onBack, onAnalyze, busy, ready }
         <button className="btn ghost" onClick={onBack} disabled={!!busy}><IconArrowLeft /> Voltar ao texto</button>
         <div className="actions-right">
           {leftovers.length > 0 && <span className="warn-text">Falta dizer onde vai o que sobrou.</span>}
-          {!ready && <span className="muted small">Antes, conecte a planilha (no começo da tela).</span>}
+          {!ready && <span className="muted small">Antes, conecte a planilha.</span>}
           <button className="btn primary" disabled={!ready || !!busy || !hasIngredients || leftovers.length > 0} onClick={onAnalyze}>
             {busy ? <><span className="spinner" aria-hidden="true" /> {busy}</> : 'Continuar'}
           </button>

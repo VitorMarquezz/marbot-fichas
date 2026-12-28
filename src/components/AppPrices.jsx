@@ -37,7 +37,7 @@ export default function AppPrices({ apps, cost, profit, onSave, readOnly }) {
   return (
     <section className="app-prices" aria-label="Preço nos aplicativos">
       <h3 className="section-title">Vender também nos aplicativos</h3>
-      {!on.length && !asking && <p className="muted small">{priced ? 'Veja por quanto vender para sobrar o mesmo lucro depois da taxa.' : 'Escolha onde você vende. As receitas passam a mostrar o preço para cada aplicativo.'}</p>}
+      {!on.length && !asking && <p className="muted small">{'O preço já com a taxa, para sobrar o mesmo lucro.'}</p>}
       {on.length > 0 && (
         <ul>
           {on.map((a) => {
@@ -47,7 +47,7 @@ export default function AppPrices({ apps, cost, profit, onSave, readOnly }) {
                 <span className="app-name">{a.name}</span>
                 <strong>{priced ? (r ? money(r.price) : '—') : pctFmt(apps[a.id])}</strong>
                 <p className="muted small">
-                  {!priced ? 'de cada venda fica com o aplicativo.' : r ? `O aplicativo fica com ${money(r.fee)} (${pctFmt(apps[a.id])}). Sobra ${money(r.profit)} de lucro em cada um.` : 'Aparece quando a receita tiver um preço que dê lucro.'}
+                  {!priced ? 'de taxa em cada venda' : r ? `Taxa ${money(r.fee)} · Lucro ${money(r.profit)}` : 'A receita ainda não dá lucro.'}
                 </p>
                 {!readOnly && asking !== a.id && <button type="button" className="btn text" aria-label={`Mudar taxa do ${a.name}`} onClick={() => ask(a.id)}>Mudar taxa</button>}
               </li>
@@ -76,7 +76,7 @@ export default function AppPrices({ apps, cost, profit, onSave, readOnly }) {
             </div>
           )}
           {app.plans.filter((p) => p.extra).map((p) => <p key={p.id} className="muted small">{p.extra}</p>)}
-          <p className="muted small">A escolha vale para todas as receitas. {busy && 'Salvando…'}</p>
+          <p className="muted small">Vale para todas as receitas. {busy && 'Salvando…'}</p>
           <div className="inline">
             <button type="button" className="btn text" disabled={busy} onClick={() => ask('')}>Cancelar</button>
             {on.includes(app) && <button type="button" className="btn text" disabled={busy} onClick={() => save(null)}>Não vendo no {app.name}</button>}
@@ -87,7 +87,7 @@ export default function AppPrices({ apps, cost, profit, onSave, readOnly }) {
       {!asking && !readOnly && off.length > 0 && (
         <div className="inline">{off.map((a) => <button type="button" key={a.id} className="btn small" onClick={() => ask(a.id)}><IconPlus width={14} height={14} /> {a.name}</button>)}</div>
       )}
-      {(on.length > 0 || asking) && <p className="muted small">Taxas sugeridas: consulta de {FEES_CHECKED}, para pedido pago no aplicativo. Confira a sua no contrato. Mensalidade, frete e promoções não entram.</p>}
+      {(on.length > 0 || asking) && <p className="muted small">Taxas de {FEES_CHECKED}: confira a do seu contrato. Mensalidade, frete e promoções não entram.</p>}
     </section>
   );
 }

@@ -99,7 +99,6 @@
 .champions span { font-size: 13px; color: var(--ink-2); }
 .champions strong { font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
 .champions b { font-size: 14.5px; font-weight: 600; }
-.champions small { font-size: 12.5px; color: var(--ink-2); }
 .best-sub { margin: 22px 0 0; font-size: 14.5px; font-weight: 700; }
 .pie-chart { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 300px); justify-content: center; align-items: center; gap: 12px 32px; margin-top: 10px; }
 .pie { display: block; width: 100%; max-width: 300px; margin: 0 auto; overflow: visible; }
@@ -114,7 +113,7 @@
 .pie-head .carousel-arrow { flex: none; font-size: 26px; line-height: 1; }
 .pie-head .best-sub { margin: 0; outline: none; }
 .pie-head .best-sub:focus-visible { box-shadow: none; }
-.home-view .best > .pie-head + .chart-help { margin-top: 4px; }
+.pie-total { margin-left: auto; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* a fatia tocada cresce até virar a torta nova; na volta, a torta encolhe para dentro da fatia */
 .pie-stage { position: relative; width: 100%; max-width: 300px; margin: 0 auto; }
 .pie-stage > div { transform-origin: var(--x, 50%) var(--y, 50%); }
@@ -138,10 +137,9 @@ button.pie-row:hover { background: var(--bg); }
 .pie-name { font-weight: 600; overflow-wrap: anywhere; }
 .pie-chart strong { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .home-view .pie-chart small { grid-column: 2 / -1; font-size: 13px; color: var(--ink-2); }
-.home-view .pie-chart small.neg { color: var(--bad); font-weight: 600; }
+.pie-chip { grid-column: 2 / -1; justify-self: start; margin-top: 2px; padding: 1px 8px; border-radius: var(--r-sm); background: var(--bg); color: var(--ink-2); font-size: 13px; font-weight: 600; }
+.pie-chip.pos { background: var(--ok-soft); color: var(--ok); } .pie-chip.neg { background: var(--bad-soft); color: var(--bad); }
 @container home (max-width: 560px) { .pie-chart { grid-template-columns: minmax(0, 1fr); } .pie { max-width: 270px; } }
-.best-tips { margin-top: 18px; }
-.home-view .best > .sales-note { margin-top: 12px; }
 
 /* coluna da direita: hoje, mês, contas e aniversários */
 .home-today ul, .home-bills ul, .home-bdays ul { list-style: none; margin: 0; padding: 0; }
@@ -173,6 +171,9 @@ button.pie-row:hover { background: var(--bg); }
 .cake-layer { stroke: var(--card); stroke-width: 2; vector-effect: non-scaling-stroke; }
 .cake-shine { fill: #fff; opacity: 0.28; }
 .cake-line { fill: none; stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 7 5; vector-effect: non-scaling-stroke; }
+.cake-total { margin: 4px 0 0; font-size: 14.5px; color: var(--ink-2); }
+.cake-total strong { font-size: 18px; color: var(--ink); font-variant-numeric: tabular-nums; }
+.cake-tag { position: absolute; left: 50%; transform: translate(-50%, -50%); padding: 2px 8px; border-radius: 99px; background: var(--card); color: var(--ink); font-size: 12.5px; font-weight: 700; white-space: nowrap; }
 .cake-cherry { position: absolute; left: calc(50% - 15px); width: 30px; height: 40px; }
 .cake-cherry circle { fill: var(--chart-3); } .cake-cherry .glow { fill: #fff; opacity: 0.6; }
 .cake-cherry path { fill: none; stroke: var(--ink-2); stroke-width: 2; stroke-linecap: round; }
@@ -184,7 +185,7 @@ button.pie-row:hover { background: var(--bg); }
 .cake-chart li span { grid-column: 2 / -1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cake-chart li strong { grid-column: 2; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cake-chart li small { font-size: 12.5px; color: var(--ink-3); }
-.cake-chart .is-left span { font-weight: 700; }
+.cake-chart .is-left span { font-weight: 700; } .cake-chart .is-left strong { font-size: 17px; }
 .cake-short { grid-column: 1 / -1; margin: 10px 0 0; text-align: center; font-size: 14.5px; }
 .cake-short strong { color: var(--bad); }
 .cake-months { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
@@ -302,8 +303,6 @@ button.pie-row:hover { background: var(--bg); }
 .money-io { display: flex; flex-wrap: wrap; gap: 4px 28px; }
 .money-io span { margin-right: 8px; font-size: 14.5px; color: var(--ink-2); }
 .money-io strong { font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.money-hero > .money-100 { font-size: 14px; font-weight: 400; }
-.money-100 strong { color: var(--ink); }
 .money-outside { margin-top: 12px; }
 .money-outside p { margin: 0; font-size: 13.5px; color: var(--ink-2); }
 .money-cols { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
@@ -378,7 +377,6 @@ button.pie-row:hover { background: var(--bg); }
 /* ---------- início: primeiro passo e aniversários ---------- */
 .first-steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .first-steps li { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
-.first-steps li small { display: block; opacity: .75; }
 .first-steps li.done { opacity: .6; }
 .step-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 14px; }
 @media (max-width: 560px) { .first-steps li { grid-template-columns: auto 1fr; } .first-steps li button { grid-column: 2; justify-self: start; } }
@@ -391,13 +389,12 @@ button.pie-row:hover { background: var(--bg); }
 .shortcuts .section-title { margin: 0; }
 .shortcuts ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; }
 .shortcuts li { display: grid; }
-.shortcut { display: flex; align-items: flex-start; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); text-align: left; cursor: pointer; }
+.shortcut { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); box-shadow: var(--shadow); text-align: left; cursor: pointer; }
 .shortcut:hover:not(:disabled) { border-color: var(--ink-3); }
 .shortcut:focus-visible { box-shadow: var(--focus); }
 .shortcut:disabled { cursor: not-allowed; color: var(--ink-3); }
 .shortcut .kpi-icon { flex: none; }
 .shortcut > span:last-child { display: grid; gap: 2px; min-width: 0; }
-.shortcut small { font-size: 13px; line-height: 1.4; color: var(--ink-2); }
 .shortcuts li:first-child .shortcut { border-color: var(--brand); }
 
 /* ---------- perguntas de boas-vindas ---------- */
@@ -509,6 +506,10 @@ button.pie-row:hover { background: var(--bg); }
 .cash-list.bill-list li { align-items: center; }
 .bill-list .btn.small { min-height: 40px; }
 .bill-next { display: grid; gap: 4px; margin-top: 12px; padding: 12px; border-radius: var(--r-md); background: var(--bg); font-size: 14.5px; }
+.bill-next h3 { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.bill-next dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin: 0; }
+.bill-next dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bill-next .sum { padding-top: 6px; border-top: 1px solid var(--line); font-weight: 700; }
 .bill-next p, .ask-bills { margin: 0; }
 .bill-next .neg { color: var(--bad); }
 .ask-bills { padding-left: 18px; margin-bottom: 12px; }
@@ -621,3 +622,5 @@ button.pie-row:hover { background: var(--bg); }
 .receipt-price { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 4px; }
 .receipt-price small.up { color: var(--bad, #b3261e); }
 .labor-calc .quiz-fields label { align-content: start; }
+.ing-toolbar .ing-receipt { margin-right: auto; }
+.price-check { align-items: center; }

@@ -130,7 +130,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, read,
         </>
       ) : !on ? (
         <>
-          <p className="muted small">Veja suas encomendas e seus orçamentos também no Google Agenda, com o nome do cliente, os produtos e o endereço da entrega. O app só vê seus outros compromissos se você pedir.</p>
+          <p className="muted small">Suas encomendas no Google Agenda, com cliente, produtos e endereço. O app só vê seus outros compromissos se você pedir.</p>
           <div className="inline"><button className="btn small" onClick={onSend} disabled={readOnly}><IconGoogle /> Conectar ao Google Agenda</button></div>
         </>
       ) : (
@@ -147,7 +147,7 @@ export default function GoogleAgenda({ on, connected, busy, error, doneAt, read,
             <button className="btn small ghost" onClick={() => setLeaving(true)} disabled={readOnly}>Desligar</button>
           </div>
           <label className="toggle"><input type="checkbox" checked={read} disabled={readOnly} onChange={(e) => onRead(e.target.checked)} /><span>Mostrar aqui os compromissos do meu Google Agenda</span></label>
-          {read && <small className="muted">{canRead ? 'Só para ver: o Forná não muda nem guarda esses compromissos.' : 'Toque em Atualizar para ver seus compromissos.'}</small>}
+          {read && <small className="muted">{canRead ? 'O Forná não muda nem guarda.' : 'Toque em Atualizar para ver seus compromissos.'}</small>}
         </>
       )}
     </section>

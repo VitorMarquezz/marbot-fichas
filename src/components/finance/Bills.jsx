@@ -55,7 +55,7 @@ export function BillsPanel({ bills, orders, clients, have, readOnly, openDrawer,
           </li>
         ))}
       </ul>
-      {!list[side].length && <p className="muted small">{pay ? 'Nenhuma conta para pagar. Anote aluguel, luz e fornecedores para o app avisar antes de vencer.' : 'Ninguém está devendo. O saldo das encomendas aparece aqui sozinho.'}</p>}
+      {!list[side].length && <p className="muted small">{pay ? 'Nenhuma conta para pagar.' : 'Ninguém está devendo.'}</p>}
       {list[side].length > 0 && !shown.length && <p className="muted small">Nada para os próximos {SOON} dias.</p>}
       <div className="inline">
         {(list[side].length > shown.length || all || paid.length > 0) && <button className="btn text" onClick={() => setAll(!all)}>{all ? 'Mostrar menos' : list[side].length > shown.length ? `Ver todas (${list[side].length})` : `Ver as já ${pay ? 'pagas' : 'recebidas'}`}</button>}
@@ -71,9 +71,14 @@ export function BillsPanel({ bills, orders, clients, have, readOnly, openDrawer,
       )}
       {(next.pay > 0 || next.receive > 0) && (
         <div className="bill-next">
-          <p><strong>Próximos {SOON} dias:</strong> {real(next.pay)} para pagar e {real(next.receive)} para receber.{next.left != null && <> Com o que você tem no banco, {next.left < 0 ? <strong className="neg">faltariam {real(-next.left)}</strong> : <>ficariam <strong>{real(next.left)}</strong></>}.</>}</p>
-          {next.short && <p className="warn-text">Em {dateBr(next.short.date).slice(0, 5)} podem faltar {real(next.short.cents)}, se nada mais entrar.</p>}
-          <p className="muted small">Só conta o que já está anotado aqui e nas encomendas.{next.left != null ? ' O valor no banco é o do último extrato.' : ''}</p>
+          <h3>Próximos {SOON} dias, com o que está anotado</h3>
+          <dl>
+            {have != null && <><dt>No banco, pelo extrato</dt><dd>{real(have)}</dd></>}
+            <dt>A receber</dt><dd>+ {real(next.receive)}</dd>
+            <dt>A pagar</dt><dd>− {real(next.pay)}</dd>
+            {next.left != null && <><dt className="sum">{next.left < 0 ? 'Vai faltar' : 'Deve ficar'}</dt><dd className={`sum ${next.left < 0 ? 'neg' : ''}`}>{real(Math.abs(next.left))}</dd></>}
+          </dl>
+          {next.short && <p className="warn-text">▼ Podem faltar {real(next.short.cents)} em {dateBr(next.short.date).slice(0, 5)}</p>}
         </div>
       )}
     </section>
@@ -139,7 +144,7 @@ export function BillForm({ row, bills, cash_entries: entries, categories, store,
   return (
     <FormDrawer title={isNew ? (pay ? 'Nova conta a pagar' : 'Novo valor a receber') : pay ? 'Conta a pagar' : 'Valor a receber'} onSave={save} onClose={onClose} onRemove={isNew ? null : removeIt} removeText={every ? 'Excluir esta e as próximas?' : row.repeat && !later.length ? 'Excluir? Esta conta para de se repetir.' : 'Excluir só esta?'}>
       <label className="field"><span>{parcel ? 'Valor total' : paid ? (pay ? 'Quanto pagou' : 'Quanto recebeu') : 'Valor'}</span><input inputMode="decimal" placeholder="0,00" value={f.amount} disabled={!!row.line_id} onChange={(e) => set({ amount: e.target.value })} autoFocus={isNew} />{row.line_id && <small>É o valor que aparece no banco.</small>}</label>
-      <label className="field"><span>O que é</span><input value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder={pay ? 'Ex.: Aluguel, conta de luz' : 'Ex.: Festa da escola'} maxLength={120} autoComplete="off" />{pay && <small>Se for um lugar, escreva o nome como aparece no banco. Assim o app reconhece o pagamento.</small>}</label>
+      <label className="field"><span>O que é</span><input value={f.description} onChange={(e) => set({ description: e.target.value })} placeholder={pay ? 'Ex.: Aluguel, conta de luz' : 'Ex.: Festa da escola'} maxLength={120} autoComplete="off" />{pay && <small>De preferência, o nome que aparece no banco.</small>}</label>
       <div className="field"><span>Tipo</span>
         <div className="picks">
           {picks.map((n) => <button type="button" key={n} className={f.category === n ? 'on' : ''} aria-pressed={f.category === n} onClick={() => set({ category: f.category === n ? '' : n })}>{friendly(n)}</button>)}
@@ -156,7 +161,7 @@ export function BillForm({ row, bills, cash_entries: entries, categories, store,
       {f.repeat && !parcel && <label className="toggle"><input type="checkbox" checked={f.estimated} onChange={(e) => set({ estimated: e.target.checked })} /><span>O valor muda a cada vez (como a conta de luz)</span></label>}
       {later.length > 0 && <label className="toggle"><input type="checkbox" checked={every} onChange={(e) => setEvery(e.target.checked)} /><span>Mudar ou excluir também as próximas ({later.length})</span></label>}
       {row.items?.length > 0 && <Items items={row.items} />}
-      <PhotoField store={photos} path={f.photo} blob={blob} onPick={setBlob} onRemove={() => { setBlob(null); set({ photo: '' }); }} label="Foto da conta ou do recibo" alt="Conta ou recibo" hint="Opcional. Fica só na sua conta. O app não lê a foto: ela é para você consultar depois." />
+      <PhotoField store={photos} path={f.photo} blob={blob} onPick={setBlob} onRemove={() => { setBlob(null); set({ photo: '' }); }} label="Foto da conta ou do recibo" alt="Conta ou recibo" hint="Opcional" />
       <label className="field"><span>Observação</span><textarea rows={2} value={f.note} maxLength={300} onChange={(e) => set({ note: e.target.value })} /></label>
     </FormDrawer>
   );
@@ -182,11 +187,11 @@ export function PayForm({ row, onPatch, onSaveMany, onClose }) {
   return (
     <FormDrawer title={pay ? 'Paguei' : 'Recebi'} saveText={pay ? 'Marcar como paga' : 'Marcar como recebido'} onSave={save} onClose={onClose}>
       <p><strong>{row.description}</strong>, {dueText(row, isoDate())}.</p>
-      <label className="field"><span>{pay ? 'Quanto pagou' : 'Quanto recebeu'}</span><input inputMode="decimal" value={f.amount} onChange={(e) => set({ amount: e.target.value })} />{pay && <small>Com juros ou desconto, escreva o valor que saiu.</small>}</label>
+      <label className="field"><span>{pay ? 'Quanto pagou' : 'Quanto recebeu'}</span><input inputMode="decimal" value={f.amount} onChange={(e) => set({ amount: e.target.value })} />{pay && <small>Já com juros ou desconto.</small>}</label>
       {less && <div className="field"><span>E os outros {real(row.amount_cents - cents)}?</span><div className="picks"><button type="button" className={f.rest ? '' : 'on'} aria-pressed={!f.rest} onClick={() => set({ rest: false })}>Foi desconto</button><button type="button" className={f.rest ? 'on' : ''} aria-pressed={f.rest} onClick={() => set({ rest: true })}>{pay ? 'Ainda vou pagar' : 'Ainda vou receber'}</button></div></div>}
       <label className="field"><span>Em que dia</span><input type="date" value={f.date} max={isoDate()} onChange={(e) => set({ date: e.target.value })} /></label>
       <div className="field"><span>Como</span><div className="picks"><button type="button" className={f.cash ? '' : 'on'} aria-pressed={!f.cash} onClick={() => set({ cash: false })}>Pix, cartão ou boleto</button><button type="button" className={f.cash ? 'on' : ''} aria-pressed={f.cash} onClick={() => set({ cash: true })}>Em dinheiro</button></div></div>
-      {!f.cash && <p className="muted small">Quando você trouxer o extrato, o app junta com este pagamento e conta uma vez só.</p>}
+      {!f.cash && <p className="muted small">O extrato não conta este pagamento de novo.</p>}
     </FormDrawer>
   );
 }
@@ -231,7 +236,7 @@ export function NoteForm({ bills, categories, onSaveMany, onClose }) {
   const names = namesFor(categoryNames(categories, 'saida'), 'saida');
   return (
     <FormDrawer title="Nota de compra" onSave={save} onClose={onClose} saveDisabled={!inv} dirty={!!inv} saveText="Guardar nas contas">
-      <p>Escolha o arquivo <strong>.xml</strong> da nota. O fornecedor costuma mandar por e-mail, junto com o PDF. A nota é lida aqui no aparelho.</p>
+      <p>Escolha o arquivo <strong>.xml</strong> que o fornecedor mandou por e-mail.</p>
       <label className="btn">{inv ? 'Trocar arquivo' : 'Escolher arquivo'}<input className="sr-only" type="file" accept=".xml,text/xml,application/xml" onChange={pick} /></label>
       {problem && <p className="warn-text" role="alert">{problem}</p>}
       {inv && (

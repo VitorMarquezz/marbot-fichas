@@ -15,7 +15,7 @@ function usePhoto(store, path) {
 }
 
 /** Foto do modelo combinado com o cliente, no formulário da encomenda. */
-export function PhotoField({ store, path, blob, onPick, onRemove, label = 'Foto de referência', alt = 'Modelo combinado com o cliente', hint = 'Opcional. O modelo que o cliente mandou. Fica só na sua conta e não vai para o cardápio.' }) {
+export function PhotoField({ store, path, blob, onPick, onRemove, label = 'Foto de referência', alt = 'Modelo combinado com o cliente', hint = 'Opcional. Só você vê.' }) {
   const saved = usePhoto(store, blob ? '' : path);
   const [fresh, setFresh] = useState('');
   const [note, setNote] = useState('');

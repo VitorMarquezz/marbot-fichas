@@ -92,7 +92,7 @@ export default function PackagingPanel({ store, onApply, applying, catalog, pack
         {open && !readOnly && <button className="btn small" onClick={startNew} disabled={busy || editing === 'new'}><IconPlus width={16} height={16} /> Adicionar embalagem</button>}
       </div>
       {open && (<>
-        <p className="muted small">Caixas, formas, forminhas, laços, fitas e tudo o que vai junto no produto. Em fita, escreva quantos metros vêm no rolo e use metros também na receita.</p>
+        {editing !== null && <p className="muted small">Fita: use metros aqui e na receita.</p>}
         <div className="table-wrap">
           <table className="mini-table wide ing-edit">
             <thead>

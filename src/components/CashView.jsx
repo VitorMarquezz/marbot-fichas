@@ -9,7 +9,7 @@ import { CARD_BILL, ORDERS, active, categoryFor, categoryNames, groupsFor, missi
 import { FEE_BILL, isFeeBill, linkChanges, restOf, unpaid } from '../lib/finance/bills.js';
 import { cardFee, fitsOrders, friendly, inOrderChanges, isCardBill, isInOrder, joinBank, namesFor, quickCategories, readable, shortBank, twinOf } from '../lib/finance/join.js';
 import { norm } from '../lib/match.js';
-import { keptOf100, lastMonths, longMonth, monthTips, outsideNotes } from '../lib/finance/insights.js';
+import { lastMonths, longMonth, monthTips, outsideNotes } from '../lib/finance/insights.js';
 import ImportForm from './finance/ImportForm.jsx';
 import MoneyCake from './finance/MoneyCake.jsx';
 import SetupView from './finance/SetupView.jsx';
@@ -99,7 +99,6 @@ export default function CashView(props) {
   const tips = monthTips(items, lines, month, isoDate(), friendly);
   const q = norm(query);
   const shown = all ? list.filter((x) => !q || norm(`${x.description} ${friendly(x.category)}`).includes(q)) : list.slice(0, FEW);
-  const kept100 = keptOf100(income, spent);
   const quiet = [...moved, ...inOrder].filter((l) => l.date.slice(0, 7) === month); // não contam, mas dá para ver e corrigir
   const quietNow = all && !q ? quiet : [];
   const outside = outsideNotes(items, month);
@@ -225,10 +224,7 @@ export default function CashView(props) {
   return (
     <div className="browser money wide-view">
       <div className="browser-bar money-head" ref={top}>
-        <div>
-          <h1 className="display browser-title">Dinheiro</h1>
-          <p className="muted small">O que entrou, saiu e sobrou em cada mês</p>
-        </div>
+        <h1 className="display browser-title">Dinheiro</h1>
         <div className="fin-month">
           <button className="carousel-arrow" onClick={() => { setMonth(shiftMonth(month, -1)); setNote(null); setFocus(null); }} aria-label="Mês anterior">‹</button>
           <h2 aria-live="polite">{monthName(month)}</h2>
@@ -246,7 +242,6 @@ export default function CashView(props) {
             <div><span>Entrou</span><strong>{money(income)}</strong></div>
             <div><span>Saiu</span><strong>{money(spent)}</strong></div>
           </div>
-          {kept100 != null && <p className="money-100">De cada R$ 100 que entraram, {kept100 === 0 ? 'quase nada sobrou' : <>{kept100 === 1 ? 'sobrou' : 'sobraram'} <strong className="nowrap">R$ {kept100}</strong></>}.</p>}
           {outside.length > 0 && <div className="money-outside">{outside.map((t) => <p key={t}>{t}</p>)}</div>}
           {!readOnly && (pending > 0 || kept > 0) && (
             <button className="money-pending" onClick={goAsk}>
@@ -274,7 +269,7 @@ export default function CashView(props) {
           <button className="btn primary" onClick={() => { setNote(null); setImporting(true); }} disabled={readOnly || !accounts}><IconDownload width={18} height={18} /> Trazer do banco</button>
           <button className="btn" onClick={() => { setNote(null); openEntry({ kind: 'entrada', category: CASH_SALE }); }} disabled={readOnly}><IconPlus width={18} height={18} /> Anotar venda em dinheiro</button>
           <button className="btn" onClick={() => { setNote(null); openEntry({ kind: 'saida', cash: true }); }} disabled={readOnly}><IconMinus width={18} height={18} /> Anotar gasto em dinheiro</button>
-          <p className="muted small">{lastFile ? `O último extrato vai até ${dateBr(lastFile).slice(0, 5)}.${lastFile < plusDays(isoDate(), -7) ? ' Já faz mais de uma semana: vale trazer outro.' : ''}` : 'Traga o arquivo OFX ou CSV do seu banco.'} “Em dinheiro” é o que foi pago em notas e moedas.</p>
+          {lastFile && <p className={lastFile < plusDays(isoDate(), -7) ? 'small warn-text' : 'muted small'}>Extrato até {dateBr(lastFile).slice(0, 5)}{lastFile < plusDays(isoDate(), -7) && '. Traga um novo.'}</p>}
         </section>
       </div>
 
@@ -313,7 +308,6 @@ export default function CashView(props) {
             {shown.length === 0 && !query && (
               <div className="money-empty">
                 <p>Nada de {monthOnly(month)} ainda.</p>
-                <p className="muted small">Traga o extrato do banco deste mês ou anote uma venda ou um gasto em dinheiro.</p>
                 {!readOnly && accounts && <button className="btn small" onClick={() => { setNote(null); setImporting(true); }}>Trazer do banco</button>}
               </div>
             )}
@@ -329,14 +323,13 @@ export default function CashView(props) {
 
           {(owed > 0 || inBank.length > 0) && (
             <section className="panel money-now">
-              <h2 className="section-title">Quanto você tem agora</h2>
-              <p className="chart-help">Não muda com o mês escolhido: é o mais recente que o app sabe.</p>
+              <h2 className="section-title">Quanto você tem hoje</h2>
               <ul className="cash-list setup-list">
-                {owed > 0 && <li><span>Clientes ainda vão te pagar</span><strong>{money(owed)}</strong></li>}
+                {owed > 0 && <li><span>Clientes ainda vão pagar</span><strong>{money(owed)}</strong></li>}
                 {inBank.map(({ a, b }) => {
                   const cents = b?.balance_cents ?? a.initial_cents;
                   const day = b?.last_date && b.last_date > a.initial_date ? b.last_date : a.initial_date;
-                  return <li key={a.id}><span>{a.name}<small className="muted">{b?.last_date ? 'Pelo último extrato' : 'Valor que você informou'}, em {dateBr(day)}</small></span><strong className={cents < 0 ? 'neg' : ''}>{money(cents / 100)}</strong></li>;
+                  return <li key={a.id}><span>{a.name}<small className="muted">{b?.last_date ? 'Extrato até' : 'Informado em'} {dateBr(day)}</small></span><strong className={cents < 0 ? 'neg' : ''}>{money(cents / 100)}</strong></li>;
                 })}
               </ul>
             </section>
@@ -405,10 +398,10 @@ function Question({ fee, cashSales, cashSpent, otherMonth, canBeOrder, owed, twi
         <>
           <h2>{came ? `De onde vieram estes ${value}?` : `Com o que foram estes ${value}?`}</h2>
           <p className="muted">{readable(line.description)}, {shortDay(line.date)}</p>
-          {came && cashSales && <p className="muted small">Se é dinheiro de venda que você já anotou e depois depositou, toque em “{movedText}”.</p>}
-          {!came && cashSpent && <p className="muted small">Se você sacou para pagar um gasto em dinheiro que já anotou, toque em “{movedText}”.</p>}
-          {came && !canBeOrder && current !== 'order' && owed && <p className="muted small">É pagamento de uma encomenda daqui? Marque primeiro na encomenda que você recebeu.</p>}
-          {canBeOrder && <p className="muted small">“Já está numa encomenda” é para quando o valor todo é de encomendas marcadas como recebidas.</p>}
+          {came && cashSales && <p className="muted small">Já anotou esta venda em dinheiro? Toque em “{movedText}”.</p>}
+          {!came && cashSpent && <p className="muted small">Já anotou o gasto que pagou com este saque? Toque em “{movedText}”.</p>}
+          {came && !canBeOrder && current !== 'order' && owed && <p className="muted small">É de uma encomenda? Marque nela primeiro que você recebeu.</p>}
+          {canBeOrder && <p className="muted small">“Já está numa encomenda”: só se o valor todo for de encomendas já recebidas.</p>}
           <div className="picks">
             {twin && <button onClick={() => onAnswer('same')} disabled={busy}>É o mesmo que “{twin.description}”</button>}
             {fee && <button onClick={() => onAnswer('fee')} disabled={busy}>É “{fee.item.description}” ({money(fee.item.amount)}), menos {money(fee.fee / 100)} de taxa</button>}
@@ -476,8 +469,8 @@ export function EntryForm({ row, cash_entries: entries, categories, onSave, onRe
 
   return (
     <FormDrawer title={cash ? (isNew ? 'Anotar venda em dinheiro' : CASH_SALE) : isNew ? (cashOut ? 'Anotar gasto em dinheiro' : out ? 'Anotar gasto' : 'Anotar venda') : cashOut ? 'Gasto em dinheiro' : out ? 'Gasto' : 'Venda'} onSave={save} onClose={onClose} onRemove={isNew ? null : () => onRemove('cash_entries', f.id)} removeText="Excluir esta anotação?">
-      {cashOut && <p className="muted small">Só o que você pagou em notas e moedas. Pix, cartão e boleto chegam pelo extrato do banco.</p>}
-      {!out && <p className="muted small">{cash ? 'Só o que pagaram em notas e moedas. Pix e cartão chegam pelo extrato do banco, e pagamento de encomenda já entra sozinho.' : 'Pagamento de encomenda já entra sozinho. Anote aqui só as outras vendas.'}</p>}
+      {cashOut && <p className="muted small">Só notas e moedas. Pix, cartão e boleto vêm do extrato.</p>}
+      {!out && <p className="muted small">{cash ? 'Só notas e moedas, sem as encomendas: elas já entram sozinhas.' : 'Sem as encomendas: elas já entram sozinhas.'}</p>}
       <label className="field value-big"><span>Quanto foi? (R$)</span><input inputMode="decimal" placeholder="0,00" value={f.amount} onChange={(e) => setF({ ...f, amount: e.target.value })} autoFocus autoComplete="off" /></label>
       {!cash && <div className="field" role="group" aria-label="O que foi?">
         <span>{out ? 'Com o que você gastou?' : 'De onde veio?'}</span>
@@ -497,7 +490,7 @@ export function EntryForm({ row, cash_entries: entries, categories, onSave, onRe
         </div>
         {pickDate && <input type="date" aria-label="Dia" value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} />}
       </div>
-      <label className="field"><span>Quer escrever um detalhe? (não precisa)</span><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder={out ? 'Ex.: chocolate e leite condensado' : 'Ex.: feira da praça'} autoComplete="off" /></label>
+      <label className="field"><span>Detalhe (opcional)</span><input value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} placeholder={out ? 'Ex.: chocolate e leite condensado' : 'Ex.: feira da praça'} autoComplete="off" /></label>
     </FormDrawer>
   );
 }
