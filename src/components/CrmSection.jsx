@@ -1,21 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import AgendaView from './AgendaView.jsx';
-import CancelForm, { CanceledForm } from './CancelForm.jsx';
-import CashView, { EntryForm } from './CashView.jsx';
-import { AccountForm, CategoryForm, SetupForm } from './finance/SetupView.jsx';
-import { BillForm, NoteForm, PayForm } from './finance/Bills.jsx';
-import DataView from './DataView.jsx';
-import ClientsView, { ClientForm } from './ClientsView.jsx';
 import HomeView from './HomeView.jsx';
-import MenuLookForm from './MenuLookForm.jsx';
-import MenuView, { MenuForm, MenuItemForm } from './MenuView.jsx';
-import { DeliveryFeeForm, PaySettingsForm } from './MenuMoney.jsx';
-import OrderForm from './OrderForm.jsx';
-import OrdersView from './OrdersView.jsx';
-import TeamView from './TeamView.jsx';
-import WorkView from './WorkView.jsx';
-import ShoppingView from './ShoppingView.jsx';
-import PostsView from './PostsView.jsx';
+import { part } from './part.jsx';
 import { IconAlert, IconX } from './Icons.jsx';
 import { useGoogleAgenda } from './GoogleAgenda.jsx';
 import { addDraft, dropDraft, readDrafts, sendDrafts, withDrafts } from '../lib/drafts.js';
@@ -28,6 +13,34 @@ import { charge, menuLinkOf, payUntil, paymentText, toCheck } from '../lib/payme
 import { acceptedOrder } from '../lib/requests.js';
 import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, cleanOrder, isoDate, sameValue, savedNote, suggestRecipe, undoChanges } from '../lib/crm.js';
+
+// só o Início vem junto com o app; as outras telas e os formulários chegam quando são abertos
+const OrdersView = part(() => import('./OrdersView.jsx'));
+const AgendaView = part(() => import('./AgendaView.jsx'));
+const ClientsView = part(() => import('./ClientsView.jsx'));
+const MenuView = part(() => import('./MenuView.jsx'));
+const ShoppingView = part(() => import('./ShoppingView.jsx'));
+const CashView = part(() => import('./CashView.jsx'));
+const PostsView = part(() => import('./PostsView.jsx'));
+const DataView = part(() => import('./DataView.jsx'));
+const TeamView = part(() => import('./TeamView.jsx'));
+const WorkView = part(() => import('./WorkView.jsx'));
+const OrderForm = part(() => import('./OrderForm.jsx'), 'default', 'float');
+const CancelForm = part(() => import('./CancelForm.jsx'), 'default', 'float');
+const CanceledForm = part(() => import('./CancelForm.jsx'), 'CanceledForm', 'float');
+const ClientForm = part(() => import('./ClientsView.jsx'), 'ClientForm', 'float');
+const EntryForm = part(() => import('./CashView.jsx'), 'EntryForm', 'float');
+const BillForm = part(() => import('./finance/Bills.jsx'), 'BillForm', 'float');
+const PayForm = part(() => import('./finance/Bills.jsx'), 'PayForm', 'float');
+const NoteForm = part(() => import('./finance/Bills.jsx'), 'NoteForm', 'float');
+const MenuForm = part(() => import('./MenuView.jsx'), 'MenuForm', 'float');
+const MenuItemForm = part(() => import('./MenuView.jsx'), 'MenuItemForm', 'float');
+const DeliveryFeeForm = part(() => import('./MenuMoney.jsx'), 'DeliveryFeeForm', 'float');
+const PaySettingsForm = part(() => import('./MenuMoney.jsx'), 'PaySettingsForm', 'float');
+const MenuLookForm = part(() => import('./MenuLookForm.jsx'), 'default', 'float');
+const SetupForm = part(() => import('./finance/SetupView.jsx'), 'SetupForm', 'float');
+const AccountForm = part(() => import('./finance/SetupView.jsx'), 'AccountForm', 'float');
+const CategoryForm = part(() => import('./finance/SetupView.jsx'), 'CategoryForm', 'float');
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
 export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, savePrices, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onPlan, onJoined, openAt, topSpot, newOrder, onNewOrder, demo }) {

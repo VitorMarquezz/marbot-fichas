@@ -8,7 +8,7 @@ export function startInstall() {
   if (typeof window === 'undefined' || !window.isSecureContext || !/^https?:$/.test(window.location.protocol)) return;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); prompt = e; tell(); });
   window.addEventListener('appinstalled', () => { prompt = null; tell(); });
-  if (import.meta.env?.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => { /* sem isso o app só não abre sem internet */ }));
+  if (import.meta.env?.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => setTimeout(() => navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(() => { /* sem isso o app só não abre sem internet */ }), 5000)); // guardar tudo para usar sem internet não pode disputar a conexão com a primeira tela
 }
 export const onInstallChange = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const canInstall = () => !!prompt;

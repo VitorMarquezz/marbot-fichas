@@ -1,13 +1,14 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import App from './App.jsx';
 import LinkGoogle from './components/LinkGoogle.jsx';
 import LoginPage from './components/LoginPage.jsx';
+import { part } from './components/part.jsx';
 import { accountsOn, finishGoogleLogin, needsGoogle, openedAccount, savedUser, signOut, supabase } from './lib/account.js';
 import { isDesktop } from './lib/google.js';
 import { isInstalled } from './lib/install.js';
 import { useSignupStep } from './lib/plans.js';
 import { loadSettings, saveSettings } from './lib/settings.js';
 
+const App = part(() => import('./App.jsx'), 'default', 'full'); // quem só vê a apresentação não baixa o app
 const Landing = lazy(() => import('./components/Landing.jsx').catch(() => ({ default: LoginPage }))); // sem a apresentação, ainda dá para entrar
 const Opening = () => <div className="login-page"><p className="muted"><span className="spinner" aria-hidden="true" /> Abrindo…</p></div>;
 

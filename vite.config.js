@@ -70,6 +70,8 @@ export default defineConfig(({ mode }) => {
     envPrefix: PUBLIC,
     // o PDF é escrito direto (lib/pdf.js): as partes da biblioteca que convertem página em imagem não entram
     resolve: { alias: Object.fromEntries(['html2canvas', 'dompurify', 'canvg'].map((name) => [name, new URL('./src/lib/pdfSemTela.js', import.meta.url).pathname])) },
+    // as bibliotecas quase nunca mudam: em arquivos próprios, uma versão nova do app não faz baixar tudo de novo
+    build: { rollupOptions: { output: { manualChunks: (id) => (/node_modules\/(react|react-dom|scheduler)\//.test(id) || id.includes('vite/preload-helper') ? 'react' : id.includes('node_modules/@supabase/') ? 'supabase' : undefined) } } },
     server: { port: 5173, strictPort: true },
     preview: { port: 5173, strictPort: true },
   };

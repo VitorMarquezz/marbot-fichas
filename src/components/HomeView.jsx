@@ -5,7 +5,7 @@ import { QUOTE, birthdaysSoon, byDue, dateBr, isLive, isoDate, monthDays, orderB
 import { billAlerts, dueText, openBills } from '../lib/finance/bills.js';
 import { SHOP_NAME_MAX, hello, shopName } from '../lib/shop.js';
 import { homePlan } from '../lib/welcome.js';
-import { InviteCard } from './TeamView.jsx';
+import InviteCard from './InviteCard.jsx';
 import ProgressPanel from './ProgressPanel.jsx';
 import BestSellers from './BestSellers.jsx';
 import FirstSteps from './FirstSteps.jsx';

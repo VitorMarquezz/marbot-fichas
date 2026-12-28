@@ -1,20 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import RecipeStep from './components/RecipeStep.jsx';
-import SheetBrowser from './components/SheetBrowser.jsx';
-import QuestionDeck from './components/QuestionDeck.jsx';
-import ReviewStep from './components/ReviewStep.jsx';
-import HelpChat from './components/HelpChat.jsx';
 import CrmSection from './components/CrmSection.jsx';
 import ConnectSheet from './components/ConnectSheet.jsx';
 import SheetLink from './components/SheetLink.jsx';
-import { PublishStep, ResultStep } from './components/PublishStep.jsx';
+import { loadRest, part } from './components/part.jsx';
 import { IconAlert, IconBot, IconMenu, IconPlus, IconX } from './components/Icons.jsx';
 import { DEFAULT_SETTINGS, clearHistory, saveExpenses, loadHistory, loadSettings, pushHistory, saveSettings } from './lib/settings.js';
 import { cacheClear, isOffline, onOfflineChange } from './lib/net.js';
 import { cancelGoogle, connectGoogle, googleReady, googleStatus, isDesktop, pickGoogleSheet, readGoogle, refreshGoogle, signOutGoogle, driveRequest } from './lib/google.js';
 import { SheetsClient, createSpreadsheet, publishRecipe } from './lib/sheets.js';
 import { findSheet } from './lib/findSheet.js';
-import { readIngredients } from './lib/localParser.js';
 import { buildQuestions, fillAnswers, openQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
 import { toNum } from './lib/number.js';
 import { unitSummary } from './lib/costs.js';
@@ -26,11 +20,20 @@ import { readDrafts } from './lib/drafts.js';
 import { OPERATOR_VIEWS, isOperator } from './lib/team.js';
 import { hasPosts } from './lib/posts.js';
 import { createDrive } from './lib/drive.js';
-import InstallView from './components/InstallView.jsx';
 import NoticeBell from './components/NoticeBell.jsx';
 import { createUsage } from './lib/usage.js';
 import { BottomNav, Sidebar } from './components/Nav.jsx';
 import Welcome, { useWelcome } from './components/Welcome.jsx';
+
+// chegam quando são abertos, para o app começar mais leve
+const HelpChat = part(() => import('./components/HelpChat.jsx'), 'default', 'float');
+const SheetBrowser = part(() => import('./components/SheetBrowser.jsx'));
+const RecipeStep = part(() => import('./components/RecipeStep.jsx'));
+const QuestionDeck = part(() => import('./components/QuestionDeck.jsx'));
+const ReviewStep = part(() => import('./components/ReviewStep.jsx'));
+const PublishStep = part(() => import('./components/PublishStep.jsx'), 'PublishStep');
+const ResultStep = part(() => import('./components/PublishStep.jsx'), 'ResultStep');
+const InstallView = part(() => import('./components/InstallView.jsx'));
 
 const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'shopping', 'posts', 'data', 'team'];
 
@@ -129,6 +132,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
   useEffect(() => onOfflineChange(setOfflineState), []);
   useEffect(() => { setCatalog(null); recipeCache.current = { at: 0, list: [] }; }, [client]); // outra planilha, ou saiu da demonstração
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step, view]);
+  useEffect(() => { const t = setTimeout(loadRest, 4000); return () => clearTimeout(t); }, []);
 
   function connectStage() {
     if (!googleOn) return googleReady ? 'login' : 'off';
@@ -302,6 +306,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     try {
       setBusy('Lendo a planilha…');
       const c = await ensureCatalog();
+      const { readIngredients } = await import('./lib/localParser.js');
       const raw = readIngredients({ fields, catalog: c.ingredients, tabs: c.tabs.map((t) => t.title) });
       const a = prepareAnalysis(raw, c.ingredients, c.tabs);
       if (!a.items.length) throw new Error('Escreva pelo menos um ingrediente.');

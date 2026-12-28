@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { STATUS, addDays, byDue, dateBr, isoDate, nextStatus, parseDate, statusOf } from '../lib/crm.js';
 import { mapLink } from '../lib/delivery.js';
-import { InviteCard } from './TeamView.jsx';
+import InviteCard from './InviteCard.jsx';
 import { PhotoButton } from './OrderPhoto.jsx';
 
 /** Tela de quem é da produção: o que fazer e para quando, sem nenhum valor. */
