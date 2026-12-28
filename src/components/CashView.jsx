@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { CASH_SALE, cashCategory, cashFlow, cashOfMonth, cleanEntry, entryProblem, isCashExpense, plainCategory } from '../lib/cash.js';
+import { CASH_SALE, bankReady, cashCategory, cashFlow, cashOfMonth, cleanEntry, entryProblem, isCashExpense, plainCategory } from '../lib/cash.js';
 import { dateBr, isoDate, orderBalance, parseDate, shiftMonth } from '../lib/crm.js';
 import { BillsPanel } from './finance/Bills.jsx';
 import ChannelPanel from './finance/ChannelPanel.jsx';
@@ -36,6 +36,7 @@ export default function CashView(props) {
   const [all, setAll] = useState(false);
   const [query, setQuery] = useState('');
   const [bank, setBank] = useState({ lines: [], balances: [] });
+  const [bankFrom, setBankFrom] = useState(''); // desde quando as linhas do banco já chegaram; vazio = ainda não chegaram
   const [error, setError] = useState('');
   const [later, setLater] = useState([]); // perguntas deixadas para depois
   const [focus, setFocus] = useState(null); // linha do banco que a pessoa tocou para corrigir
@@ -47,13 +48,15 @@ export default function CashView(props) {
 
   const load = useCallback(async () => {
     const mine = ++turn.current;
+    const range = rangeOf(month);
     try {
       // seis meses para trás: o app aprende com as respostas antigas, e os gráficos mostram os meses anteriores
-      const [lines, balances] = await Promise.all([store.lines(rangeOf(month)), store.balances()]);
+      const [lines, balances] = await Promise.all([store.lines(range), store.balances()]);
       if (mine === turn.current) { setBank({ lines, balances }); setError(''); }
     } catch (e) {
       if (mine === turn.current) setError(e.outdated ? '' : 'Não consegui mostrar o que veio do banco. Confira a internet.');
     }
+    if (mine === turn.current) setBankFrom(range.from); // com erro também: mostra as anotações, com o aviso
   }, [store, month]);
   useEffect(() => { load(); }, [load, accounts]);
   useEffect(() => { if (focus) ask.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, [focus]);
@@ -87,6 +90,7 @@ export default function CashView(props) {
 
   const org = organizations?.[0];
   const accs = active(accounts);
+  const ready = bankReady(accs, bankFrom, month);
   const lines = bank.lines.filter((l) => accs.some((a) => a.id === l.account_id));
   const { items, questions, moved, inOrder } = joinBank(cashFlow(orders, entries, clients, bills || []), lines, categories, bills || []);
   const list = cashOfMonth(items, month);
@@ -235,7 +239,8 @@ export default function CashView(props) {
       {error && <div className="callout bad" role="alert"><IconAlert /><p>{error}</p></div>}
 
       <div className="money-top">
-        <section className={`panel money-hero ${left < 0 ? 'is-neg' : left > 0 ? 'is-pos' : ''}`}>
+        <section className={`panel money-hero ${!ready ? '' : left < 0 ? 'is-neg' : left > 0 ? 'is-pos' : ''}`}>
+          {!ready ? <p role="status"><span className="spinner" aria-hidden="true" /> Somando {monthOnly(month)}…</p> : <>
           <p>{left < 0 ? 'Faltou' : 'Sobrou'} em {monthOnly(month)}</p>
           <strong className={left < 0 ? 'neg' : ''}><span className="cur">R$</span>{money(Math.abs(left)).replace(/^R\$\s*/, '')}</strong>
           <div className="money-io">
@@ -250,9 +255,10 @@ export default function CashView(props) {
               <span aria-hidden="true">›</span>
             </button>
           )}
+          </>}
         </section>
 
-        {question && !readOnly && (org?.onboarded_at || focused) && (
+        {ready && question && !readOnly && (org?.onboarded_at || focused) && (
           <div ref={ask} className="ask-spot" tabIndex={-1}>
             <Question
               key={`${question.type}${question.line.id}`} question={question} current={current} items={items} categories={categories} busy={busy} onAnswer={answer} onCreate={createAndAnswer}
@@ -277,6 +283,7 @@ export default function CashView(props) {
 
       <div className="money-cols">
         <div className="money-main">
+          {ready && <>
           {months.some((m) => m.count > 0) && <MoneyCake items={items} months={months} month={month} tips={tips} onPick={pickMonth} />}
 
           <section className="panel money-happened">
@@ -317,6 +324,7 @@ export default function CashView(props) {
           <ChannelPanel orders={orders} month={month} />
 
           <ReportPanel items={items} categories={categories} month={month} />
+          </>}
         </div>
         <div className="money-side">
           {bills && <BillsPanel bills={bills} orders={orders} clients={clients} have={bank.balances.some((b) => b.last_date) ? bank.balances.reduce((a, b) => a + b.balance_cents, 0) : null} readOnly={readOnly} openDrawer={openDrawer} openOrder={openOrder} onUndoPay={undoPay} onPay={payClick} />}

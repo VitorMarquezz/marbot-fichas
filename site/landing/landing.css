@@ -118,8 +118,8 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 72px; }
 .lp .lp-soon { background: var(--ink); color: #fff; margin-bottom: 18px; }
 .lp .lp-panel .lp-head { margin-bottom: 32px; }
 .lp .lp-panel .lp-head p, .lp .lp-does { color: #4a4526; }
-.lp .lp-panel .lp-week { margin-inline: 0; padding-inline: clamp(20px, 4.4vw, 56px); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 20px; }
-.lp .lp-week ol { display: grid; grid-template-columns: repeat(7, minmax(132px, 1fr)); gap: 10px; min-width: min-content; }
+.lp .lp-panel .lp-week { margin-inline: 0; padding-inline: clamp(20px, 4.4vw, 56px); overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 20px; scrollbar-width: thin; scrollbar-color: rgba(74, 69, 38, .35) transparent; }
+.lp .lp-week ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; }
 .lp .lp-week li { scroll-snap-align: start; }
 .lp .lp-week b { display: block; margin-bottom: 6px; font-size: .95rem; }
 .lp .lp-tile { position: relative; aspect-ratio: 9 / 14; border-radius: 12px; overflow: hidden; background: var(--deep); color: #fff; }
@@ -199,7 +199,7 @@ html:has(.lp) { scroll-behavior: smooth; scroll-padding-top: 72px; }
   .lp .lp-top nav a { padding: 12px 0; font-size: 1.05rem; }
   .lp .lp-top nav .lp-in { margin-left: 0; }
   .lp .lp-does { grid-template-columns: 1fr 1fr; }
-  .lp .lp-week ol { grid-template-columns: repeat(7, 150px); }
+  .lp .lp-week ol { grid-template-columns: repeat(7, 150px); min-width: min-content; }
   .lp .lp-demo { min-height: 0; }
   .lp .lp-close img { height: 320px; min-height: 0; }
   .lp .lp-phones { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 20px; margin-inline: -20px; border-radius: 0; }

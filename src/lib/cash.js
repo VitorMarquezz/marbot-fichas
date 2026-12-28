@@ -54,3 +54,10 @@ export function entryProblem(e) {
   if (!e.date) return 'Escolha a data.';
   return dateProblem(e.date);
 }
+
+/**
+ * O resumo do mês já pode aparecer? Antes de as linhas do banco chegarem, a soma sairia pela metade e trocaria na frente da pessoa.
+ * @param {object[]} accounts contas do banco em uso; sem nenhuma, não há o que esperar
+ * @param {string} from primeiro dia já carregado do banco ('' = nada ainda)
+ */
+export const bankReady = (accounts, from, month) => !accounts.length || (!!from && from <= `${month}-01`);

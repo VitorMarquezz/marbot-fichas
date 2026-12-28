@@ -52,10 +52,11 @@ export function startLanding(root) {
       const still = box.querySelector('img');
       const animated = () => { const i = new Image(); i.onload = () => { still.src = i.src; }; i.src = './landing/bombom-girando.webp'; };
       if (safari) { animated(); return; }
+      // a foto parada continua por baixo: se o navegador segurar o vídeo, o cartão não fica vazio
       const v = document.createElement('video');
       Object.assign(v, { src: './landing/bombom-girando.webm', muted: true, loop: true, autoplay: true, playsInline: true });
       v.setAttribute('aria-hidden', 'true');
-      v.addEventListener('playing', () => { v.classList.add('lp-on'); still.style.opacity = 0; }, { once: true });
+      v.addEventListener('playing', () => { v.classList.add('lp-on'); }, { once: true });
       v.addEventListener('error', () => { v.remove(); animated(); }, { once: true });
       box.append(v);
       v.play().catch(() => {});

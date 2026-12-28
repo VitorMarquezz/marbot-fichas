@@ -177,8 +177,9 @@ export function createAgendaSync({ request, link, load, timeZone = Intl.DateTime
       const now = minutes == null ? '' : String(minutes);
       return {
         ...e, start: zoned(e.start), end: zoned(e.end), status: 'confirmed',
-        // só mexe no lembrete quando ele mudou no Forná; o que a pessoa ajustou no Google continua
-        ...(now === before ? {} : { reminders: now ? { useDefault: false, overrides: [{ method: 'popup', minutes }] } : { useDefault: true } }),
+        // só mexe no lembrete quando ele mudou no Forná; o que a pessoa ajustou no Google continua.
+        // Sem lembrete é lista vazia: o PATCH mantém o que não vai no pedido, e o Google recusa (400) o padrão junto com o lembrete antigo
+        ...(now === before ? {} : { reminders: { useDefault: false, overrides: now ? [{ method: 'popup', minutes }] : [] } }),
         extendedProperties: { private: { fornada: '1', remind: now, version: fingerprint(minutes == null ? e : { ...e, remind: minutes }) } },
       };
     };

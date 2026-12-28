@@ -54,7 +54,7 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
       {error && <div className="callout bad" role="alert"><p>{error}</p><button className="btn small" onClick={load}>Tentar de novo</button></div>}
       {!saved && !error && <section className="panel"><p className="muted small"><span className="spinner" aria-hidden="true" /> Carregando…</p></section>}
       {saved && (tab === 'week' || tab === 'video') && (
-        <WeekView {...{ orders, menu_items, store, readOnly, saveProfile }} view={tab} profile={saved.profile} onScript={() => setTab('video')} onSetup={() => setTab('text')} onCreate={(pedido) => { setStart(pedido); setTab('text'); }} onUsed={(n) => count('text', n)} />
+        <WeekView {...{ orders, menu_items, store, readOnly, saveProfile }} view={tab} profile={saved.profile} aiUsed={store.demo || saved.posts.length > 0} onScript={() => setTab('video')} onSetup={() => setTab('text')} onCreate={(pedido) => { setStart(pedido); setTab('text'); }} onUsed={(n) => count('text', n)} />
       )}
       {saved && tab === 'week' && <DriveCard drive={drive} products={postProducts(menu_items, orders)} readOnly={readOnly} />}
       {saved && tab === 'reply' && <ReplyView {...{ menu_items, readOnly, saveProfile }} profile={saved.profile} />}

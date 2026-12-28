@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { byCategory, cashFlow, cashOfMonth, cleanEntry, entryProblem } from '../src/lib/cash.js';
+import { bankReady, byCategory, cashFlow, cashOfMonth, cleanEntry, entryProblem } from '../src/lib/cash.js';
 import { cleanOrder, receivedOn } from '../src/lib/crm.js';
 
 const order = (x = {}) => ({ id: 'o', client_id: 'c', due_date: '2027-01-10', created_at: '2026-12-01T12:00:00Z', items: [{ name: 'Bolo', qty: 1, price: 200 }], delivery: false, deposit: 50, balance_paid: false, ...x });
@@ -37,4 +37,13 @@ test('lançamentos: valor em formato brasileiro, categorias somadas e validaçã
   assert.match(entryProblem(e({ description: ' ' })), /o que foi/);
   assert.match(entryProblem(e({ amount: '0' })), /valor/);
   assert.match(entryProblem(e({ date: '' })), /data/);
+});
+
+test('o resumo espera as linhas do banco, para o total não trocar na frente da pessoa', () => {
+  const accounts = [{ id: 'a' }];
+  assert.equal(bankReady(accounts, '', '2026-12'), false);
+  assert.equal(bankReady(accounts, '2026-07-01', '2026-12'), true);
+  assert.equal(bankReady(accounts, '2026-07-01', '2026-08'), true); // mês que já veio junto não espera de novo
+  assert.equal(bankReady(accounts, '2026-07-01', '2026-06'), false);
+  assert.equal(bankReady([], '', '2026-12'), true); // sem conta do banco, não há o que esperar
 });

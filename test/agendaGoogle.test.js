@@ -38,7 +38,13 @@ function fake({ orders = [], saved = null, fail } = {}) {
       }
       if (method === 'POST') { if (events.has(data.id)) return reply(409); events.set(data.id, data); return reply(200, data); }
       if (!events.has(ev)) return reply(404);
-      if (method === 'PATCH') { events.set(ev, { ...events.get(ev), ...data }); return reply(200); }
+      if (method === 'PATCH') {
+        const old = events.get(ev);
+        const next = { ...old, ...data, ...(data.reminders && { reminders: { ...old.reminders, ...data.reminders } }) }; // o PATCH junta os campos de dentro
+        if (next.reminders?.useDefault && next.reminders.overrides?.length) return reply(400, { error: { errors: [{ reason: 'cannotUseDefaultRemindersAndSpecifyOverride' }] } });
+        events.set(ev, next);
+        return reply(200);
+      }
       events.get(ev).status = 'cancelled';
       return reply(204);
     },
@@ -220,5 +226,14 @@ test('lembrete: põe, muda e tira no Google, sem mexer no que a pessoa ajustou l
   assert.deepEqual(await g.sync.sync(), { inserted: 0, updated: 0, removed: 0 });
   g.state.orders = [order(1)];
   await g.sync.sync();
-  assert.deepEqual(g.live()[0].reminders, { useDefault: true });
+  assert.deepEqual(g.live()[0].reminders, { useDefault: false, overrides: [] });
+});
+
+test('encomenda com lembrete que foi entregue: o Google aceita e o lembrete sai', async () => {
+  const g = fake({ orders: [order(1, { remind: 30 }), order(2)] });
+  await g.sync.sync();
+  g.state.orders = [order(1, { remind: 30, status: 'entregue' }), order(2, { status: 'pronta' })];
+  assert.equal((await g.sync.sync()).updated, 2);
+  assert.deepEqual(g.live()[0].reminders.overrides, []);
+  assert.match(g.live()[0].summary, /^Entregue/);
 });

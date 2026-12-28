@@ -11,7 +11,7 @@ const PIC = { gravar: 'gravar', carrossel: 'carrossel', reels: 'festa', story: '
 const WHO = [['eu', 'Eu aparecendo'], ['maos', 'Só as mãos'], ['doce', 'Só o doce']];
 
 /** A tela do dia a dia: o que fazer hoje e o resto da semana. */
-export default function WeekView({ view, orders, menu_items, store, readOnly, profile, saveProfile, onCreate, onScript, onSetup, onUsed }) {
+export default function WeekView({ view, orders, menu_items, store, readOnly, profile, saveProfile, aiUsed, onCreate, onScript, onSetup, onUsed }) {
   const prefs = { ...DEFAULT_PREFS, ...profile?.dados?.semana };
   const today = isoDate();
   const [marks, setMarks] = useState({});
@@ -28,8 +28,9 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
   useEffect(() => {
     store.weekMarks().then(setMarks, fail);
     store.savedScript(weekDays(today)[0]).then(setScript, () => {});
-    // o Radar é um extra: sem ele, a semana sai do mesmo jeito
-    store.radar().then((r) => setRadar(r), () => {});
+    // o Radar é um extra: sem ele, a semana sai do mesmo jeito. Só é pedido a quem já criou algo com a IA:
+    // com a função `agentes` fora do ar, o pedido automático só enchia o navegador de erros
+    if (aiUsed) store.radar().then((r) => setRadar(r), () => {});
   }, [store]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const temas = radar?.temas;
