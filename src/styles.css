@@ -729,3 +729,18 @@ textarea {
 .yield-check p { margin: 0; flex: 1 1 260px; }
 .yield select { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; font: inherit; color: var(--ink); }
 .yield + .yield { margin-top: 8px; }
+
+/* preço no iFood e no 99Food */
+.app-prices { display: grid; gap: 10px; justify-items: start; margin-bottom: 20px; }
+.panel > .app-prices { margin: 0; }
+.app-prices p, .app-prices ul { margin: 0; }
+.app-prices ul { justify-self: stretch; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px; padding: 0; list-style: none; }
+.app-prices li { display: grid; justify-items: start; align-content: start; gap: 2px; padding: 14px 16px; border-radius: var(--r-md); background: var(--caramel-soft); }
+.app-prices li strong { font-size: 24px; font-weight: 700; line-height: 1.25; font-variant-numeric: tabular-nums; }
+.app-name { font-weight: 600; }
+.app-ask { justify-self: stretch; display: grid; gap: 10px; justify-items: start; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
+.app-plans { display: flex; flex-wrap: wrap; gap: 8px; }
+.app-plans small { font-weight: 500; }
+.tag-card .app-prices { margin: 18px 0 0; padding: 14px; border-radius: var(--r-md); background: var(--card); color: var(--ink); }
+.app-ask input { padding: 9px 10px; border: 1px solid var(--control); border-radius: var(--r-sm); background: var(--card); font-size: 16px; }
+.app-ask input:focus { outline: none; border-color: var(--brand); box-shadow: var(--focus); }

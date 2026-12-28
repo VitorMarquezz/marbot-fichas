@@ -580,7 +580,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
         )}
 
         {step === 'review' && draft && catalog && (
-          <ReviewStep draft={draft} setDraft={setDraft} catalog={catalog} onBack={() => setStep('questions')} onPublish={publish} readOnly={readOnly} />
+          <ReviewStep draft={draft} setDraft={setDraft} catalog={catalog} onBack={() => setStep('questions')} onPublish={publish} onSaveApps={async (patch) => { await client.saveApps(patch); await ensureCatalog(true); }} readOnly={readOnly} />
         )}
 
         {step === 'publish' && (

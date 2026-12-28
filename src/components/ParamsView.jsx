@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { money, salePrice, savedNotice, validateParams } from '../lib/costs.js';
 import { EXAMPLE, SIZES, SUGGESTION } from '../lib/fixedCost.js';
 import { toNum } from '../lib/number.js';
+import AppPrices from './AppPrices.jsx';
 import FixedCostHelper from './FixedCostHelper.jsx';
 import FixedCostQuiz from './FixedCostQuiz.jsx';
 import { IconAlert, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
@@ -117,7 +118,7 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
                   <button type="button" className="btn small" onClick={() => setF({ ...f, perTab: f.perTab.map((x) => ({ ...x, fixed: '' })) })}>Usar o valor geral em todos</button>
                 )}
                 <p className="small">Exemplo com os valores desta tela: se uma unidade custa {money(2)} (já com perda, embalagem e custo fixo), o preço fica {money(sample)}. Tirando o custo e o cartão, sobram {money(sample * (1 - now.card) - 2)}.</p>
-                <p className="muted small">O preço só considera o que está na receita e aqui. Não entram, por exemplo, seu tempo de trabalho, impostos, entrega ou taxa de aplicativo. Se você paga algum deles, ele sai do que sobra. Para imposto, confirme o valor com um contador.</p>
+                <p className="muted small">O preço só considera o que está na receita e aqui. Não entram, por exemplo, seu tempo de trabalho, impostos ou entrega. A taxa do iFood e do 99Food entra só no preço de cada aplicativo. Se você paga algum deles, ele sai do que sobra. Para imposto, confirme o valor com um contador.</p>
               </div>
             )}
             {!readOnly && (
@@ -163,6 +164,9 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
           </div>
         )}
         {!editing && missing.length > 0 && <p className="muted small">Usam o valor geral: {missing.map((t) => t.title).join(', ')}.</p>}
+      </section>
+      <section className="panel">
+        <AppPrices apps={params.apps} onSave={async (patch) => { await client.saveApps(patch); await reload(); }} readOnly={readOnly} />
       </section>
       <p className="muted small">Margem diferente só para uma receita: mude a linha Margem dela direto na planilha. O app mantém esse valor quando você edita a receita.</p>
 

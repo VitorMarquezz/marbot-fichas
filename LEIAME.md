@@ -44,6 +44,8 @@ As receitas ficam numa planilha da **conta Google de cada pessoa**. O app só v�
 
 A ligação continua entre um dia e outro, e em todos os aparelhos. O Google só aparece de novo se você retirar o acesso, ficar seis meses sem usar, escolher uma planilha que já tem ou pedir para ver seus compromissos, ou se o próprio Google exigir.
 
+Para vender no iFood ou no 99Food, abra a receita e escolha o aplicativo em **Vender também nos aplicativos**. O app mostra o preço que deixa o mesmo lucro, em reais, da venda direta. A taxa vale para todas as receitas e fica nas linhas 62 a 64 da aba PARÂMETROS. As taxas sugeridas ficam em `src/lib/appPrices.js`, com a data da consulta. Mensalidade, frete e promoções não entram.
+
 Para apagar um tipo de doce inteiro, escolha a aba em **Minhas receitas** e toque em **Excluir aba**, embaixo da lista. O app mostra quantas receitas saem junto e pede a confirmação. Se apagar sem querer, abra a planilha no Google e use **Arquivo → Histórico de versões**.
 
 Para trocar de planilha ou desconectar, vá até o fim da tela **Minhas receitas**, em **Sua planilha**. Desconectar vale para todos os aparelhos e inclui a agenda. Quem usava a versão antiga conecta de novo uma vez.

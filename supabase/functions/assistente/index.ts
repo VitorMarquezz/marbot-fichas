@@ -103,7 +103,8 @@ Tela «Ingredientes»: «Adicionar ingrediente» pede nome, o que vem no pacote 
 Tela «Como calculo o preço», botão «Editar valores»: perda, margem, taxa do cartão e custo fixo por unidade.
 Custo fixo é a parte das contas da cozinha (luz, gás, aluguel) em cada unidade. A sugestão de R$ 0,60 é só um ponto de partida. «Não sei calcular, me ajude» faz perguntas e separa a conta da casa.
 Preço = custo por unidade ÷ (1 − margem − taxa do cartão). A margem é parte do preço de venda.
-Não entram no preço: tempo de trabalho, impostos, entrega e taxa de aplicativo.
+Não entram no preço: tempo de trabalho, impostos e entrega.
+iFood e 99Food: abra a receita e, em «Vender também nos aplicativos», escolha o aplicativo e quem entrega. O app mostra o preço que deixa o mesmo lucro da venda direta depois da taxa. A taxa vale para todas as receitas; mude em «Mudar taxa». Mensalidade, frete e promoções não entram. O app não recebe pedidos nem vendas do iFood e do 99Food: anote a encomenda e escolha o canal.
 
 # Cardápio
 Mostra os produtos por um link. Primeiro, «Montar meu cardápio» com nome e WhatsApp. Depois, «Novo produto» com foto, nome e preço. Por fim, «Colocar no ar» e «Copiar link».

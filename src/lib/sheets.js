@@ -1,4 +1,5 @@
 import { sheetsRequest } from './google.js';
+import { APPS, isFee } from './appPrices.js';
 import { missingTabs, newSpreadsheet, prepareRequests, recipeTabRequests } from './newSheet.js';
 import { BOX_ROWS, buildFichaRequests, buildFichaValues, fichaLayout, methodFromNote, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula } from './formulas.js';
 import { parseFichas, readBox, unitProfitPlan } from './browse.js';
@@ -9,6 +10,10 @@ import { OfflineError, assertOnline, cacheGet, cacheSet, isNetworkError, isOffli
 const P_GENERAL = 'C5:C8'; // perda, taxa do cartão, margem padrão, custo fixo padrão
 const P_TABLE_FIRST = 12; // tabela "Valores por aba": B=aba, C=custo fixo, D=margem
 const P_TABLE_LAST = 60;
+// Taxas do iFood e do 99Food, abaixo da tabela: B=aplicativo, C=taxa em fração (vazia = não vende nele)
+const P_APPS_FIRST = 62;
+const P_APPS_LAST = P_APPS_FIRST + APPS.length;
+const P_APPS_TITLE = 'Taxas dos aplicativos de entrega';
 const SAME_MARGIN = '=$C$7';
 const SAME_FIXED = '=$C$8';
 const FOLLOWS_GENERAL = /^=\s*\$?C\$?[78]\s*$/i;
@@ -122,7 +127,10 @@ export class SheetsClient {
   /** Lê a aba PARÂMETROS: valores gerais e a tabela por aba. */
   async loadParams() {
     const t = quoteTab(this.paramsTab);
-    const [gen, table] = await this.getValues([`${t}!${P_GENERAL}`, `${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`]);
+    const [[gen, table], apps] = await Promise.all([
+      this.getValues([`${t}!${P_GENERAL}`, `${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`]),
+      this.loadApps().catch(() => ({})), // planilha curta ou sem cópia no aparelho: o resto funciona igual
+    ]);
     const g = (i) => num(gen[i]?.[0]);
     // célula que só repete o valor geral (=$C$8) ou vazia: a aba não tem valor próprio
     const [formulas] = await this.getValues([`${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`], 'FORMULA');
@@ -130,7 +138,36 @@ export class SheetsClient {
     const perTab = table
       .map((r, i) => ({ tab: str(r[0]), fixed: own(r, i, 1), margin: own(r, i, 2), row: P_TABLE_FIRST + i }))
       .filter((x) => x.tab);
-    return { loss: g(0), card: g(1), margin: g(2), fixed: g(3), perTab, nextRow: P_TABLE_FIRST + table.length };
+    return { loss: g(0), card: g(1), margin: g(2), fixed: g(3), perTab, nextRow: P_TABLE_FIRST + table.length, apps };
+  }
+
+  /** Taxa de cada aplicativo de entrega: { ifood: 0.152, '99food': null }. */
+  async loadApps() {
+    const [rows] = await this.getValues([`${quoteTab(this.paramsTab)}!B${P_APPS_FIRST}:C${P_APPS_LAST}`]);
+    if (str(rows[0]?.[0]) !== P_APPS_TITLE) {
+      if (rows.some((r) => r.some((v) => str(v)))) throw new Error(`As linhas ${P_APPS_FIRST} a ${P_APPS_LAST} da aba ${this.paramsTab} já têm outra coisa escrita. Mude de lugar na planilha e tente de novo.`);
+      return {};
+    }
+    return Object.fromEntries(APPS.map((a, i) => { const v = num(rows[i + 1]?.[1]); return [a.id, isFee(v) ? v : null]; }));
+  }
+
+  /** Muda a taxa só dos aplicativos em `patch`. Relê antes, para não desfazer o que outro aparelho gravou nem escrever por cima de outra coisa. */
+  async saveApps(patch) {
+    assertOnline();
+    const tab = (await this.meta()).sheets.map((x) => x.properties).find((x) => x.title === this.paramsTab);
+    if (!tab) throw new Error(`Não achei a aba ${this.paramsTab} na planilha.`);
+    const lacking = P_APPS_LAST - (tab.gridProperties?.rowCount ?? P_APPS_LAST);
+    const apps = { ...(lacking > 0 ? {} : await this.loadApps()), ...patch };
+    if (isOffline()) throw new OfflineError(); // a leitura veio da cópia do aparelho
+    const text = (v) => ({ userEnteredValue: { stringValue: v } });
+    const rows = [
+      { values: [text(P_APPS_TITLE), {}] },
+      ...APPS.map((a) => ({ values: [text(a.name), isFee(apps[a.id]) ? { userEnteredValue: { numberValue: apps[a.id] }, userEnteredFormat: { numberFormat: { type: 'PERCENT', pattern: '0.0#%' } } } : {}] })),
+    ];
+    await this.batch([
+      ...(lacking > 0 ? [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: lacking } }] : []),
+      { updateCells: { start: { sheetId: tab.sheetId, rowIndex: P_APPS_FIRST - 1, columnIndex: 1 }, rows, fields: 'userEnteredValue,userEnteredFormat.numberFormat' } },
+    ]);
   }
 
   /** Grava os parâmetros. p = { loss, card, margin, fixed, perTab:[{tab,fixed,margin,row?}] } (percentuais em fração: 0,05 = 5%). */

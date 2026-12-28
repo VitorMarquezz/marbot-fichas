@@ -10,6 +10,7 @@ export const FAQ = [
   ['Excluí um cliente ou uma encomenda sem querer', 'Abra «Meus dados», no menu, e toque em «Recuperar» ao lado do que foi excluído. A encomenda volta com o cliente e com os valores.'],
   ['Como guardo uma cópia de tudo?', 'Abra «Meus dados», no menu. Dá para baixar tabelas que abrem no Excel ou «Tudo num arquivo só». As receitas não vão junto: elas já ficam na sua planilha do Google.'],
   ['Como calculo o preço de um doce?', 'Em «Minhas receitas», toque em «Nova receita aqui», cole a receita e responda às perguntas. O app soma ingredientes, embalagem e custo fixo e mostra o preço por unidade. A margem é mudada em «Como calculo o preço».'],
+  ['Por quanto vendo no iFood e no 99Food?', 'Abra a receita em «Minhas receitas» e, em «Vender também nos aplicativos», escolha o aplicativo e quem entrega. O app mostra o preço que deixa o mesmo lucro depois da taxa. Confira a taxa no seu contrato.'],
   ['Trabalho em casa. Como sei o meu custo fixo?', 'Em «Como calculo o preço», toque em «Não sei calcular, me ajude». O app pergunta sobre a casa, o forno e a geladeira e separa a parte da confeitaria nas contas. É uma estimativa, e você pode ajustar.'],
   ['O preço de um ingrediente mudou', 'Abra «Ingredientes», toque no lápis ao lado dele e escreva o preço novo. As receitas que usam o ingrediente se atualizam sozinhas.'],
   ['O preço da receita saiu estranho', 'Confira primeiro quantas unidades ela rende e o que vem no pacote de cada ingrediente. Para mudar, abra a receita em «Minhas receitas» e toque em «Editar receita».'],

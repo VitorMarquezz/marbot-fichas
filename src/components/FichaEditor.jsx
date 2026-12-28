@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { appPrices } from '../lib/appPrices.js';
 import { computeCosts, hasOwnFixed, money, pctFmt } from '../lib/costs.js';
 import { SIZES, sizeOf } from '../lib/fixedCost.js';
 import { toNum } from '../lib/number.js';
@@ -133,10 +134,11 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
           <div><dt>Embalagens</dt><dd>{money(c.packaging)}</dd></div>
           <div><dt>Custo total</dt><dd>{money(c.total)}</dd></div>
           <div className="big"><dt>Preço por unidade</dt><dd>{money(c.sale)}</dd></div>
+          {appPrices(catalog.params?.apps, c.unit, c.unitProfit).map((a) => a.result && <div key={a.id}><dt>Preço no {a.name}</dt><dd>{money(a.result.price)}</dd></div>)}
           <div><dt>Preço da receita</dt><dd>{money(c.recipe)}</dd></div>
           <div className="profit"><dt>Lucro por unidade</dt><dd>{money(c.unitProfit)}</dd></div>
           <div className="profit"><dt>Lucro total</dt><dd>{money(c.profit)}</dd></div>
-          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; o app confere ao salvar. Não entram seu tempo de trabalho, impostos, entrega ou taxa de aplicativo.</dt></div>
+          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; o app confere ao salvar. Não entram seu tempo de trabalho, impostos ou entrega.</dt></div>
         </dl>
       </div>
 

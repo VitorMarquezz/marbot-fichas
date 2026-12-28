@@ -67,6 +67,7 @@ export class DemoClient {
   async loadCatalog() { await this.wait(300); return { ...this.catalog, ingredients: [...this.catalog.ingredients], params: structuredClone(this.catalog.params) }; }
   async loadParams() { return structuredClone(this.catalog.params); }
   async saveParams(p) { await this.wait(); this.catalog.params = { ...this.catalog.params, ...p, perTab: p.perTab.map((x, i) => ({ ...x, row: 12 + i })) }; }
+  async saveApps(patch) { await this.wait(); this.catalog.params.apps = { ...this.catalog.params.apps, ...patch }; }
   async prefetchAll() {}
   async deleteFicha(tab, _sheetId, ficha) { await this.wait(); this.fichas[tab] = (this.fichas[tab] || []).filter((f) => f.name !== ficha.name); }
   async deleteTab(tab) {

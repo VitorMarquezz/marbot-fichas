@@ -4,6 +4,7 @@ import { lacksUnitProfit } from '../lib/browse.js';
 import { toNum } from '../lib/number.js';
 import { OLD_AFTER, ago, isOld, oldInRecipe, priceCheck } from '../lib/priceAge.js';
 import { norm } from '../lib/match.js';
+import AppPrices from './AppPrices.jsx';
 import FichaEditor from './FichaEditor.jsx';
 import PackagingPanel, { RowNote, rowKeys } from './PackagingPanel.jsx';
 import ParamsView from './ParamsView.jsx';
@@ -127,6 +128,11 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
     await load(true);
   }
 
+  async function saveApps(patch) {
+    await client.saveApps(patch);
+    await loadCatalog(true);
+  }
+
   const [adding, setAdding] = useState(false);
   /** Põe a linha "Lucro por unidade" nas receitas antigas de todas as abas da planilha do Google. */
   async function addUnitProfit() {
@@ -160,7 +166,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
   const keyOf = (f) => `${active}:${f.row}`;
   // em tela larga sempre há uma receita aberta: a escolhida ou a primeira da lista
   const picked = wide ? fichas.find((f) => open.has(keyOf(f))) || fichas[0] : null;
-  const body = (f) => <FichaBody key={`${keyOf(f)}:${f.name}`} f={f} startEditing={editNow === f.name} onEditing={setEditing} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />;
+  const body = (f) => <FichaBody key={`${keyOf(f)}:${f.name}`} f={f} startEditing={editNow === f.name} onEditing={setEditing} tab={tab.title} sheetUrl={sheetUrl} sheetId={tab.sheetId} catalog={catalog} readOnly={readOnly} onSaveApps={saveApps} onDelete={() => removeFicha(f)} onSave={(data) => editFicha(f, data)} />;
   const toggle = (key) => setOpen((s) => { if (wide) return new Set([key]); const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
 
   return (
@@ -266,7 +272,7 @@ export default function SheetBrowser({ section = 'sheet', openRecipe, onOpened, 
 const WIDE = '(min-width: 1100px)';
 const TIMES = [[0.5, '½', 'Meia receita'], [1, '1x', 'Uma receita'], [2, '2x', 'Duas receitas'], [3, '3x', 'Três receitas']];
 
-function FichaBody({ f, startEditing = false, onEditing, tab, sheetUrl, sheetId, catalog, onDelete, onSave, readOnly }) {
+function FichaBody({ f, startEditing = false, onEditing, tab, sheetUrl, sheetId, catalog, onDelete, onSave, onSaveApps, readOnly }) {
   const t = f.totals;
   const [confirm, setConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -302,10 +308,12 @@ function FichaBody({ f, startEditing = false, onEditing, tab, sheetUrl, sheetId,
   }
 
   const old = oldInRecipe(f, catalog);
+  const sum = unitSummary(t);
   return (
     <div className="ficha-body">
       {old.length > 0 && <p className="limit-note small">{old.length === 1 ? 'Um preço desta receita pode ter mudado' : 'Alguns preços desta receita podem ter mudado'}: {old.join(', ')}. Confira em Ingredientes.</p>}
       <FichaSum t={t} times={times} />
+      {catalog.params && !f.hasErrors && <AppPrices apps={catalog.params.apps} cost={sum.cost ?? 0} profit={sum.profit} onSave={onSaveApps} readOnly={readOnly} />}
       <div className="ficha-times">
         <span className="small" id={`times-${f.row}`}>Quanto vai fazer?</span>
         <div className="segmented mini" role="radiogroup" aria-labelledby={`times-${f.row}`}>
@@ -410,7 +418,7 @@ function FichaSum({ t, times }) {
           <div className="total"><dt>Venda da receita</dt><dd>{shown(x(t.recipePrice))}</dd></div>
           {u.cardFee != null && <div><dt>Taxa do cartão</dt><dd>{money(x(t.card))}</dd></div>}
         </dl>
-        <p className="muted small">Lucro estimado: não desconta seu tempo de trabalho, impostos, entrega nem taxa de aplicativo.</p>
+        <p className="muted small">Lucro estimado da venda direta: não desconta seu tempo de trabalho, impostos nem entrega.</p>
       </details>
     </div>
   );
