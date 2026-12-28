@@ -164,8 +164,8 @@ export class CrmStore {
   payDisconnect() { return this.pay({ action: 'disconnect' }); }
   /** A cliente já foi avisada de que a encomenda paga está confirmada (migração 028). */
   payTold(order) { return this.rpc('pay_told', { p_order: order }); }
-  // ---------- Criar posts (migração 029) ----------
-  /** @returns {Promise<{plano:string, usados:number, fotos:number, renova_em:string}|null>} null = produção, ou banco sem a 029 */
+  // ---------- Criar posts (migração 030) ----------
+  /** @returns {Promise<{plano:string, usados:number, fotos:number, renova_em:string}|null>} null = produção, ou banco sem a 030 */
   myPlan() { return this.run(this.db.rpc('meu_plano')).catch((e) => { if (e.outdated) return null; throw e; }); }
   /** @returns {Promise<{profile:object|null, posts:object[]}>} respostas da confeitaria e os últimos pedidos, do mais novo para o mais velho */
   async posts() {
@@ -191,7 +191,7 @@ export class CrmStore {
     throw new Error(postProblem(answer.error || error.context.status !== 404 ? answer : { error: 'not-configured' }));
   }
   postFeedback(id, value) { return this.rpc('campanha_feedback', { p_id: id, p_valor: value }); }
-  // ---------- Minha semana (migração 030) ----------
+  // ---------- Minha semana (migração 031) ----------
   async weekMarks() {
     const rows = await this.run(this.db.from('semana_marcas').select('chave, marca').order('chave', { ascending: false }).limit(200));
     return Object.fromEntries(rows.map((r) => [r.chave, r.marca]));

@@ -1,4 +1,4 @@
--- Forná 029: agentes de IA de marketing (plano, perfil, dossiê, histórico de campanhas e cotas).
+-- Forná 030: agentes de IA de marketing (plano, perfil, dossiê, histórico de campanhas e cotas).
 -- Rode depois do 028: cole tudo no SQL Editor do Supabase e clique em Run. Pode rodar de novo sem perder dados.
 -- Tudo pertence à confeitaria (org_id), como no resto do app; user_id só diz quem pediu.
 -- Para ligar o Pro à mão enquanto não há cobrança, veja "Criar posts" no LEIAME.md.

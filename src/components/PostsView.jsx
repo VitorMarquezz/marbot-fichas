@@ -14,7 +14,8 @@ import { driveRequest, googleStatus } from '../lib/google.js';
 import { Talk, Waiting } from './PostTalk.jsx';
 import { IconArrowLeft, IconCopy, IconTrash } from './Icons.jsx';
 
-const HELPERS = [['text', 'cupi', 'Cupi', 'Escreve o post'], ['photo', 'lumi', 'Lumi', 'Cuida da foto'], ['reply', 'bala', 'Bala', 'Responde clientes']];
+// o que a pessoa quer fazer vem primeiro; o nome de quem ajuda, embaixo
+const TABS = [['week', null, 'Semana', 'Hoje'], ['text', 'cupi', 'Post', 'Cupi'], ['photo', 'lumi', 'Foto', 'Lumi'], ['video', 'churri', 'Vídeo', 'Churri'], ['reply', 'bala', 'Resposta', 'Bala']];
 
 /** Minha semana (plano Pro): o que fazer hoje, e os ajudantes de texto, foto e resposta. */
 export default function PostsView({ orders, menu_items, plan, store, readOnly }) {
@@ -42,20 +43,20 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
           <p className="muted small">3 carrosséis, 1 Reels e story todo dia</p>
         </div>
       </div>
-      <button className={`btn ${tab === 'week' ? 'primary' : ''}`} aria-pressed={tab === 'week'} onClick={() => setTab('week')}>Ver a semana</button>
-      <div className="posts-team" role="group" aria-label="Quem vai ajudar">
-        {HELPERS.map(([id, who, name, about]) => (
-          <button key={id} className={`${who} ${tab === id ? 'on' : ''}`} aria-pressed={tab === id} onClick={() => { setStart(null); setTab(id); }}>
-            <Character who={who} /><span><strong>{name}</strong><small>{about}</small></span>
+      <nav className="posts-nav" aria-label="O que você quer fazer">
+        {TABS.map(([id, who, label, name]) => (
+          <button key={id} className={`${who || 'week'} ${tab === id ? 'on' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => { setStart(null); setTab(id); }}>
+            <i aria-hidden="true">{who ? <Character who={who} /> : <Mini id="semana" />}</i>
+            <strong>{label}</strong><small>{name}</small>
           </button>
         ))}
-      </div>
+      </nav>
       {error && <div className="callout bad" role="alert"><p>{error}</p><button className="btn small" onClick={load}>Tentar de novo</button></div>}
       {!saved && !error && <section className="panel"><p className="muted small"><span className="spinner" aria-hidden="true" /> Carregando…</p></section>}
-      {saved && tab === 'week' && <>
-        <WeekView {...{ orders, menu_items, store, readOnly, saveProfile }} profile={saved.profile} onCreate={(pedido) => { setStart(pedido); setTab('text'); }} onUsed={(n) => count('text', n)} />
-        <DriveCard drive={drive} products={postProducts(menu_items, orders)} readOnly={readOnly} />
-      </>}
+      {saved && (tab === 'week' || tab === 'video') && (
+        <WeekView {...{ orders, menu_items, store, readOnly, saveProfile }} view={tab} profile={saved.profile} onScript={() => setTab('video')} onSetup={() => setTab('text')} onCreate={(pedido) => { setStart(pedido); setTab('text'); }} onUsed={(n) => count('text', n)} />
+      )}
+      {saved && tab === 'week' && <DriveCard drive={drive} products={postProducts(menu_items, orders)} readOnly={readOnly} />}
       {saved && tab === 'reply' && <ReplyView {...{ menu_items, readOnly, saveProfile }} profile={saved.profile} />}
       {saved && tab === 'text' && <TextPosts {...{ orders, menu_items, store, readOnly, saveProfile, start, drive }} profile={saved.profile} posts={saved.posts.filter((p) => !p.agente || p.agente === 'copywriter')} setPosts={(fn) => setSaved((s) => ({ ...s, posts: fn(s.posts) }))} onUsed={(n) => count('text', n)} />}
       {saved && tab === 'photo' && <PostPhoto drive={drive} store={store} readOnly={readOnly} agreed={!!saved.profile?.aceite_fotos_em} onAgree={(yes) => saveProfile({ aceite_fotos_em: yes ? new Date().toISOString() : null })} onUsed={(n) => count('photo', n)} />}

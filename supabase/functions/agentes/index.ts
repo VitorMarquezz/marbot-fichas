@@ -1,5 +1,5 @@
 // Agentes de IA de marketing do Forná (Supabase Edge Function "agentes"), da tela Criar posts: quem escreve os posts (Claude, da Anthropic) e quem edita a foto (Nano Banana, do Google).
-// O app só fala com esta função. Ela confere a conta, o plano, o aceite e o limite do mês no banco (migração 029), chama a IA, confere a resposta e guarda.
+// O app só fala com esta função. Ela confere a conta, o plano, o aceite e o limite do mês no banco (migração 030), chama a IA, confere a resposta e guarda.
 // Copiada à mão para o painel do Supabase: por isso fica num arquivo só. Não usa tipos, para os testes rodarem o mesmo código.
 //
 // Pedido 1: { "action": "ideias", "agente": "copywriter", "pedido": { "objetivo", "formato", "produto"?, "ocasiao"?, "data"?, "dia_fraco"?, "livre"? } }

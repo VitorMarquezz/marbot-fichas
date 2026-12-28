@@ -46,22 +46,49 @@
 .posts-pair figcaption { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
 
 /* minha semana */
-.week-list, .week-days, .week-replies { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
-.week-item { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; padding: 12px 14px; border-radius: 16px; background: var(--honey-soft); }
+.posts { width: 100%; max-width: 760px; margin-inline: auto; }
+.posts-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 8px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
+.posts-nav button { display: grid; justify-items: center; gap: 1px; padding: 8px 2px; border: 2px solid transparent; border-radius: 16px; background: none; cursor: pointer; }
+.posts-nav button:hover { background: var(--bg); }
+.posts-nav button.on { border-color: var(--brand); background: var(--brand-soft); }
+.posts-nav i { display: grid; place-items: center; width: 56px; height: 56px; }
+.posts-nav i .art { width: 56px; transform: scale(1.18); }
+.posts-nav .week i { border-radius: 50%; background: var(--bg-2); width: 50px; height: 50px; margin-block: 3px; }
+.posts-nav strong { font-size: 14px; }
+.posts-nav small { font-size: 12px; color: var(--ink-2); }
+.week-list, .week-replies { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.week-main { display: grid; gap: 14px; }
+.week-head :is(h2, p) { margin: 0; }
+.week-progress { height: 8px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
+.week-progress b { display: block; height: 100%; border-radius: 99px; background: var(--ok); transition: width .3s; }
+.week-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.week-strip button { display: grid; justify-items: center; gap: 2px; min-height: 68px; padding: 8px 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); cursor: pointer; }
+.week-strip button.today { border: 2px solid var(--brand); }
+.week-strip button.on { border-color: var(--brand); background: var(--brand); color: var(--on-brand); }
+.week-strip span { font-size: 12px; }
+.week-strip strong { font-size: 19px; }
+.week-strip i { display: flex; gap: 3px; height: 14px; align-items: center; font-style: normal; font-size: 13px; font-weight: 700; }
+.week-strip b, .week-legend b { width: 7px; height: 7px; border-radius: 50%; background: var(--brand-mid); }
+.week-strip b.carrossel, .week-legend b.carrossel { background: var(--honey); }
+.week-strip b.reels, .week-legend b.reels { background: var(--caramel); }
+.week-legend { display: flex; justify-content: center; gap: 14px; margin: -6px 0 0; font-size: 12px; color: var(--ink-2); }
+.week-legend span { display: flex; align-items: center; gap: 5px; }
+.week-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px 12px; padding: 14px; border-radius: 18px; background: var(--honey-soft); }
 .week-item.story { background: var(--brand-soft); }
 .week-item.reels, .week-item.gravar { background: var(--caramel-soft); }
-.week-item label { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
-.week-item label input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
-.week-item label span { display: grid; }
+.week-item .art-mini { width: 44px; height: 44px; }
+.week-text { display: grid; }
 .week-item small { color: var(--ink-2); font-weight: 700; }
 .week-item em { font-style: normal; font-size: 14px; color: var(--ink-2); }
-.week-item.done label strong { text-decoration: line-through; }
+.week-item.done .week-text strong { text-decoration: line-through; }
+.week-done { display: grid; justify-items: center; gap: 2px; font-size: 12px; cursor: pointer; }
+.week-done input { width: 30px; height: 30px; accent-color: var(--ok); cursor: pointer; }
+.week-item > .btn { grid-column: 2 / -1; justify-self: start; }
 .week-item details, .week-item .chips { grid-column: 1 / -1; }
-.week-days > li { border: 1px solid var(--line); border-radius: 16px; padding: 4px; }
-.week-days > li.today { border: 2px solid var(--brand); }
-.week-days > li > button { display: grid; gap: 2px; width: 100%; padding: 10px; border: 0; background: none; text-align: left; cursor: pointer; }
-.week-days > li > button span { font-size: 14px; color: var(--ink-2); }
-.week-days .week-list { padding: 6px; }
+.week-go { justify-self: start; }
+.week-scripts { display: grid; gap: 10px; margin-top: 8px; }
+.week-scripts :is(article, details) { padding: 14px 16px; border-radius: 16px; background: var(--caramel-soft); }
+.week-scripts h3 { margin: 0 0 8px; font-size: 17px; }
 .week-scenes { display: grid; gap: 6px; }
 .week-scenes span:last-child { display: block; }
 .week-hours { display: flex; flex-wrap: wrap; gap: 12px; }
@@ -76,16 +103,6 @@
 .art { display: block; width: 100%; height: auto; overflow: visible; }
 .art-mini { flex: none; width: 40px; height: 40px; transition: transform .15s; }
 .posts-ratio { flex: none; height: 34px; border: 2.5px solid var(--ink); border-radius: 6px; background: var(--honey-2); }
-.posts-team { display: grid; grid-template-columns: repeat(3, minmax(0, 220px)); gap: 12px; margin: 4px 0; }
-.posts-team button { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border: 2px solid transparent; border-radius: 20px; text-align: left; cursor: pointer; }
-.posts-team .cupi { background: var(--honey-soft); }
-.posts-team .lumi { background: var(--caramel-soft); }
-.posts-team button.on { border-color: var(--brand); }
-.posts-team .art { flex: none; width: 76px; }
-.posts-team button:not(.on) .art { opacity: .7; }
-.posts-team span { display: grid; gap: 2px; }
-.posts-team strong { font-size: 18px; }
-.posts-team small { color: var(--ink-2); }
 .posts-talk { display: flex; align-items: center; gap: 22px; margin-bottom: 16px; }
 .posts-talk > .art { flex: none; width: 128px; }
 .posts-bubble { position: relative; max-width: 560px; padding: 14px 20px; border-radius: 20px; background: var(--brand-soft); }
@@ -125,10 +142,12 @@
   .posts-talk > .art { width: 84px; }
   .posts-bubble { padding: 12px 14px; }
   .posts-bubble::before { top: auto; bottom: 14px; transform: rotate(45deg); }
-  .posts-team button { flex-direction: column; gap: 4px; padding: 8px; text-align: center; }
-  .posts-team small { display: none; }
-  .week-item { grid-template-columns: 1fr; }
-  .posts-team .art { width: 58px; }
+  .posts-nav { gap: 2px; padding: 5px; }
+  .posts-nav i, .posts-nav i .art { width: 46px; height: 46px; }
+  .posts-nav .week i { width: 40px; height: 40px; }
+  .posts-nav strong { font-size: 12.5px; }
+  .posts-nav small { display: none; }
+  .week-item .art-mini { width: 34px; height: 34px; }
   .posts-choices button { gap: 9px; padding: 9px 10px; }
   .posts-choices .art-mini { width: 32px; height: 32px; }
   .posts-choices.three button { flex-direction: column; text-align: center; }

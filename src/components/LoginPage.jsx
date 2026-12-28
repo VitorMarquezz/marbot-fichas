@@ -5,6 +5,9 @@ import logo from '../assets/logo.svg';
 import { IconAlert, IconGoogle } from './Icons.jsx';
 
 /** Entrada sozinha na tela: no app instalado, no Windows e sem internet. No site, o cartão fica na página de apresentação (Landing.jsx). */
+const SEEN = 'forna.aviso-drive'; // este aparelho já marcou o aviso do Drive
+const seen = () => { try { return localStorage.getItem(SEEN) === '1'; } catch { return false; } };
+
 export default function LoginPage(props) {
   return <main className="login-page"><LoginCard {...props} /></main>;
 }
@@ -12,6 +15,7 @@ export default function LoginPage(props) {
 /** Entrar na conta. Criar uma começa pela escolha do plano (Signup.jsx). */
 export function LoginCard({ title = 'Entre no Forná', notice, onEnter, onEntered, onDemo }) {
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(seen);
   const [error, setError] = useState(notice || linkError);
 
   async function google() {
@@ -41,9 +45,13 @@ export function LoginCard({ title = 'Entre no Forná', notice, onEnter, onEntere
               <button className="btn ghost" onClick={cancelGoogle}>Cancelar</button>
             </div>
           ) : (
-            <button className="btn login-google" disabled={busy} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
+            <button className="btn login-google" disabled={busy || !agreed} onClick={google}><IconGoogle /> {busy ? 'Abrindo o Google…' : 'Continuar com Google'}</button>
           )}
-          <p className="muted small">Use a mesma conta Google de sempre. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. O app guarda arquivos no seu Google Drive, então precisa ter espaço livre nele. Ele não vê seus outros arquivos.</p>
+          <label className="login-drive">
+            <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); try { localStorage.setItem(SEEN, e.target.checked ? '1' : ''); } catch { /* sem memória no aparelho */ } }} />
+            <span><strong>Entendi:</strong> o Forná usa o meu Google Drive para guardar a planilha, as fotos e os posts. Preciso ter espaço livre nele. Fotos e posts vão para a lixeira depois de 30 dias.</span>
+          </label>
+          <p className="muted small">Use a mesma conta Google de sempre. O Google também pergunta se o Forná pode guardar receitas numa planilha sua e criar um calendário de encomendas. Ele não vê seus outros arquivos.</p>
         </>
       ) : (
         <>

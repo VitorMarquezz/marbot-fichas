@@ -152,7 +152,7 @@ Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receit
 
 ### Minha semana (plano Pro)
 
-A tela **Minha semana** mostra 3 carrosséis, 1 Reels e um story por dia, marca o que foi feito, monta as imagens do carrossel, tem os roteiros (Churri), as respostas prontas (Bala, sem IA) e a pesquisa semanal (Radar). Precisa da migração `030_minha_semana.sql` e da função `agentes` publicada.
+A tela **Minha semana** mostra 3 carrosséis, 1 Reels e um story por dia, marca o que foi feito, monta as imagens do carrossel, tem os roteiros (Churri), as respostas prontas (Bala, sem IA) e a pesquisa semanal (Radar). Precisa da migração `031_minha_semana.sql` e da função `agentes` publicada.
 
 - **Pasta no Drive:** criada quando a pessoa entra com o Google. A limpeza de 30 dias roda quando o app é aberto.
 - **Lembretes no Windows:** com avisos ligados, fechar a janela deixa o app perto do relógio.
@@ -165,7 +165,7 @@ A tela **Minha semana** só aparece no menu da confeitaria que está no plano Pr
 
 Para ligar, uma vez só:
 
-1. **Banco:** rode `supabase/migrations/029_agentes_ia.sql`.
+1. **Banco:** rode `supabase/migrations/030_agentes_ia.sql`.
 2. **Chaves:** crie a chave da Claude em [platform.claude.com](https://platform.claude.com), num workspace só do Forná com limite de gasto, e a do Gemini no [Google AI Studio](https://aistudio.google.com), num projeto com cobrança ligada e limite de gasto. O plano gratuito da API do Google não edita imagens.
 3. **Supabase → Edge Functions → Secrets:** `ANTHROPIC_API_KEY`, `GEMINI_API_KEY` e, se quiser outro valor, `AGENTES_TETO_USD` (gasto máximo por dia de todas as contas juntas, em dólares; sem ele, 3). Não mande as chaves a ninguém. Sem a do Gemini, só as fotos ficam desligadas.
 4. **Deploy a new function → Via Editor:** nome exato `agentes`, com todo o arquivo `supabase/functions/agentes/index.ts`, e **Verify JWT with legacy secret** desligado. Publique de novo também a `assistente`, que explica a tela nova.

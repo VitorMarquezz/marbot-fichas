@@ -1,5 +1,5 @@
--- Forná 030: Minha semana (o que já foi postado, roteiros, pesquisa da semana e lembretes).
--- Rode depois do 029: cole tudo no SQL Editor do Supabase e clique em Run. Pode rodar de novo sem perder dados.
+-- Forná 031: Minha semana (o que já foi postado, roteiros, pesquisa da semana e lembretes).
+-- Rode depois do 030: cole tudo no SQL Editor do Supabase e clique em Run. Pode rodar de novo sem perder dados.
 begin;
 
 -- O que ela marcou na semana. A chave é "dia:tipo", como em src/lib/week.js.

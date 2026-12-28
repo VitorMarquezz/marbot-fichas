@@ -118,7 +118,7 @@ Cada produto pode ter até 5 fotos («Adicionar foto») e, em «Tem mais de um t
 «Dados da confeitaria»: nome, WhatsApp, recado, prazo de encomenda, retirada e entrega, horário, Instagram e mostrar ou esconder os preços.
 
 # Minha semana
-Só no plano Pro. Mostra o que fazer hoje e a semana: carrosséis, Reels e stories. Em «Ajustar» ficam os dias de produção e os horários dos lembretes. «Cupi» é a IA que dá duas ideias: «Quero esta» escreve o post e «Copiar legenda» copia. «Lumi» é a IA que muda a luz e o fundo de uma foto. «Bala» tem respostas prontas para WhatsApp e Direct. «Escrever os roteiros» cria o Reels e os stories. A pessoa confere e publica: nada é postado sozinho.
+Só no plano Pro. No topo ficam «Semana», «Post», «Foto», «Vídeo» e «Resposta». A semana mostra o que fazer em cada dia: carrosséis, Reels e stories. Em «Ajustar» ficam os dias de produção e os horários dos lembretes. «Cupi» é a IA que dá duas ideias: «Quero esta» escreve o post e «Copiar legenda» copia. «Lumi» é a IA que muda a luz e o fundo de uma foto. «Bala» tem respostas prontas para WhatsApp e Direct. Em «Vídeo», «Escrever os roteiros» cria o Reels e os stories. A pessoa confere e publica: nada é postado sozinho.
 
 # Compras e estoque
 Precisa da planilha conectada e de «Receita usada» e «Cada 1 usa» em cada produto da encomenda.

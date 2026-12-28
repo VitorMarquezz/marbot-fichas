@@ -3,14 +3,15 @@ import { isoDate, addDays, dateBr } from '../lib/crm.js';
 import { DAYS } from '../lib/posts.js';
 import { DEFAULT_PREFS, STORY_STYLES, dayName, planWeek, reminders, weekDays } from '../lib/week.js';
 import { isDesktopReminders, reminderState, setDesktopReminders, subscribe } from '../lib/remind.js';
-import Character from './PostArt.jsx';
+import { Mini } from './PostArt.jsx';
 import { Talk, Waiting } from './PostTalk.jsx';
 
 const TYPE = { gravar: 'Gravar', carrossel: 'Carrossel', reels: 'Reels', story: 'Story' };
+const PIC = { gravar: 'luz', carrossel: 'carrossel', reels: 'festa', story: 'post' };
 const WHO = [['maos', 'Só as mãos'], ['eu', 'Eu falando'], ['doce', 'Só o doce']];
 
 /** A tela do dia a dia: o que fazer hoje e o resto da semana. */
-export default function WeekView({ orders, menu_items, store, readOnly, profile, saveProfile, onCreate, onUsed }) {
+export default function WeekView({ view, orders, menu_items, store, readOnly, profile, saveProfile, onCreate, onScript, onSetup, onUsed }) {
   const prefs = { ...DEFAULT_PREFS, ...profile?.dados?.semana };
   const today = isoDate();
   const [marks, setMarks] = useState({});
@@ -18,7 +19,7 @@ export default function WeekView({ orders, menu_items, store, readOnly, profile,
   const [script, setScript] = useState(null);
   const [who, setWho] = useState('maos');
   const [config, setConfig] = useState(false);
-  const [open, setOpen] = useState(''); // dia aberto na lista
+  const [day, setDay] = useState(today); // dia escolhido na tira
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notify, setNotify] = useState(reminderState);
@@ -65,13 +66,17 @@ export default function WeekView({ orders, menu_items, store, readOnly, profile,
   if (busy) return <Waiting who="churri" lines={['Esticando a massa…', 'Marcando as cenas…', 'Passando o açúcar e canela…']} note="Pode levar até um minuto." />;
 
   const scenes = (list) => <ol className="week-scenes">{list.map((c, n) => <li key={n}><strong>{c.filmar}</strong> <span className="muted">({c.segundos} s)</span>{c.fala && <span>“{c.fala}”</span>}</li>)}</ol>;
-  const item = (i, day) => {
+  const item = (i, date) => {
     const done = marks[i.key];
-    const story = i.type === 'story' && script?.stories.find((s) => s.dia === day);
+    const story = i.type === 'story' && script?.stories.find((s) => s.dia === date);
+    const video = i.type === 'reels' || i.type === 'story';
     return (
       <li key={i.key} className={`week-item ${i.type} ${done ? 'done' : ''}`}>
-        <label><input type="checkbox" checked={!!done} disabled={readOnly} onChange={(e) => mark(i.key, e.target.checked ? 'feito' : null)} /><span><small>{TYPE[i.type]}</small><strong>{i.title}</strong>{i.note && <em>{i.note}</em>}</span></label>
+        <Mini id={PIC[i.type]} />
+        <span className="week-text"><small>{TYPE[i.type]}</small><strong>{i.title}</strong>{i.note && <em>{i.note}</em>}</span>
+        <label className="week-done"><input type="checkbox" checked={!!done} disabled={readOnly} onChange={(e) => mark(i.key, e.target.checked ? 'feito' : null)} /><span>Feito<span className="sr-only">: {i.title}</span></span></label>
         {i.type === 'carrossel' && !done && <button className="btn small primary" disabled={readOnly} onClick={() => onCreate(i.pedido)}>Criar</button>}
+        {video && !done && !(i.type === 'reels' ? script : story) && <button className="btn small" onClick={onScript}>Pedir roteiro</button>}
         {i.type === 'carrossel' && done && (
           <div className="chips" role="group" aria-label="Deu venda?">
             {[['vendeu', 'Vendeu'], ['nao_vendeu', 'Não vendeu']].map(([v, l]) => <button key={v} className={`chip ${done === v ? 'on' : ''}`} aria-pressed={done === v} onClick={() => mark(i.key, v)}>{l}</button>)}
@@ -82,45 +87,60 @@ export default function WeekView({ orders, menu_items, store, readOnly, profile,
       </li>
     );
   };
-  const now = plan.find((d) => d.day === today);
+  const chosen = plan.find((d) => d.day === day) || plan.find((d) => d.day === today);
   const total = plan.flatMap((d) => d.items).filter((i) => i.type !== 'gravar');
   const posted = total.filter((i) => marks[i.key]).length;
+  const posts = (d) => d.items.filter((i) => i.type !== 'gravar');
+
+  if (view === 'video') {
+    return (
+      <>
+        {error && <div className="callout bad" role="alert"><p>{error}</p></div>}
+        <section className="panel posts-step" aria-labelledby="week-script">
+          <Talk who="churri" pose={script ? 'done' : 'hello'}>
+            <h2 id="week-script" className="display hero">{script ? 'Os roteiros da semana estão prontos' : 'Eu escrevo o Reels e os stories'}</h2>
+            <p>Um toque escreve a semana inteira e usa 1 criação do mês.</p>
+          </Talk>
+          <p className="field-label">Quem aparece no vídeo?</p>
+          <div className="chips" role="group" aria-label="Quem aparece no vídeo">{WHO.map(([id, label]) => <button key={id} className={`chip ${who === id ? 'on' : ''}`} aria-pressed={who === id} onClick={() => setWho(id)}>{label}</button>)}</div>
+          <button className={`btn week-go ${script ? '' : 'primary'}`} disabled={readOnly || !profile?.aceite_em} onClick={write}>{script ? 'Escrever de novo' : 'Escrever os roteiros'}</button>
+          {!profile?.aceite_em && <p className="small">Antes, responda três perguntas rápidas. <button className="btn text small" onClick={onSetup}>Responder com o Cupi</button></p>}
+          {script && (
+            <div className="week-scripts">
+              <article><h3>Reels: {script.reels.titulo}</h3>{scenes(script.reels.cenas)}<p className="posts-caption">{script.reels.legenda}</p></article>
+              {script.stories.map((s) => <details key={s.dia}><summary>Story de {dayName(s.dia).toLowerCase()}: {s.titulo}</summary>{scenes(s.cenas)}</details>)}
+            </div>
+          )}
+        </section>
+      </>
+    );
+  }
 
   return (
     <>
       {error && <div className="callout bad" role="alert"><p>{error}</p></div>}
-      <section className="panel" aria-labelledby="week-today">
-        <Talk who="cupi" pose={posted === total.length ? 'done' : 'hello'}>
-          <p className="small">Hoje, {dayName(today).toLowerCase()} {dateBr(today).slice(0, 5)}</p>
-          <h2 id="week-today" className="display hero">{now.produz ? 'Dia de produção. Vamos gravar?' : 'O que fazer hoje'}</h2>
-          <p>{posted} de {total.length} publicações da semana feitas.</p>
-        </Talk>
-        <ul className="week-list">{now.items.map((i) => item(i, today))}</ul>
-      </section>
-
-      <section className="panel" aria-labelledby="week-script">
-        <Talk who="churri" pose={script ? 'done' : 'hello'}>
-          <h2 id="week-script" className="section-title">{script ? 'Os roteiros da semana estão prontos' : 'Eu escrevo o Reels e os stories'}</h2>
-          <p className="small">Um toque escreve a semana inteira e usa 1 criação do mês.</p>
-        </Talk>
-        <div className="chips" role="group" aria-label="Quem aparece no vídeo">{WHO.map(([id, label]) => <button key={id} className={`chip ${who === id ? 'on' : ''}`} aria-pressed={who === id} onClick={() => setWho(id)}>{label}</button>)}</div>
-        <button className={`btn ${script ? '' : 'primary'}`} disabled={readOnly || !profile?.aceite_em} onClick={write}>{script ? 'Escrever de novo' : 'Escrever os roteiros'}</button>
-        {!profile?.aceite_em && <p className="muted small">Antes, fale com o Cupi e responda três perguntas.</p>}
-      </section>
-
-      <section className="panel" aria-labelledby="week-all">
-        <h2 id="week-all" className="section-title">A semana</h2>
-        <ul className="week-days">
-          {plan.map((d) => (
-            <li key={d.day} className={d.day === today ? 'today' : ''}>
-              <button aria-expanded={open === d.day} onClick={() => setOpen(open === d.day ? '' : d.day)}>
-                <strong>{dayName(d.day)} {dateBr(d.day).slice(0, 5)}</strong>
-                <span>{[d.produz && 'Produção', ...d.items.filter((i) => i.type !== 'gravar').map((i) => TYPE[i.type])].filter(Boolean).join(' · ')}</span>
+      <section className="panel week-main" aria-labelledby="week-today">
+        <div className="week-head">
+          <div>
+            <h2 id="week-today" className="display hero">{chosen.day === today ? (chosen.produz ? 'Hoje é dia de gravar' : 'O que fazer hoje') : `${dayName(chosen.day)}, ${dateBr(chosen.day).slice(0, 5)}`}</h2>
+            <p className="muted small">{posted} de {total.length} publicações da semana feitas</p>
+          </div>
+        </div>
+        <div className="week-progress" aria-hidden="true"><b style={{ width: `${total.length ? (posted / total.length) * 100 : 0}%` }} /></div>
+        <div className="week-strip" role="group" aria-label="Dias da semana">
+          {plan.map((d) => {
+            const all = posts(d).every((i) => marks[i.key]);
+            return (
+              <button key={d.day} className={`${d.day === chosen.day ? 'on' : ''} ${d.day === today ? 'today' : ''}`} aria-pressed={d.day === chosen.day} onClick={() => setDay(d.day)}
+                aria-label={`${dayName(d.day)} ${dateBr(d.day).slice(0, 5)}: ${[d.produz && 'produção', ...posts(d).map((i) => TYPE[i.type])].filter(Boolean).join(', ')}${all ? ', tudo feito' : ''}`}>
+                <span>{dayName(d.day).slice(0, 3)}</span><strong>{Number(d.day.slice(8))}</strong>
+                <i aria-hidden="true">{all ? '✓' : posts(d).map((i) => <b key={i.key} className={i.type} />)}</i>
               </button>
-              {open === d.day && <ul className="week-list">{d.items.map((i) => item(i, d.day))}</ul>}
-            </li>
-          ))}
-        </ul>
+            );
+          })}
+        </div>
+        <p className="week-legend" aria-hidden="true"><span><b className="carrossel" />Carrossel</span><span><b className="reels" />Reels</span><span><b className="story" />Story</span></p>
+        <ul className="week-list">{chosen.items.map((i) => item(i, chosen.day))}</ul>
         {radar && (
           <details className="week-radar"><summary>O que o Radar achou esta semana</summary>
             <ul>{radar.temas.map((t) => <li key={t.titulo}><strong>{t.titulo}</strong>: {t.porque}</li>)}</ul>

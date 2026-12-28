@@ -116,7 +116,7 @@ function Pay({ plan, onDone }) {
           )}
           {error && <p className="lp-error" id="su-error" role="alert">{error}</p>}
           <p className="su-small">É com ela que você entra no app. O Forná guarda as receitas numa planilha sua e cria um calendário de encomendas. Ele não vê os seus outros arquivos.</p>
-          <label className="su-drive"><input type="checkbox" required /><span><b>Entendi:</b> o Forná usa o meu Google Drive para guardar a planilha, as fotos e os posts, e preciso ter espaço livre nele. Fotos e posts vão para a lixeira depois de 30 dias.</span></label>
+          <p className="su-small">O Forná usa o seu Google Drive para guardar a planilha, as fotos e os posts: deixe espaço livre nele. Fotos e posts vão para a lixeira depois de 30 dias.</p>
         </section>
 
         <section aria-labelledby="su-2">

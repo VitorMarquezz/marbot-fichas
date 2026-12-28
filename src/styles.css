@@ -730,3 +730,5 @@ textarea {
 .yield select { padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; font: inherit; color: var(--ink); }
 .yield + .yield { margin-top: 8px; }
 
+.login-drive { display: flex; gap: 10px; align-items: flex-start; text-align: left; font-size: 14px; }
+.login-drive input { width: 22px; height: 22px; flex: none; }
