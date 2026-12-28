@@ -138,7 +138,7 @@ export default function FichaEditor({ ficha, tab, catalog, onCancel, onSave }) {
           <div><dt>Preço da receita</dt><dd>{money(c.recipe)}</dd></div>
           <div className="profit"><dt>Lucro por unidade</dt><dd>{money(c.unitProfit)}</dd></div>
           <div className="profit"><dt>Lucro total</dt><dd>{money(c.profit)}</dd></div>
-          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; o app confere ao salvar. Não entram seu tempo de trabalho, impostos ou entrega.</dt></div>
+          <div><dt className="small">Prévia com margem de {pctFmt(c.margin)}; o app confere ao salvar. Seu tempo só entra se estiver no custo fixo. Impostos e entrega não entram.</dt></div>
         </dl>
       </div>
 

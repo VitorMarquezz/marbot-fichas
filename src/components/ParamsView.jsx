@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { money, salePrice, savedNotice, validateParams } from '../lib/costs.js';
+import { money, qtyFmt, salePrice, savedNotice, validateParams } from '../lib/costs.js';
 import { EXAMPLE, SIZES, SUGGESTION } from '../lib/fixedCost.js';
 import { toNum } from '../lib/number.js';
 import AppPrices from './AppPrices.jsx';
 import FixedCostHelper from './FixedCostHelper.jsx';
 import FixedCostQuiz from './FixedCostQuiz.jsx';
+import LaborCalc from './LaborCalc.jsx';
+import { laborCost } from '../lib/laborCost.js';
 import { IconAlert, IconPencil, IconPlus, IconTrash, IconX } from './Icons.jsx';
 
 const pctIn = (v) => (v == null ? '' : String(Math.round(v * 10000) / 100).replace('.', ','));
@@ -14,7 +16,7 @@ const fromMoney = (s) => (String(s).trim() === '' ? null : toNum(s));
 const pct = (v) => `${pctIn(v ?? 0)}%`;
 
 const toForm = (p) => ({
-  loss: pctIn(p.loss), card: pctIn(p.card), margin: pctIn(p.margin), fixed: moneyIn(p.fixed),
+  loss: pctIn(p.loss), card: pctIn(p.card), margin: pctIn(p.margin), fixed: moneyIn(p.fixed), fixedLarge: moneyIn(p.fixedLarge),
   perTab: p.perTab.map((x) => ({ tab: x.tab, fixed: moneyIn(x.fixed), margin: pctIn(x.margin) })),
 });
 const fromForm = (f) => ({
@@ -22,6 +24,7 @@ const fromForm = (f) => ({
   card: fromPct(f.card) ?? 0,
   margin: fromPct(f.margin) ?? 0,
   fixed: fromMoney(f.fixed) ?? 0,
+  fixedLarge: fromMoney(f.fixedLarge),
   perTab: f.perTab.filter((x) => x.tab.trim()).map((x) => ({ tab: x.tab.trim().toUpperCase(), fixed: fromMoney(x.fixed), margin: fromPct(x.margin) })),
 });
 
@@ -32,6 +35,8 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState(''); // '' | 'quiz' | 'form'
   const [help, setHelp] = useState(false);
+  const [helpLarge, setHelpLarge] = useState(false);
+  const [labor, setLabor] = useState(false);
   const [notice, setNotice] = useState('');
   useEffect(() => { if (!editing) setF(toForm(params)); }, [params]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -50,6 +55,15 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
     setNotice(`Coloquei ${money(value)} no custo fixo. Ele só vale depois que você clicar em “Salvar”.${own.length ? ' Alguns tipos de doce têm valor próprio: toque no “?” do custo fixo para ver.' : ''}`);
   }
 
+  function useLabor({ small, large }) {
+    setF((cur) => ({ ...cur, ...(small != null && { fixed: moneyIn(small) }), ...(large != null && { fixedLarge: moneyIn(large) }) }));
+    setEditing(true);
+    setLabor(false);
+    setNotice('Coloquei os valores da sua hora de trabalho. Eles só valem depois que você clicar em “Salvar”.');
+  }
+  const largeWeight = SIZES.find((s) => s.id === 'large').times;
+  const example = laborCost({ salary: 2000, bills: 400, days: 5, hours: 6, smallMinutes: 60, smallUnits: 50, largeHours: 3 }); // números inventados
+
   async function save(e) {
     e?.preventDefault();
     if (problem || busy) return;
@@ -57,6 +71,10 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
     try {
       const text = savedNotice(params, now, tabs.map((t) => t.title));
       await client.saveParams(now);
+      if ((now.fixedLarge || null) !== (params.fixedLarge || null)) {
+        await client.saveFixedLarge(now.fixedLarge);
+        await client.linkLargeFixed(tabs);
+      }
       await reload();
       setEditing(false);
       setNotice(text);
@@ -118,7 +136,7 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
                   <button type="button" className="btn small" onClick={() => setF({ ...f, perTab: f.perTab.map((x) => ({ ...x, fixed: '' })) })}>Usar o valor geral em todos</button>
                 )}
                 <p className="small">Exemplo com os valores desta tela: se uma unidade custa {money(2)} (já com perda, embalagem e custo fixo), o preço fica {money(sample)}. Tirando o custo e o cartão, sobram {money(sample * (1 - now.card) - 2)}.</p>
-                <p className="muted small">O preço só considera o que está na receita e aqui. Não entram, por exemplo, seu tempo de trabalho, impostos ou entrega. A taxa do iFood e do 99Food entra só no preço de cada aplicativo. Se você paga algum deles, ele sai do que sobra. Para imposto, confirme o valor com um contador.</p>
+                <p className="muted small">O preço só considera o que está na receita e aqui. Seu tempo de trabalho só entra se você o colocar no custo fixo, com “Calcular com a minha hora de trabalho”. Impostos e entrega não entram. A taxa do iFood e do 99Food entra só no preço de cada aplicativo. Se você paga algum deles, ele sai do que sobra. Para imposto, confirme o valor com um contador.</p>
               </div>
             )}
             {!readOnly && (
@@ -127,8 +145,28 @@ export default function ParamsView({ params, tabs, client, reload, onError, read
                 <button type="button" className="btn text" aria-expanded={detail === 'form'} onClick={() => setDetail(detail === 'form' ? '' : 'form')}>{detail === 'form' ? 'Fechar o detalhamento' : 'Quero detalhar meus gastos'}</button>
               </div>
             )}
+            {!readOnly && <button type="button" className="btn small" aria-expanded={labor} onClick={() => setLabor(!labor)}>{labor ? 'Fechar a conta da minha hora' : 'Calcular com a minha hora de trabalho'}</button>}
+            {labor && <LaborCalc storageKey={storageKey} onUse={useLabor} />}
             {detail === 'quiz' && <FixedCostQuiz storageKey={storageKey} onUse={useFixed} onAdjust={() => setDetail('form')} />}
             {detail === 'form' && <FixedCostHelper storageKey={storageKey} onUse={useFixed} />}
+          </div>
+          <div className="param wide">
+            <div className="param-head">
+              <label htmlFor="param-fixedLarge">Custo fixo por unidade grande</label>
+              <button type="button" className="help-btn" aria-expanded={helpLarge} aria-controls="help-large" aria-label="O que é custo fixo por unidade grande?" onClick={() => setHelpLarge(!helpLarge)}>?</button>
+            </div>
+            <p className="muted small">Para tortas, bolos, pudins e pavês grandes.</p>
+            <div className="param-value">{editing ? input('fixedLarge', 'Custo fixo por unidade grande', 'R$') : params.fixedLarge > 0 ? money(params.fixedLarge) : <>{money((params.fixed ?? 0) * largeWeight)}<span className="tag">estimativa: {largeWeight} pequenas</span></>}</div>
+            {helpLarge && (
+              <div id="help-large" className="help-box">
+                <button type="button" className="icon-btn help-close" aria-label="Fechar explicação" onClick={() => setHelpLarge(false)}><IconX width={16} height={16} /></button>
+                <p className="small">É o quanto cada bolo, torta, pudim ou pavê grande precisa pagar das suas horas e das contas. Vale para a receita marcada com o tamanho <strong>Grande</strong>.</p>
+                <p className="small">A conta mais certa usa o seu tempo: (salário que você quer + contas do mês) ÷ horas de produção no mês × horas que um grande leva.</p>
+                <p className="small">Exemplo inventado: ({money(2000)} + {money(400)}) ÷ {qtyFmt(example.monthHours)} horas = {money(example.hour)} por hora. Um bolo de 3 horas leva <strong>{money(example.large)}</strong>.</p>
+                <p className="muted small">Em branco, o app conta cada grande como {largeWeight} unidades pequenas, que é só uma estimativa.</p>
+              </div>
+            )}
+            {!readOnly && <button type="button" className="btn small" onClick={() => { setLabor(true); document.querySelector('.params-view')?.scrollIntoView({ block: 'start' }); }}>Calcular com a minha hora de trabalho</button>}
           </div>
         </div>
       </section>

@@ -81,3 +81,13 @@ export function homePlan(answers, hasOrders) {
     beforeFirstQuote: hard ? hard !== 'orders' : sells === 'ready',
   };
 }
+
+/** Os primeiros passos de quem está começando, na ordem em que um ajuda o outro. */
+export function firstSteps({ sheetReady, ingredients = 0, recipes = 0, stock = 0 }) {
+  return [
+    { id: 'sheet', title: 'Criar a planilha', text: 'É onde ficam suas receitas e preços, no seu Google Drive.', button: 'Criar minha planilha', done: !!sheetReady },
+    { id: 'ingredients', title: 'Cadastrar os ingredientes', text: 'Nome, tamanho do pacote e quanto você paga.', button: 'Cadastrar ingredientes', done: ingredients > 0 },
+    { id: 'new', title: 'Fazer a primeira receita', text: 'Cole, anexe um arquivo ou foto, ou preencha à mão. O app calcula o preço.', button: 'Fazer uma receita', done: recipes > 0 },
+    { id: 'shopping', title: 'Contar o estoque', text: 'Diga o que você tem em casa. A lista de compras se monta sozinha.', button: 'Contar o estoque', done: stock > 0 },
+  ];
+}

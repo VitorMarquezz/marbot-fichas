@@ -1,10 +1,10 @@
 import { sheetsRequest } from './google.js';
 import { APPS, isFee } from './appPrices.js';
 import { missingTabs, newSpreadsheet, prepareRequests, recipeTabRequests } from './newSheet.js';
-import { BOX_ROWS, buildFichaRequests, buildFichaValues, chargedFromNote, fichaLayout, methodFromNote, noteWithCharged, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula, priceFormulas } from './formulas.js';
+import { BOX_ROWS, buildFichaRequests, buildFichaValues, chargedFromNote, fichaLayout, methodFromNote, noteWithCharged, noteWithMethod, plainText, quoteTab, UNIT_PROFIT, unitProfitFormula, priceFormulas, largeFixedCells } from './formulas.js';
 import { isBehind, listed, sameName } from './recipeSync.js';
 import { parseFichas, readBox, unitProfitPlan } from './browse.js';
-import { checkFromNote, historyFromNote, noteWithCheck } from './priceAge.js';
+import { checkFromNote, historyFromNote, noteWithCheck, noteWithReceipt, receiptFromNote } from './priceAge.js';
 import { OfflineError, assertOnline, cacheGet, cacheSet, isNetworkError, isOffline, setOffline } from './net.js';
 
 // Linhas fixas da aba PARÂMETROS
@@ -19,6 +19,9 @@ const P_APPS_TITLE = 'Taxas dos aplicativos de entrega';
 const P_MODE_ROW = 66;
 const P_MODE_TITLE = 'Atualização dos preços nas receitas';
 const MANUAL = 'pelo botão';
+// Custo fixo de tortas, bolos e outros grandes
+const P_LARGE_ROW = 67;
+const P_LARGE_TITLE = 'Custo fixo por unidade grande (tortas, bolos, pudins)';
 const SAME_MARGIN = '=$C$7';
 const SAME_FIXED = '=$C$8';
 const FOLLOWS_GENERAL = /^=\s*\$?C\$?[78]\s*$/i;
@@ -109,12 +112,13 @@ export class SheetsClient {
     ]);
     const checked = (kind, row, price) => (notes ? checkFromNote(notes[kind][row], price) : undefined);
     const history = (kind, row) => (notes ? historyFromNote(notes[kind][row]) : []);
+    const receipt = (kind, row) => (notes ? receiptFromNote(notes[kind][row]) : null);
     const header = (n) => /^(ingrediente|produto)s?$/.test(norm(n));
     const ingredients = ing
-      .map((r, i) => ({ name: str(r[0]), pack: num(r[1]), unit: str(r[2]), price: num(r[3]), row: 5 + i, checked: checked('ing', 5 + i, num(r[3])), history: history('ing', 5 + i) }))
+      .map((r, i) => ({ name: str(r[0]), pack: num(r[1]), unit: str(r[2]), price: num(r[3]), row: 5 + i, checked: checked('ing', 5 + i, num(r[3])), history: history('ing', 5 + i), receipt: receipt('ing', 5 + i) }))
       .filter((x) => x.name && !header(x.name));
     const packaging = pack
-      .map((r, i) => ({ name: str(r[0]), qty: num(r[1]), price: num(r[2]), row: 5 + i, checked: checked('pack', 5 + i, num(r[2])), history: history('pack', 5 + i) }))
+      .map((r, i) => ({ name: str(r[0]), qty: num(r[1]), price: num(r[2]), row: 5 + i, checked: checked('pack', 5 + i, num(r[2])), history: history('pack', 5 + i), receipt: receipt('pack', 5 + i) }))
       .filter((x) => x.name && !header(x.name));
     const tabs = sheets
       .filter((x) => x.title !== s.ingredientsTab && x.title !== this.paramsTab && !x.hidden)
@@ -133,10 +137,11 @@ export class SheetsClient {
   /** Lê a aba PARÂMETROS: valores gerais e a tabela por aba. */
   async loadParams() {
     const t = quoteTab(this.paramsTab);
-    const [[gen, table], apps, priceMode] = await Promise.all([
+    const [[gen, table], apps, priceMode, fixedLarge] = await Promise.all([
       this.getValues([`${t}!${P_GENERAL}`, `${t}!B${P_TABLE_FIRST}:D${P_TABLE_LAST}`]),
       this.loadApps().catch(() => ({})), // planilha curta ou sem cópia no aparelho: o resto funciona igual
       this.loadPriceMode().catch(() => 'auto'),
+      this.loadFixedLarge().catch(() => null),
     ]);
     const g = (i) => num(gen[i]?.[0]);
     // célula que só repete o valor geral (=$C$8) ou vazia: a aba não tem valor próprio
@@ -145,7 +150,7 @@ export class SheetsClient {
     const perTab = table
       .map((r, i) => ({ tab: str(r[0]), fixed: own(r, i, 1), margin: own(r, i, 2), row: P_TABLE_FIRST + i }))
       .filter((x) => x.tab);
-    return { loss: g(0), card: g(1), margin: g(2), fixed: g(3), perTab, nextRow: P_TABLE_FIRST + table.length, apps, priceMode };
+    return { loss: g(0), card: g(1), margin: g(2), fixed: g(3), perTab, nextRow: P_TABLE_FIRST + table.length, apps, priceMode, fixedLarge };
   }
 
   /** Taxa de cada aplicativo de entrega: { ifood: 0.152, '99food': null }. */
@@ -178,26 +183,60 @@ export class SheetsClient {
   }
 
   /** Grava os parâmetros. p = { loss, card, margin, fixed, perTab:[{tab,fixed,margin,row?}] } (percentuais em fração: 0,05 = 5%). */
+  async loadFixedLarge() {
+    const [rows] = await this.getValues([`${quoteTab(this.paramsTab)}!B${P_LARGE_ROW}:C${P_LARGE_ROW}`]);
+    return str(rows[0]?.[0]) === P_LARGE_TITLE ? num(rows[0]?.[1]) || null : null;
+  }
+
+  /** null apaga o valor: as receitas grandes voltam a contar como várias pequenas. */
+  async saveFixedLarge(value) {
+    await this.saveParamLine(P_LARGE_ROW, P_LARGE_TITLE, value > 0 ? { numberValue: value } : { stringValue: '' });
+  }
+
+  /** Uma linha "nome | valor" do app na aba PARÂMETROS. Não escreve por cima do que a pessoa tiver posto ali. */
+  async saveParamLine(row, title, value) {
+    assertOnline();
+    const tab = (await this.meta()).sheets.map((x) => x.properties).find((x) => x.title === this.paramsTab);
+    if (!tab) throw new Error(`Não achei a aba ${this.paramsTab} na planilha.`);
+    const lacking = row - (tab.gridProperties?.rowCount ?? row);
+    if (lacking <= 0) {
+      const [rows] = await this.getValues([`${quoteTab(this.paramsTab)}!B${row}:C${row}`]);
+      if (str(rows[0]?.[0]) !== title && rows[0]?.some((v) => str(v))) throw new Error(`A linha ${row} da aba ${this.paramsTab} já tem outra coisa escrita. Mude de lugar na planilha e tente de novo.`);
+    }
+    if (isOffline()) throw new OfflineError();
+    await this.batch([
+      ...(lacking > 0 ? [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: lacking } }] : []),
+      { updateCells: { start: { sheetId: tab.sheetId, rowIndex: row - 1, columnIndex: 1 }, rows: [{ values: [{ userEnteredValue: { stringValue: title } }, { userEnteredValue: value }] }], fields: 'userEnteredValue' } },
+    ]);
+  }
+
+  /** Receitas grandes gravadas antes passam a olhar o valor próprio da unidade grande. */
+  async linkLargeFixed(tabs) {
+    const cells = [];
+    for (const tab of tabs) {
+      const rows = await this.loadTabRows(tab.title);
+      for (const f of parseFichas(rows).filter((x) => x.fixedTimes === 15)) {
+        const find = (start) => { for (let r = f.row; r <= f.lastRow; r++) if (norm((rows[r - 1] || [])[6]).startsWith(start)) return r; return 0; };
+        const fixed = find('custo fixo');
+        const yieldRow = find('rendimento');
+        if (fixed && yieldRow) cells.push({ tab: tab.title, fixed, yieldRow });
+      }
+    }
+    if (!cells.length) return;
+    const write = (syntax) => this.setValues(cells.map((c) => ({ range: `${quoteTab(c.tab)}!H${c.fixed}:I${c.fixed}`, values: [largeFixedCells(c.tab, c.yieldRow, syntax, this.paramsTab)] })));
+    const first = this.s.formulaSyntax === 'intl' ? 'intl' : 'ptbr';
+    await write(first);
+    const [check] = await this.getValues([`${quoteTab(cells[0].tab)}!H${cells[0].fixed}:I${cells[0].fixed}`]);
+    if (hasParseError(check)) await write(first === 'ptbr' ? 'intl' : 'ptbr');
+  }
+
   async loadPriceMode() {
     const [rows] = await this.getValues([`${quoteTab(this.paramsTab)}!B${P_MODE_ROW}:C${P_MODE_ROW}`]);
     return str(rows[0]?.[0]) === P_MODE_TITLE && str(rows[0]?.[1]) === MANUAL ? 'manual' : 'auto';
   }
 
   async savePriceMode(mode) {
-    assertOnline();
-    const tab = (await this.meta()).sheets.map((x) => x.properties).find((x) => x.title === this.paramsTab);
-    if (!tab) throw new Error(`Não achei a aba ${this.paramsTab} na planilha.`);
-    const lacking = P_MODE_ROW - (tab.gridProperties?.rowCount ?? P_MODE_ROW);
-    if (lacking <= 0) {
-      const [rows] = await this.getValues([`${quoteTab(this.paramsTab)}!B${P_MODE_ROW}:C${P_MODE_ROW}`]);
-      if (str(rows[0]?.[0]) !== P_MODE_TITLE && rows[0]?.some((v) => str(v))) throw new Error(`A linha ${P_MODE_ROW} da aba ${this.paramsTab} já tem outra coisa escrita. Mude de lugar na planilha e tente de novo.`);
-    }
-    if (isOffline()) throw new OfflineError();
-    const text = (v) => ({ userEnteredValue: { stringValue: v } });
-    await this.batch([
-      ...(lacking > 0 ? [{ appendDimension: { sheetId: tab.sheetId, dimension: 'ROWS', length: lacking } }] : []),
-      { updateCells: { start: { sheetId: tab.sheetId, rowIndex: P_MODE_ROW - 1, columnIndex: 1 }, rows: [{ values: [text(P_MODE_TITLE), text(mode === 'manual' ? MANUAL : 'automática')] }], fields: 'userEnteredValue' } },
-    ]);
+    await this.saveParamLine(P_MODE_ROW, P_MODE_TITLE, { stringValue: mode === 'manual' ? MANUAL : 'automática' });
   }
 
   // ---------- receitas x lista de preços ----------
@@ -334,6 +373,17 @@ export class SheetsClient {
     await this.batch(list.map(({ kind, row, price, ...paid }) => {
       const col = kind === 'ing' ? 4 : 8;
       return { updateCells: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col, endColumnIndex: col + 1 }, rows: [{ values: [{ note: noteWithCheck(notes[kind][row], price, undefined, paid) }] }], fields: 'note' } };
+    }));
+  }
+
+  /** Guarda o que veio na notinha ao lado de cada preço, sem mudar valor nenhum. */
+  async saveReceiptPrices(list) {
+    assertOnline();
+    if (!list.length) return;
+    const [notes, sheetId] = await Promise.all([this.loadPriceNotes(), this.ingredientsSheetId()]);
+    await this.batch(list.map(({ kind, row, ...seen }) => {
+      const col = kind === 'ing' ? 4 : 8;
+      return { updateCells: { range: { sheetId, startRowIndex: row - 1, endRowIndex: row, startColumnIndex: col, endColumnIndex: col + 1 }, rows: [{ values: [{ note: noteWithReceipt(notes[kind][row], seen) }] }], fields: 'note' } };
     }));
   }
 

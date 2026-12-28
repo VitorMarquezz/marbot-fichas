@@ -27,7 +27,7 @@ Para quem tem uma confeitaria pequena e cuida de tudo no meio do trabalho. As te
 - Se a pessoa quiser, envia as encomendas e os orçamentos para um calendário próprio no Google Agenda, com lembrete no celular.
 
 **Receitas e preços**
-- Lê uma receita colada ou em arquivo `.docx` ou `.txt`, no próprio aparelho e sem IA. O que não souber classificar vira pergunta.
+- Lê uma receita colada ou em arquivo `.docx`, `.txt` ou PDF com texto, no próprio aparelho e sem IA. Foto de receita (ou PDF que é só imagem) é copiada por IA, e a pessoa confere. O que não souber classificar vira pergunta.
 - Compara os ingredientes com a lista de preços da pessoa e converte medidas caseiras, como xícaras, e unidades, como ovos.
 - Estima o rendimento e calcula custo, preço de venda e lucro, com perda, embalagens, custo fixo, margem e taxa do cartão.
 - Grava a ficha com fórmulas numa planilha do Google Sheets, na conta da própria pessoa.
@@ -37,7 +37,7 @@ Para quem tem uma confeitaria pequena e cuida de tudo no meio do trabalho. As te
 - Um chat com IA explica como usar o app, um passo por vez. Só explica: não lê nem muda os dados da conta.
 
 **Cardápio**
-- Monta uma página com fotos e preços, aberta por um link. Serve só para mostrar: o cliente chama no WhatsApp, sem fazer pedido pela página.
+- Monta uma página com fotos e preços, aberta por um link. O cliente chama no WhatsApp ou, se a confeitaria ligar essa opção, faz o pedido por um formulário na própria página.
 - A confeitaria escolhe logo, foto de capa, cores da marca, letras e o formato dos produtos, separados por categoria e com promoção.
 
 **Dinheiro**
@@ -137,12 +137,12 @@ O texto completo está na [política de privacidade](https://fornada-confeitaria
 - O app está em fase alpha. Várias funções recentes ainda não foram testadas com contas reais.
 - Sem internet, dá para consultar a cópia guardada, mas não gravar. O site precisa de internet para abrir.
 - O extrato entra só por arquivo OFX ou CSV. Não há ligação direta com bancos nem leitura de PDF.
-- Receitas em foto, PDF, Excel ou `.doc` antigo não são lidas. É preciso copiar e colar o texto.
+- Receitas em Excel ou `.doc` antigo não são lidas. Da foto e do PDF em imagem, são lidas até duas páginas, e a IA pode errar.
 - As encomendas vão do Forná para o Google Agenda, com o app aberto. Mudanças feitas no Google não voltam.
-- Não há controle de estoque, contas a pagar nem pedidos pela internet.
-- O lucro mostrado é uma estimativa e não inclui, por exemplo, tempo de trabalho, impostos e entrega.
+- O pedido pela página do cardápio não cobra o cliente sozinho: o pagamento é combinado com a confeitaria.
+- O lucro mostrado é uma estimativa e não inclui, por exemplo, impostos e entrega. O tempo de trabalho só entra se a pessoa calcular e colocar no custo fixo.
 - O app de computador é só para Windows e não tem assinatura digital, por isso o Windows pode mostrar um aviso ao abrir.
 
 ## Como foi feito
 
-Projeto idealizado e conduzido por **Vitor Marquez**, com o código escrito com ajuda de ferramentas de IA, principalmente o Claude, da Anthropic. Dentro do app, a IA aparece só nos dois assistentes opcionais.
+Projeto idealizado e conduzido por **Vitor Marquez**, com o código escrito com ajuda de ferramentas de IA, principalmente o Claude, da Anthropic. Dentro do app, a IA aparece só em recursos opcionais, que pedem o ok da pessoa antes do primeiro uso.

@@ -16,6 +16,12 @@ export default function AiConsent({ kind, onYes, onNo }) {
           <li>A foto é enviada para a IA da Cloudflare, uma empresa de fora do Forná. Vai tudo o que aparece nela, inclusive preços e o CPF na nota. Se preferir, cubra essa parte antes.</li>
           <li>O Forná não guarda a foto. Só entra no estoque o que você confirmar.</li>
         </ul>
+      ) : kind === 'scan' ? (
+        <ul>
+          <li>Quem copia a receita da foto é uma inteligência artificial (IA). Ela pode errar: confira quantidades e preparo.</li>
+          <li>A foto é enviada para a IA da Cloudflare, uma empresa de fora do Forná. Vai tudo o que aparece nela: cubra nomes e telefones antes.</li>
+          <li>O Forná não guarda a foto.</li>
+        </ul>
       ) : kind === 'posts' ? (
         <ul>
           <li>Quem escreve os posts é uma inteligência artificial (IA). Ela pode errar, e você confere antes de publicar.</li>

@@ -10,7 +10,7 @@ No menu, **Ingredientes** mostra preços e embalagens, e **Como calculo o preço
 
 Na seção **Nova receita**, o fluxo é o mesmo que usamos no chat:
 
-1. Você cola a receita (ou anexa um arquivo do Word, `.docx`, ou de texto, `.txt`). O app separa os ingredientes do modo de preparo, e você confere e corrige os campos. O que ele não souber classificar, pergunta onde pôr. O modo de preparo é opcional.
+1. Você cola a receita (ou anexa um arquivo `.docx`, `.txt`, PDF ou uma foto). O app separa os ingredientes do modo de preparo, e você confere e corrige os campos. O que ele não souber classificar, pergunta onde pôr. O modo de preparo é opcional.
 2. O app procura cada ingrediente na aba **INGREDIENTES**, converte para gramas (ou unidades) e estima o rendimento.
 3. As dúvidas aparecem como **opções clicáveis**, uma por vez, com a sugestão já marcada: tipo de doce (ou criar outro), rendimento, tamanho de cada unidade, ingredientes não cadastrados e quantidades ambíguas.
 4. Você revisa a ficha, com a prévia dos preços calculada pela mesma conta da planilha.
@@ -118,7 +118,7 @@ Para testar no seu computador, acrescente `http://localhost:5173/google.html` no
 
 ## 3. Leitura das receitas
 
-**A receita que você cola ou anexa é lida no próprio aparelho, sem IA.** Dá para colar a receita ou anexar um arquivo do Word (`.docx`) ou de texto (`.txt`). O app não lê fotos, PDF, Excel nem o Word antigo (`.doc`): abra o arquivo, copie a receita e cole.
+**A receita que você cola, ou anexa em Word (`.docx`), texto (`.txt`) ou PDF com texto, é lida no próprio aparelho, sem IA.** Foto de receita, e PDF que é só imagem, são copiados por IA (até duas páginas), com aviso antes do primeiro uso; gasta o mesmo limite do rascunho de receita, e é preciso publicar de novo a função `assistente`. Excel e o Word antigo (`.doc`) não são lidos: copie a receita e cole.
 
 Os ingredientes são cadastrados e editados à mão, na lista da aba Ingredientes.
 
@@ -131,7 +131,10 @@ Os ingredientes são cadastrados e editados à mão, na lista da aba Ingrediente
 - **Lista de compras automática:** além do que as encomendas pedem, entra o que está acabando no estoque: abaixo do mínimo escolhido ou, sem mínimo, com menos de um quarto de um pacote.
 - **Notinha em Ingredientes:** o mesmo "Ler notinha" de Compras e estoque; o que é guardado entra no estoque.
 - **Receitas e preços:** em **Ingredientes**, escolha se as receitas **atualizam sozinhas** ou **esperam o clique** (botão **Atualizar receita**). Custo digitado à mão na planilha aparece na receita com o mesmo botão, e no modo automático volta a ser fórmula quando aquele preço muda. Trocar o nome de um item pelo app troca também nas receitas. A escolha fica na linha 66 da aba PARÂMETROS.
-- **Preço pela notinha:** o app lê o valor pago e o mercado. Marcando "Atualizar o preço na planilha", a célula do preço muda na lista. Quando a mudança é grande demais, a marca começa desligada. **Precisa publicar a função `assistente` de novo.**
+- **Preço pela notinha:** o app lê o valor pago e o mercado e guarda o valor da última notinha na anotação da célula. O preço da lista **não muda sozinho**: a tela Ingredientes mostra a diferença, e o botão **Atualizar preço** (ou **Atualizar todos**) troca. Mudança grande demais fica fora do "Atualizar todos".
+- **Nome no estoque:** trocar o nome de um ingrediente ou embalagem troca também o do estoque.
+- **Custo fixo e hora de trabalho:** há um custo fixo para unidade pequena e outro para unidade grande (tortas, bolos, pudins). Em **Como calculo o preço**, **Calcular com a minha hora de trabalho** usa quanto você quer ganhar, as contas, os dias e horas trabalhados e quanto rende cada fornada. Sem valor no custo da unidade grande, ela vale 15 pequenas.
+- **Primeiros passos:** no Início, um guia leva a criar a planilha, cadastrar ingredientes, fazer a primeira receita e contar o estoque.
 - **Histórico de preço:** fica na anotação da célula do preço, com as últimas 12 compras. Aparece em "Ingredientes" e na receita.
 - **Preço que você cobra:** fica na anotação do nome da receita. Sobrando 10 pontos a menos que a margem, o app avisa na receita e no sino.
 - **Nota de 0 a 100 e "Comparar receitas":** 70 pontos pela margem e 30 pelo peso dos ingredientes no preço. É uma régua do app, não uma regra do mercado.
@@ -206,7 +209,7 @@ Para tirar, troque `'pro'` por `'free'` nos dois lugares. O gasto de cada mês, 
 
 ## Segurança
 
-- As receitas coladas ou anexadas são lidas no aparelho. Só o que a pessoa escrever nos assistentes com IA vai para a Cloudflare, e a chave da Cloudflare fica só nos segredos do Supabase. No plano Pro, o que a tela Criar posts envia vai para a Anthropic (texto) e o Google (foto), do mesmo jeito.
+- As receitas coladas ou anexadas em arquivo de texto são lidas no aparelho; foto de receita vai para a IA. Só o que a pessoa escrever nos assistentes com IA vai para a Cloudflare, e a chave da Cloudflare fica só nos segredos do Supabase. No plano Pro, o que a tela Criar posts envia vai para a Anthropic (texto) e o Google (foto), do mesmo jeito.
 - O acesso permanente ao Google fica cifrado no servidor e nunca chega ao site nem ao app. O aparelho recebe um acesso de cerca de uma hora, guardado só na memória. O app só vê a planilha escolhida ou criada por ele e o calendário que ele criou.
 - Suas configurações ficam em `%APPDATA%\Marbot Fichas`, fora da pasta do app. Por isso, ao trocar a pasta por uma versão nova, nada se perde. Para zerar tudo, apague essa pasta.
 

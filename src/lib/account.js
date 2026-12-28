@@ -136,6 +136,9 @@ export const askAssistant = async (body, signal) => (await callAssistant(body, s
 /** Lê a notinha. @param {string[]} photos partes da foto, de cima para baixo @returns {Promise<{text:string, cut:boolean}>} */
 export const readNote = (photos, signal) => callAssistant({ action: 'note', photos, prices: true }, signal);
 
+/** Transcreve a receita de uma foto. @param {string[]} photos */
+export const scanRecipe = async (photos, signal) => (await callAssistant({ action: 'scan', photos }, signal)).text;
+
 async function callAssistant(body, signal) {
   const { data, error } = await supabase.functions.invoke('assistente', { body, signal });
   if (!error && typeof data?.text === 'string' && data.text) return data;

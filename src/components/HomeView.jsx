@@ -8,6 +8,7 @@ import { homePlan } from '../lib/welcome.js';
 import { InviteCard } from './TeamView.jsx';
 import ProgressPanel from './ProgressPanel.jsx';
 import BestSellers from './BestSellers.jsx';
+import FirstSteps from './FirstSteps.jsx';
 import { TreatBox, TreatCoins, TreatNote, TreatSlice } from './Treats.jsx';
 import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconPlus, IconSheet, IconUsers, IconWallet } from './Icons.jsx';
 
@@ -19,7 +20,7 @@ const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 const things = (o) => o.items.map((i) => `${br(i.qty)} ${i.name}`).join(', ');
 const TODAY_MAX = 4; // o resto do dia fica na Agenda
 
-export default function HomeView({ clients, orders, recipes, bills, answers, readOnly, openOrder, onGo, organizations, menus, menu_items, onPatch, openDrawer, nameSkipped, onSkipName, topSpot, invites, store, reload, onJoined }) {
+export default function HomeView({ clients, orders, recipes, bills, answers, readOnly, openOrder, onGo, organizations, menus, menu_items, onPatch, openDrawer, nameSkipped, onSkipName, topSpot, invites, store, reload, onJoined, sheetReady, loadKitchen, stockCount, demo }) {
   const today = isoDate();
   const ym = today.slice(0, 7);
   const last = shiftMonth(ym, -1);
@@ -81,6 +82,8 @@ export default function HomeView({ clients, orders, recipes, bills, answers, rea
       <InviteCard invites={invites} store={store} reload={reload} onJoined={onJoined} />
 
       {asking && <AskName onSave={(v) => onPatch('organizations', org.id, { name: v })} onSkip={onSkipName} />}
+
+      {!readOnly && loadKitchen && <FirstSteps sheetReady={sheetReady} loadKitchen={loadKitchen} stock={stockCount} onGo={onGo} demo={demo} />}
 
       {orders.length === 0 && plan.beforeFirstQuote && shortcuts}
       {orders.length === 0 && (

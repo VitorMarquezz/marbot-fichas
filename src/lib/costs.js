@@ -1,5 +1,10 @@
 // Mesma conta das fórmulas da ficha (ligadas à aba PARÂMETROS), para mostrar o preço antes de gravar.
 import { toNum } from './number.js';
+import { SIZES } from './fixedCost.js';
+
+export const LARGE = SIZES.find((s) => s.id === 'large').times;
+/** Custo fixo de 1 unidade do tamanho: a grande tem valor próprio quando ela informa; sem ele, vale o pequeno vezes o peso. */
+export const fixedFor = (params, tab, times = 1) => (times === LARGE && params?.fixedLarge > 0 ? params.fixedLarge : paramsFor(params, tab).fixed * times);
 
 /** Perda, taxa do cartão, custo fixo e margem que valem para uma aba. */
 export function paramsFor(params, tab) {
@@ -81,7 +86,7 @@ export function savedNotice(before, after, tabTitles) {
 
 /** O que impede de salvar os parâmetros, em palavras simples; '' quando está tudo certo. */
 export function validateParams(p) {
-  const values = [p.loss, p.card, p.margin, p.fixed, ...p.perTab.flatMap((x) => [x.fixed ?? 0, x.margin ?? 0])];
+  const values = [p.loss, p.card, p.margin, p.fixed, p.fixedLarge ?? 0, ...p.perTab.flatMap((x) => [x.fixed ?? 0, x.margin ?? 0])];
   if (values.some((v) => v < 0)) return 'Nenhum valor pode ser negativo.';
   const margins = [p.margin, ...p.perTab.map((x) => x.margin ?? p.margin)];
   if (margins.some((m) => 1 - m - p.card < 1e-9)) return 'Margem e taxa do cartão somadas precisam ficar abaixo de 100%. Senão não existe preço que dê certo.';
@@ -95,8 +100,8 @@ export function validateParams(p) {
  * @param {object} [opts] { params, tab, packaging:[{qty,name}], packCatalog, fixedTimes } fixedTimes = quantas vezes o custo fixo entra em cada unidade (tamanho)
  */
 export function computeCosts(ingredients, catalog, yieldUnits, opts = {}) {
-  const { loss: lossPct, card, fixed: baseFixed, margin } = paramsFor(opts.params, opts.tab);
-  const fixedPer = baseFixed * (opts.fixedTimes || 1);
+  const { loss: lossPct, card, margin } = paramsFor(opts.params, opts.tab);
+  const fixedPer = fixedFor(opts.params, opts.tab, opts.fixedTimes || 1);
   const lines = ingredients.map((ing) => {
     const item = catalog.find((c) => c.name === ing.name);
     const price = ing.newIng ? Number(ing.newIng.price) : item?.price;

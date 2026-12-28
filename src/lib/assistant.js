@@ -76,6 +76,8 @@ const TEXTS = {
 
 /** Aviso para a tela, a partir do código que a função devolveu. @param {'help'|'recipe'|'note'} kind assistente que fez o pedido */
 export function problemText(code, now, kind) {
+  if (code === 'my-limit' && kind === 'scan') return `Você já usou os pedidos de receita de hoje. A IA volta ${backAt(now)}. Enquanto isso, dá para colar a receita.`;
+  if (code === 'unreadable' && kind === 'scan') return 'Não achei uma receita nesta foto. Tente outra, mais de perto e com boa luz.';
   if (code === 'my-limit' && kind === 'recipe') return `Você já usou os rascunhos de hoje. A IA volta ${backAt(now)}. Enquanto isso, dá para colar uma receita ou preencher à mão.`;
   if (code === 'my-limit' && kind === 'note') return `Você já usou a leitura de hoje. Dá para ler outra notinha ${backAt(now)}. Enquanto isso, use “Comprei” em cada item.`;
   if (code === 'my-limit') return `Você chegou ao limite de pedidos à IA de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;

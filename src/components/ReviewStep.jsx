@@ -193,7 +193,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
         </dl>
         {draft.yieldNote && <p className="tag-note">{draft.yieldNote}</p>}
         <p className="tag-note">Margem de {pctFmt(c.margin)} sobre o preço de venda{c.card ? ` e taxa do cartão de ${pctFmt(c.card)}` : ''}. Para mudar, abra “Como calculo o preço”.</p>
-        <p className="tag-note">Não entram seu tempo de trabalho, impostos ou entrega.</p>
+        <p className="tag-note">Seu tempo só entra se estiver no custo fixo. Impostos e entrega não entram.</p>
         {catalog.params && <AppPrices apps={catalog.params.apps} cost={c.unit} profit={c.unitProfit} onSave={onSaveApps} readOnly={readOnly} />}
       </aside>
 

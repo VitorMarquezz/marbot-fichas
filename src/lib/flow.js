@@ -1,5 +1,5 @@
 import { findExact, isUnitBased, similar } from './match.js';
-import { hasOwnFixed, money, paramsFor } from './costs.js';
+import { hasOwnFixed, money, fixedFor } from './costs.js';
 import { SIZES, sizeByWeight } from './fixedCost.js';
 import { toNum } from './number.js';
 import { explain, fitUnit, guessKind, rawMass, unitsFor } from './yieldCalc.js';
@@ -152,11 +152,11 @@ export function buildQuestions(a, tabs) {
 export function openQuestions(questions, a, answers, params) {
   const known = fillAnswers(questions, answers);
   const tab = known.tab?.value;
-  if (!tab || hasOwnFixed(params, tab === NEW ? known.tab.newName : tab) || !(params?.fixed > 0)) return questions;
+  if (!tab || hasOwnFixed(params, tab === NEW ? known.tab.newName : tab) || !(params?.fixed > 0 || params?.fixedLarge > 0)) return questions;
   const y = known.yield;
   const units = y?.value === '__other__' ? toNum(y.other) : toNum(y?.value);
   const size = units > 0 && a.totalMass ? sizeByWeight((a.totalMass * (1 - a.loss / 100)) / units) : null;
-  const base = paramsFor(params, tab).fixed;
+  const each = (times) => fixedFor(params, tab, times);
   const at = questions.findIndex((q) => q.id === 'yield') + 1;
   return [...questions.slice(0, at), {
     id: 'size',
@@ -164,7 +164,7 @@ export function openQuestions(questions, a, answers, params) {
     header: 'Tamanho',
     title: 'Qual é o tamanho de cada unidade?',
     hint: 'Um bolo inteiro gasta mais gás, luz e espaço que um brigadeiro. O app usa o tamanho para dividir as contas da cozinha.',
-    options: SIZES.map((s) => ({ label: s.label, value: s.id, recommended: s === size, description: `${s.text} · ${money(base * s.times)} das contas em cada` })),
+    options: SIZES.map((s) => ({ label: s.label, value: s.id, recommended: s === size, description: `${s.text} · ${money(each(s.times))} das contas em cada` })),
   }, ...questions.slice(at)];
 }
 

@@ -1,6 +1,12 @@
 import { useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
 import { readRecipeFile } from '../lib/recipeFile.js';
+import { MAX_PAGES, readPdf, scanKind } from '../lib/scanFile.js';
+import { scanRecipe } from '../lib/account.js';
+import { agree, agreed } from '../lib/assistant.js';
+import { receiptParts } from '../lib/photo.js';
+import { SAMPLE_RECIPE } from '../lib/demo.js';
+import AiConsent from './AiConsent.jsx';
 import { EMPTY_FIELDS, splitRecipe } from '../lib/recipeText.js';
 import RecipeHelper from './RecipeHelper.jsx';
 import { IconArrowLeft, IconBot, IconFile, IconPencil } from './Icons.jsx';
@@ -15,7 +21,7 @@ export default function RecipeStep({ text, setText, fields, setFields, onAnalyze
       {fields
         ? <CheckFields fields={fields} setFields={setFields} text={text} onBack={() => setFields(null)} onAnalyze={onAnalyze} busy={busy} ready={ready} />
         : helping ? <RecipeHelper off={aiOff} onUse={useDraft} onBack={() => setHelping(false)} />
-        : <PasteRecipe text={text} setText={setText} onSplit={() => setFields(splitRecipe(text))} onManual={() => setFields(EMPTY_FIELDS)} demo={demo} onSample={onSample} onHelp={() => setHelping(true)} />}
+        : <PasteRecipe text={text} setText={setText} onSplit={() => setFields(splitRecipe(text))} onManual={() => setFields(EMPTY_FIELDS)} demo={demo} aiOff={aiOff} onSample={onSample} onHelp={() => setHelping(true)} />}
 
       <aside className="history" aria-labelledby="hist-title">
         <div className="side-head">
@@ -47,20 +53,42 @@ export default function RecipeStep({ text, setText, fields, setFields, onAnalyze
   );
 }
 
-function PasteRecipe({ text, setText, onSplit, onManual, demo, onSample, onHelp }) {
+function PasteRecipe({ text, setText, onSplit, onManual, demo, aiOff, onSample, onHelp }) {
   const fileRef = useRef(null);
   const [drag, setDrag] = useState(false);
   const [fileMsg, setFileMsg] = useState('');
 
-  async function addFile(file) {
-    if (!file) return;
-    setFileMsg('');
+  const [reading, setReading] = useState(false);
+  const [waiting, setWaiting] = useState(null); // fotos esperando ela ler o aviso da IA
+  const add = (read) => setText(text.trim() ? `${text.trimEnd()}\n\n${read}` : read);
+
+  async function scan(photos) {
+    setWaiting(null);
+    setReading(true);
     try {
-      const read = await readRecipeFile(file);
-      setText(text.trim() ? `${text.trimEnd()}\n\n${read}` : read);
+      add(demo ? SAMPLE_RECIPE : await scanRecipe(photos));
+      setFileMsg('');
     } catch (e) {
       setFileMsg(e.message);
     }
+    setReading(false);
+  }
+
+  async function addFile(file) {
+    if (!file || reading) return;
+    setFileMsg('');
+    setReading(true);
+    try {
+      const kind = scanKind(file);
+      const got = kind === 'pdf' ? await readPdf(file) : kind === 'photo' ? { photos: await receiptParts(file, MAX_PAGES) } : { text: await readRecipeFile(file) };
+      if (got.text != null) add(got.text);
+      else if (aiOff && !demo) setFileMsg(`Ler foto usa a IA. ${aiOff}`);
+      else if (!demo && !agreed('scan')) setWaiting(got.photos);
+      else { await scan(got.photos); return; }
+    } catch (e) {
+      setFileMsg(e.message);
+    }
+    setReading(false);
   }
 
   return (
@@ -82,11 +110,12 @@ function PasteRecipe({ text, setText, onSplit, onManual, demo, onSample, onHelp 
         rows={12}
       />
       {fileMsg && <p className="warn-text small" role="alert">{fileMsg}</p>}
+      {waiting && <AiConsent kind="scan" onYes={() => { agree('scan'); scan(waiting); }} onNo={() => setWaiting(null)} />}
 
       <div className="actions">
         <div className="actions-left">
-          <button className="btn ghost" onClick={() => fileRef.current?.click()}><IconFile /> Anexar Word ou texto</button>
-          <input ref={fileRef} type="file" accept=".docx,.txt" hidden onChange={(e) => { addFile(e.target.files[0]); e.target.value = ''; }} />
+          <button className="btn ghost" onClick={() => fileRef.current?.click()}><IconFile /> {reading ? 'Lendo…' : 'Anexar arquivo ou foto'}</button>
+          <input ref={fileRef} type="file" accept=".docx,.txt,.pdf,image/*" hidden onChange={(e) => { addFile(e.target.files[0]); e.target.value = ''; }} />
           {demo && <button className="btn text" onClick={onSample}>Usar receita de exemplo</button>}
           {!text.trim() && <button className="btn" onClick={onManual}><IconPencil /> Prefiro preencher à mão</button>}
           {!text.trim() && <button className="btn" onClick={onHelp}><IconBot /> Me ajude a criar a receita</button>}

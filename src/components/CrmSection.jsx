@@ -30,7 +30,7 @@ import { shopName } from '../lib/shop.js';
 import { CANCELED, changeNote, changedFields, cleanOrder, isoDate, sameValue, savedNote, suggestRecipe, undoChanges } from '../lib/crm.js';
 
 /** Início, agenda, encomendas, clientes e financeiro: guarda os dados da conta e abre os formulários dessas telas. */
-export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, savePrices, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onPlan, onJoined, openAt, topSpot, newOrder, onNewOrder }) {
+export default function CrmSection({ store, view, readOnly, answers, onGo, loadRecipes, loadKitchen, savePrices, sheetReady, onShopName, onUse, nameSkipped, onSkipName, onNotices, onTeam, onPlan, onJoined, openAt, topSpot, newOrder, onNewOrder, demo }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null); // { kind:'order'|'cancel'|'canceled'|'client'|'entry'|'setup'|'account'|'category'|'menu'|'menu_look'|'menu_item', row }
@@ -38,7 +38,8 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   const [startStage, setStartStage] = useState(''); // etapa pedida por um link ("Ver orçamentos"): vale só para a próxima abertura de Encomendas
   const [startDay, setStartDay] = useState(''); // dia tocado no calendário do Início
   const [recipes, setRecipes] = useState([]); // receitas com preço, para sugerir no orçamento
-  const [stock, setStock] = useState([]); // o que ela acompanha, para avisar quando falta
+  const [stock, setStock] = useState([]);
+  const [stockRead, setStockRead] = useState(false); // o guia de começo só conta depois de ler // o que ela acompanha, para avisar quando falta
   const [shop, setShop] = useState({ days: 7, edits: {}, extras: [] }); // lista de compras em andamento: não se perde ao trocar de tela
   const loadedAt = useRef(0);
   const loaded = useRef(null); // o que veio da última leitura, que já foi guardado no aparelho
@@ -116,7 +117,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
   useEffect(() => {
     if (!data || operator) return undefined;
     let on = true;
-    store.stock().then((s) => { if (on) setStock(s.items); }).catch(() => { /* sem o estoque, só não avisa */ });
+    store.stock().then((s) => { if (on) { setStock(s.items); setStockRead(true); } }).catch(() => { /* sem o estoque, só não avisa */ });
     return () => { on = false; };
   }, [data?.orders, operator, store]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -322,7 +323,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
         <>
           {operator && view === 'home' && <WorkView {...data} store={store} readOnly={readOnly} reload={load} onJoined={onJoined} onStatus={(id, status) => attempt(async () => { await store.workStatus(id, status); put('orders', { ...data.orders.find((o) => o.id === id), status }); })} />}
           {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
-          {!operator && view === 'home' && <HomeView recipes={recipes} topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
+          {!operator && view === 'home' && <HomeView sheetReady={sheetReady} loadKitchen={loadKitchen} stockCount={stockRead ? stock.length : null} demo={demo} recipes={recipes} topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} startDay={startDay} menuLink={menuLink} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} acceptRequest={acceptRequest} onTold={tellPaid} short={data.orders && stockAlerts(data.orders, stock).short} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}

@@ -285,11 +285,9 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     return { recipes: await loadRecipes(), catalog: c };
   }
 
-  /** Preços novos da notinha: grava na planilha e relê tudo o que depende deles. */
+  /** O que veio na notinha fica guardado ao lado dos preços; quem troca o preço é ela, em Ingredientes. */
   async function savePrices(list) {
-    const c = await ensureCatalog();
-    await client.savePrices(list, { tabs: c.tabs, mode: c.params?.priceMode });
-    recipeCache.current.at = 0;
+    await client.saveReceiptPrices(list);
   }
 
   function skipName() {
@@ -500,7 +498,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
           Sem internet: você está vendo a cópia salva neste computador. {crm && !operator ? 'Dá para consultar tudo e anotar orçamentos novos. As outras mudanças voltam com a conexão.' : 'Dá para consultar tudo. As mudanças voltam com a conexão.'}
         </div>
       )}
-      {crm && isCrm && <CrmSection key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} topSpot={topSpot} newOrder={newOrder} onNewOrder={() => setNewOrder(false)} onTeam={setTeam} onPlan={setPlan} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} savePrices={savePrices} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
+      {crm && isCrm && <CrmSection demo={demo} key={demo ? 'demo' : `${account.id}${joined}`} onNotices={setNotices} topSpot={topSpot} newOrder={newOrder} onNewOrder={() => setNewOrder(false)} onTeam={setTeam} onPlan={setPlan} openAt={openAt} onJoined={() => { setJoined((n) => n + 1); go('home'); }} store={crm} view={view} readOnly={readOnly} answers={welcome.answers} onGo={go} loadRecipes={loadRecipes} loadKitchen={loadKitchen} savePrices={savePrices} sheetReady={sheetsOk} onShopName={setShop} onUse={use} nameSkipped={skippedName} onSkipName={skipName} />}
 
       {view === 'install' && <InstallView />}
 
