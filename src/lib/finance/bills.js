@@ -1,5 +1,5 @@
 // Contas a pagar e a receber: parcelas, repetições, avisos e o que combina com o extrato (sem tela e sem banco).
-import { addDays, isoDate, orderBalance } from '../crm.js';
+import { addDays, dateProblem, isoDate, orderBalance } from '../crm.js';
 import { active, toCents } from './base.js';
 
 const DAY = 86_400_000;
@@ -40,9 +40,22 @@ export function billProblem(f) {
   if (!(toCents(f.amount) > 0)) return 'Escreva o valor.';
   if (!f.description.trim()) return 'Escreva o que é.';
   if (!f.due_date) return 'Escolha a data.';
+  if (dateProblem(f.due_date)) return dateProblem(f.due_date);
   if (f.repeat === 'parcelas' && !(Number.isInteger(Number(f.times)) && f.times >= 2 && f.times <= 120)) return 'Escreva em quantas vezes, de 2 a 120.';
   if (f.repeat === 'parcelas' && toCents(f.amount) < Number(f.times)) return 'O valor é pequeno demais para tantas parcelas.';
   return '';
+}
+
+/**
+ * A conta de onde se contam as próximas datas: a primeira da sequência que ainda vale. Quando a pessoa muda o dia de várias,
+ * passa a valer o dia novo; uma só fora do lugar não muda as outras. (Contar da primeira faz o dia 31 voltar depois de fevereiro.)
+ */
+function anchorOf(list, repeat) {
+  for (let end = list.length - 1; end > 0; end--) {
+    const at = list.findIndex((b, i) => i < end && list.slice(i + 1, end + 1).every((x) => stepDate(b.due_date, repeat, x.series_no - b.series_no) === x.due_date));
+    if (at >= 0) return list[at];
+  }
+  return list[0];
 }
 
 /**
@@ -56,9 +69,9 @@ export function nextBills(bills, today, newId = () => crypto.randomUUID()) {
   const until = addDays(today, AHEAD);
   for (const list of series.values()) {
     list.sort((a, b) => a.series_no - b.series_no);
-    const first = list[0];
     let last = list.at(-1);
     if (!last.repeat) continue;
+    const first = anchorOf(list, last.repeat);
     const paid = list.filter((b) => b.paid_cents && !b.deleted_at).slice(-3).map((b) => b.paid_cents);
     const amount = last.estimated && paid.length ? Math.round(paid.reduce((a, c) => a + c, 0) / paid.length) : last.amount_cents;
     for (let guard = 0; guard < 60; guard++) {
@@ -75,6 +88,18 @@ export function nextBills(bills, today, newId = () => crypto.randomUUID()) {
 export const openBills = (bills) => active(bills).filter((b) => !b.paid_on).sort((a, b) => a.due_date.localeCompare(b.due_date) || a.description.localeCompare(b.description));
 /** As outras da mesma série, ainda não pagas, daqui para a frente. */
 export const laterOnes = (bill, bills) => (bill.series_id ? openBills(bills).filter((b) => b.series_id === bill.series_id && b.series_no > bill.series_no) : []);
+
+/**
+ * O que gravar para uma conta parar de se repetir. As próximas ainda não pagas somem, e a última da série, mesmo já excluída,
+ * perde a repetição: é por ela que nextBills decide se continua. Ela vai primeiro: se a conexão cair no meio, nada volta.
+ * @returns {{id:string, changes:object}[]} sem a própria conta
+ */
+export function stopSeries(bill, bills, now = new Date().toISOString()) {
+  const later = new Set(laterOnes(bill, bills).map((b) => b.id));
+  const mine = (bills || []).filter((b) => b.series_id && b.series_id === bill.series_id && b.id !== bill.id).sort((a, b) => b.series_no - a.series_no);
+  return mine.filter((b, i) => later.has(b.id) || (b.repeat && (i === 0 || !b.deleted_at)))
+    .map((b) => ({ id: b.id, changes: { repeat: '', ...(later.has(b.id) && { deleted_at: now }) } }));
+}
 
 /** "venceu ontem", "vence hoje", "vence em 3 dias" */
 export function dueText(bill, today) {
@@ -94,14 +119,25 @@ export function billAlerts(bills, today, soonDays = 3) {
   return { late: list.filter((b) => b.due_date < today), today: list.filter((b) => b.due_date === today), soon: list.filter((b) => b.due_date > today && b.due_date <= until) };
 }
 
+const REST = 'Resto de um pagamento.';
 /** O que muda ao pagar. `rest` = o que falta vira outra conta, com o código que nasceu na tela. */
 export function payBill(bill, { date, amount, cash, rest }, restId) {
   const cents = toCents(amount);
   const changes = { paid_on: date, paid_cents: cents, cash: !!cash };
   const left = bill.amount_cents - cents;
-  const extra = rest && left > 0 ? { id: restId, kind: bill.kind, description: bill.description, supplier: bill.supplier || '', category: bill.category, amount_cents: left, estimated: false, due_date: bill.due_date, series_id: null, series_no: 1, series_of: null, repeat: '', note: 'Resto de um pagamento.', photo: '' } : null;
+  const extra = rest && left > 0 ? { id: restId, kind: bill.kind, description: bill.description, supplier: bill.supplier || '', category: bill.category, amount_cents: left, estimated: false, due_date: bill.due_date, series_id: null, series_no: 1, series_of: null, repeat: '', note: REST, photo: '' } : null;
   return { changes, extra };
 }
+/** A conta que nasceu quando esta foi paga em parte. Ao desfazer o pagamento ela sai, senão a dívida contaria duas vezes. */
+export function restOf(bill, bills) {
+  const left = bill.amount_cents - bill.paid_cents;
+  if (!bill.paid_on || !(left > 0)) return null;
+  return active(bills).filter((b) => b.id !== bill.id && b.note === REST && b.kind === bill.kind && b.description === bill.description && b.due_date === bill.due_date && b.amount_cents === left)
+    .sort((a, b) => !!a.paid_on - !!b.paid_on)[0] || null;
+}
+export const FEE_BILL = 'Taxa da maquininha';
+/** Gasto que o app criou para um depósito com a taxa já descontada. Sem o depósito, ele não é uma conta a pagar. */
+export const isFeeBill = (b) => b.description === FEE_BILL && !!b.line_id;
 export const unpaid = { paid_on: null, paid_cents: null, cash: false, line_id: null };
 
 /** Contas pagas no formato da lista de Dinheiro (veja cashFlow). */

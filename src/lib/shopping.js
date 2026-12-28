@@ -157,8 +157,8 @@ export const notDeducted = (orders, today = isoDate()) => orders
  * Cada item com o que tem agora e o que vai sobrar depois das encomendas confirmadas.
  * `low`: 'now' = já está abaixo do mínimo ou zerado; 'soon' = vai ficar.
  */
-export function stockForecast(orders, stock, recipes, items, today = isoDate()) {
-  const uses = sumByItem(toMake(orders, today, '9999-12-31').flatMap((o) => orderUsage(o, recipes, items).uses));
+export function stockForecast(orders, stock, recipes, items) { // a atrasada também conta: ainda vai ser feita
+  const uses = sumByItem(toMake(orders, '0000-01-01', '9999-12-31').flatMap((o) => orderUsage(o, recipes, items).uses));
   return stock.map((s) => {
     const use = uses.find((u) => u.key === keyOf(s));
     const clash = !!use && norm(use.unit) !== norm(s.unit);

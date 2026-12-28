@@ -85,6 +85,8 @@ As páginas saem da pasta `site/` e são publicadas junto com o site:
 
 Em **Domínios autorizados**, coloque só o domínio, sem `https://`. Para verificar a marca, confirme o domínio no Google Search Console com a mesma conta do Google Cloud. A página inicial não pode ser a tela de login, por isso o link termina em `/inicio`.
 
+A apresentação do Forná fica em `site/landing/` e aparece em dois lugares: na `/inicio` e na entrada do site, para quem não tem conta aberta, com o cartão de criar conta ou entrar no fim. Quem já entrou vai direto para o app. No app instalado e no Windows, a entrada é só o login. As imagens ficam em `public/landing/`.
+
 ### Ligar a entrada com o Google (uma vez só)
 
 Uma função no Supabase, a `google-conta`, abre a conta da pessoa e guarda o acesso ao Google, cifrado. O site e o app recebem só um acesso de cerca de uma hora. **Siga a ordem: o site novo vem por último.**

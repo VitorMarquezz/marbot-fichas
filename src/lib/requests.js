@@ -1,5 +1,5 @@
 // Pedidos que a cliente faz pelo link do cardápio (sem tela e sem banco). As mesmas regras estão no banco, nas migrações 022 e 023.
-import { addDays, isoDate, orderMessage, whatsappLink } from './crm.js';
+import { addDays, dateProblem, isoDate, orderMessage, whatsappLink } from './crm.js';
 import { norm } from './match.js';
 import { itemDays } from './menu.js';
 
@@ -45,6 +45,7 @@ export function stepProblem(step, f, menu, today = isoDate(), now = new Date().t
   if (step === 0) return f.lines.length ? '' : 'Escolha pelo menos um produto.';
   if (step === 1) {
     if (!f.due_date) return 'Escolha o dia.';
+    if (dateProblem(f.due_date, today)) return dateProblem(f.due_date, today);
     const first = firstDay(menu, f.lines, today);
     if (f.due_date < first) return `O primeiro dia livre é ${br(first)}.`;
     if (f.due_date === today && f.due_time && f.due_time < now) return 'Esse horário já passou. Escolha outro.';

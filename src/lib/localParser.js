@@ -14,7 +14,7 @@ const UNITS = [
   [/^(g|gr|grs|gramas?)\b/, 'g'],
   [/^(ml|mililitros?)\b/, 'ml'],
   [/^(l|litros?)\b/, 'l'],
-  [/^(x[ií]c(ara)?s?|xic\.?|x\.)\b/, 'xic'],
+  [/^(x[ií]c(ara)?s?|x\.)\b/, 'xic'],
   [/^(colher(es)?|c\.)\s*(\(?de\s*)?(sopa|s\.)\)?/, 'cs'],
   [/^(colher(es)?|c\.)\s*(\(?de\s*)?(ch[aá]|c\.)\)?/, 'cc'],
   [/^colher(es)?\s*(\(?de\s*)?sobremesa\)?/, 'csob'],
@@ -26,10 +26,10 @@ const UNITS = [
   [/^(colher(es)?|cs)\b/, 'cs'],
   [/^(cc)\b/, 'cc'],
   [/^(latas?)\b/, 'lata'],
-  [/^(caixas?|caixinhas?)\b/, 'caixa'],
+  [/^(caixas?|caixinhas?|cxs?)\b/, 'caixa'],
   [/^(pitadas?)\b/, 'pitada'],
   [/^(unidades?|un\.?)\b/, 'un'],
-  [/^(pacotes?)\b/, 'pacote'],
+  [/^(pacotes?|pcts?)\b/, 'pacote'],
   [/^(tabletes?|barras?)\b/, 'barra'],
 ];
 
@@ -140,7 +140,7 @@ export function readIngredients({ fields, catalog, tabs }) {
 
 // "1.000", "1.234,5", "1,5" ou "29.90"
 const N = '[1-9]\\d{0,2}(?:\\.\\d{3})+(?!\\d)(?:,\\d+)?|\\d+(?:[.,]\\d+)?';
-const QTY = new RegExp(`^(\\d+)\\s+(\\d+)/(\\d+)\\b|^(\\d+)/(\\d+)\\b|^(${N})\\s*(?:a|-|ou)\\s*(${N})\\b|^(${N})`);
+const QTY = new RegExp(`^(\\d+)\\s+(\\d+)/(\\d+)(?!\\d)|^(\\d+)/(\\d+)(?!\\d)|^(${N})\\s*(?:a|-|ou)\\s*(${N})\\b|^(${N})`);
 
 /** Tira marcadores de lista e de formatação ("- ", "• ", "**Massa**", "## "), sem mexer no resto. */
 export function cleanLine(raw) {
@@ -183,9 +183,22 @@ function amountFirst(text) {
   return `${m[3]} ${m[4] || 'un'} de ${m[1].trim()}`;
 }
 
+/** Sem acentos nem observações entre parênteses. "colher (chá)" diz qual é a colher: vira "colher de cha" antes de os parênteses saírem. */
+const plain = (t) => lite(t)
+  .replace(/\b(colher(?:es)?|col\b\.?)\s*\(\s*(?:de\s+)?(sopa|cha|cafe|sobremesa)\s*\)/g, '$1 de $2')
+  .replace(/\bcol\b\.?(?=\s*(?:de\s+)?(?:sopa|cha|cafe|sobremesa)\b)/g, 'colher')
+  .replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim();
+
+/** "e meia", "e ½", "e 1/4": a parte que se soma à quantidade. @returns {{more:number, rest:string}} */
+function andPart(rest) {
+  const m = rest.match(/^e\s+(?:(meia|meio)\b|(\d+)\/([1-9]\d*)(?!\d)|([½⅓⅔¼¾⅛]))\s*/);
+  if (!m) return { more: 0, rest };
+  return { more: m[1] ? 0.5 : m[2] ? Number(m[2]) / Number(m[3]) : FRACTIONS[m[4]], rest: rest.slice(m[0].length) };
+}
+
 export function parseLine(line) {
   const text = amountFirst(line);
-  let s = lite(text).replace(/\(.*?\)/g, ' ').replace(/\s+/g, ' ').trim();
+  const s = plain(text);
   // "a gosto" / "q.b."
   const toTaste = /\b(a gosto|q\.?b\.?|quanto baste)\b/.test(s);
 
@@ -195,7 +208,7 @@ export function parseLine(line) {
   const uni = text.match(/^(\d+)?\s*([½⅓⅔¼¾⅛])/);
   if (uni) {
     qty = (Number(uni[1]) || 0) + FRACTIONS[uni[2]];
-    rest = lite(text.slice(uni[0].length)).replace(/\(.*?\)/g, ' ');
+    rest = plain(text.slice(uni[0].length));
   } else {
     const m = s.match(QTY);
     if (m) {
@@ -211,16 +224,22 @@ export function parseLine(line) {
   }
   rest = rest.trim();
   // "1 e 1/2 xícara"
-  const half = rest.match(/^e\s+(meia|meio|1\/2)\b/);
-  if (half && qty != null) { qty += 0.5; rest = rest.slice(half[0].length).trim(); }
+  const before = andPart(rest);
+  if (before.more && qty != null) { qty += before.more; rest = before.rest; }
 
   let unit = null;
   for (const [re, u] of UNITS) {
     const m = rest.match(re);
-    if (m) { unit = u; rest = rest.slice(m[0].length).trim(); break; }
+    if (m) { unit = u; rest = rest.slice(m[0].length).replace(/^\./, '').trim(); break; }
   }
   // "1.500 kg" numa receita é 1,5 kg, não mil e quinhentos quilos
   if ((unit === 'kg' || unit === 'l') && /^[1-9]\d{0,2}\.\d{3}(?![\d.,])/.test(s)) qty /= 1000;
+  // "1 xícara e meia de leite"; se depois vem outra medida ("1 xícara e 1/2 colher"), não é a mesma conta
+  const after = unit && qty != null ? andPart(rest) : { more: 0 };
+  if (after.more && !UNITS.some(([re]) => re.test(after.rest))) { qty += after.more; rest = after.rest; }
+  // "1 kg e 200 g de açúcar"
+  const small = (unit === 'kg' || unit === 'l') && qty != null && rest.match(unit === 'kg' ? /^e\s+(\d+)\s*(?:gramas?|grs?|g)\b\s*/ : /^e\s+(\d+)\s*(?:mililitros?|ml)\b\s*/);
+  if (small) { qty += Number(small[1]) / 1000; rest = rest.slice(small[0].length); }
   rest = rest.replace(/^(bem\s+)?(rasas?|rasos?|cheias?|cheios?|generosas?)\s+/, '');
   if (/^(de |do |da |dos |das )/.test(rest)) rest = rest.replace(/^(de|do|da|dos|das)\s+/, '');
   // "(de sopa)" que sobrou

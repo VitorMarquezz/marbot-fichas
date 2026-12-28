@@ -1,6 +1,7 @@
 // Onde ficam clientes, encomendas, lançamentos e o limite da agenda: no banco da conta (Supabase) ou na memória (demonstração).
 import { DEFAULT_CRM_SETTINGS, changedFields, isoDate, sameValue, addDays } from './crm.js';
 import { missingCategories } from './finance/base.js';
+import { isFeeBill, unpaid } from './finance/bills.js';
 import { balanceAt, markDuplicates } from './finance/statement.js';
 import { LOOK } from './menuLook.js';
 import { keyOf } from './shopping.js';
@@ -49,7 +50,7 @@ export class CrmStore {
       const [team, invites] = await Promise.all([this.run(this.db.rpc('team')).catch(older), this.run(this.db.rpc('my_invites')).catch(older)]);
       const [clients, orders, settings, cash_entries, organizations, units, accounts, categories, menus, menu_items, bills, order_requests, payments, pay_settings, plan] = await Promise.all([
         this.all('clients'),
-        isOperator(team) ? this.run(this.db.rpc('work_orders')) : this.all('orders'), // a produção recebe as encomendas sem os valores
+        isOperator(team) ? this.workOrders() : this.all('orders'), // a produção recebe as encomendas sem os valores
         this.run(this.db.from('crm_settings').select('*').maybeSingle()),
         ...['cash_entries', 'organizations', 'units', 'accounts', 'categories', 'menus', 'menu_items', 'bills', 'order_requests', 'payments'].map(newer),
         this.paySettings(),
@@ -65,6 +66,19 @@ export class CrmStore {
       return cached;
     }
   }
+
+  /** A produção também recebe de mil em mil: sem isso, as entregas mais novas ficariam de fora. */
+  async workOrders() {
+    const out = [];
+    for (let from = 0; ; from += PAGE) {
+      const rows = await this.run(this.db.rpc('work_orders').range(from, from + PAGE - 1));
+      out.push(...rows);
+      if (rows.length < PAGE) return out;
+    }
+  }
+
+  /** Guarda a cópia deste aparelho com o que já foi salvo desde a última leitura. */
+  remember(data) { cacheSet(this.cacheKey, data); }
 
   /** Clientes e encomendas direto do banco. Sem internet dá erro: a cópia do aparelho pode estar velha e apagaria coisas da agenda. */
   async fresh() {
@@ -201,6 +215,39 @@ export class CrmStore {
 
   /** changes: { status, answer, told_at } */
   async answerRequest(id, changes) { assertOnline(); await this.run(this.db.from('order_requests').update(changes).eq('id', id)); }
+
+  /** changes: { status, answer, told_at }. Resposta nova só vale para pedido ainda sem resposta: outro aparelho pode ter respondido antes. */
+  async answerRequest(id, changes) {
+    assertOnline();
+    if (changes.status !== 'recusado') { await this.run(this.db.from('order_requests').update(changes).eq('id', id)); return; }
+    const taken = await this.run(this.db.from('orders').select('id').eq('id', id));
+    const done = taken.length ? [] : await this.run(this.db.from('order_requests').update(changes).eq('id', id).eq('status', 'novo').select('id'));
+    if (!done.length) throw Object.assign(new Error('Este pedido já foi respondido em outro aparelho. A sua recusa não foi gravada.'), { changed: true });
+  }
+
+  /** A encomenda que este pedido já virou, talvez em outro aparelho; null = ainda dá para aceitar. */
+  async requestOrder(id) {
+    const [ask] = await this.run(this.db.from('order_requests').select('status').eq('id', id));
+    if (ask?.status === 'recusado') throw Object.assign(new Error('Este pedido já foi recusado em outro aparelho.'), { changed: true });
+    const row = await this.run(this.db.from('orders').select('*').eq('id', id).maybeSingle());
+    return row && fromDb(row);
+  }
+
+  /**
+   * Encomenda que nasce de um pedido do cardápio. O código é o do pedido: se ela já existe, fica a que está no banco,
+   * porque a cliente pode até já ter pago.
+   * @returns {Promise<{row:object, added:boolean}>}
+   */
+  async acceptOrder(row) {
+    assertOnline();
+    const old = await this.requestOrder(row.id);
+    if (old) return { row: old, added: false };
+    const added = await this.run(this.db.from('orders').upsert(row, { onConflict: 'id', ignoreDuplicates: true }).select());
+    if (added.length) return { row: fromDb(added[0]), added: true };
+    const now = await this.requestOrder(row.id); // outro aparelho gravou neste instante
+    if (!now) throw Object.assign(new Error('A encomenda deste pedido foi excluída. Para voltar com ela, abra “Meus dados” e toque em “Recuperar”.'), { changed: true });
+    return { row: now, added: false };
+  }
 
   /** Orçamento anotado sem internet. Se já tinha chegado (a resposta é que se perdeu), nada é gravado por cima. */
   async sendDraft({ client, order }) {
@@ -351,7 +398,10 @@ export class DemoCrmStore {
     const imp = this.data.statement_imports.find((i) => i.id === id);
     if (imp.balance_cents !== null && imp.previous) await this.save('accounts', imp.previous);
     this.data.statement_imports = this.data.statement_imports.filter((i) => i.id !== id);
-    this.data.bank_lines = this.data.bank_lines.filter((l) => l.import_id !== id);
+    const gone = new Set(this.data.bank_lines.filter((l) => l.import_id === id).map((l) => l.id));
+    this.data.bank_lines = this.data.bank_lines.filter((l) => !gone.has(l.id));
+    // o mesmo que o banco faz (migração 029): sem a linha, a conta volta a ficar em aberto, e a taxa que o app anotou sai
+    this.data.bills = this.data.bills.map((b) => (!gone.has(b.line_id) ? b : isFeeBill(b) ? { ...b, line_id: null, deleted_at: new Date().toISOString() } : { ...b, ...unpaid }));
   }
   team = { org: 'Doceria Exemplo', role: 'dono', members: [{ user_id: 'u', email: 'voce@exemplo.com', role: 'dono', me: true }, { user_id: 'v', email: 'ajudante@exemplo.com', role: 'operador', me: false }], invites: [] };
   async load() { return { ...structuredClone(this.data), team: structuredClone(this.team), plan: { ...this.plan }, invites: [] }; }
@@ -371,8 +421,11 @@ export class DemoCrmStore {
   /** Leitura de exemplo: a foto não sai do aparelho. */
   async readNote() { return { text: '3 | 395 g | Leite condensado Moça\n1 | 1 kg | Chocolate meio amargo\n2 | 200 g | Manteiga sem sal\n1 | | Forminhas de papel', cut: false }; }
   async answerRequest(id, changes) { Object.assign(this.data.order_requests.find((r) => r.id === id), changes); }
+  async requestOrder(id) { return this.data.orders.find((o) => o.id === id) || null; }
+  async acceptOrder(row) { const old = await this.requestOrder(row.id); return old ? { row: old, added: false } : { row: await this.save('orders', row), added: true }; }
   async save(table, row) {
     if (table === 'orders') return this.saveOrder(row);
+    if (table === 'clients') row = { deleted_at: null, ...row };
     return this.keep(table, row);
   }
   keep(table, row) {
@@ -410,7 +463,7 @@ export class DemoCrmStore {
   saveOrder(row) {
     const old = this.data.orders.find((o) => o.id === row.id);
     const made = (s) => s === 'pronta' || s === 'entregue';
-    const next = { usage: null, made_at: null, ...old, ...row };
+    const next = { deleted_at: null, usage: null, made_at: null, ...old, ...row };
     if (old && !sameValue(old.items, row.items)) next.usage = null;
     if (!made(row.status)) { if (row.status !== 'cancelada') next.made_at = null; } else if (!made(old?.status)) next.made_at = new Date().toISOString();
     this.keep('orders', next);

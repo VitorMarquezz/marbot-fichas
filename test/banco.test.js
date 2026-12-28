@@ -1002,3 +1002,49 @@ test('026: pagamento: valor do banco, registrado uma vez, confirma a encomenda, 
   assert.deepEqual(await count(), was);
   assert.ok((await pay(less)).pay.open);
 });
+
+test('029: tirar o extrato solta as contas, pagamento maior quita, e a produção não alcança os preços do cardápio', async () => {
+  const as = await database();
+  const server = async (q, p) => { await as.db.exec('reset role; set role service_role'); try { return (await as.db.query(q, p)).rows[0]?.r; } finally { await as.db.exec('reset role'); } };
+  // extrato
+  const [acc] = await as(A, "insert into accounts (type, name, initial_cents, initial_date) values ('banco', 'PJ', 0, '2026-12-01') returning id, org_id");
+  const bring = async (key) => {
+    const [imp] = await as(A, "select (public.import_statement($1, 'f', 'ofx', '2026-12-10', '2026-12-10', 1, $2::jsonb, '', null, null)).id", [acc.id, JSON.stringify([{ date: '2026-12-10', description: 'PIX', cents: -65000, fitid: null, dedup_key: key }])]);
+    const [line] = await as(A, 'select id from bank_lines where import_id = $1', [imp.id]);
+    await as(A, `insert into bills (kind, description, amount_cents, due_date, paid_on, paid_cents, line_id) values
+      ('pagar', 'Aluguel ${key}', 65000, '2026-12-10', '2026-12-10', 65000, $1), ('pagar', 'Taxa da maquininha', 300, '2026-12-10', '2026-12-10', 300, $1)`, [line.id]);
+    return imp.id;
+  };
+  const bills = async () => (await as(A, 'select description, paid_on is not null as paid, line_id is not null as linked, deleted_at is not null as gone from bills order by description, created_at')).map((b) => [b.description, b.paid, b.linked, b.gone]);
+  const first = await bring('a');
+  await as(B, 'select public.undo_import($1)', [first]); // de outra confeitaria: nada muda
+  assert.deepEqual(await bills(), [['Aluguel a', true, true, false], ['Taxa da maquininha', true, true, false]]);
+  await as(A, 'select public.undo_import($1)', [first]);
+  assert.deepEqual(await bills(), [['Aluguel a', false, false, false], ['Taxa da maquininha', true, false, true]]);
+  // o que ficou preso antes da correção: continua paga, só solta da linha
+  await bring('b');
+  await as.db.exec('update bank_lines set deleted_at = now()');
+  await as.db.exec(FILES[28 - 1]);
+  assert.ok(FILES[28 - 1].includes('029'));
+  assert.deepEqual((await bills()).filter((b) => b[0] === 'Aluguel b'), [['Aluguel b', true, false, false]]);
+
+  // pagamento
+  const [c] = await as(A, "insert into clients (name) values ('Ana') returning id, org_id");
+  await server("insert into pay_settings (org_id, account, access_token, expires_at) values ($1, '555', 'x', now() + interval '9 days') returning part r", [c.org_id]);
+  const [o] = await as(A, `insert into orders (client_id, due_date, status, items, pay_until) values ($1, '2030-01-10', 'orcamento', '[{"name":"Bolo","qty":1,"price":100}]', now() + interval '1 day') returning id`, [c.id]);
+  const p = await server('select pay_start($1) r', [o.id]);
+  await as(A, `update orders set items = '[{"name":"Bolo","qty":1,"price":80}]' where id = $1`, [o.id]);
+  for (const t of ['t1', 't2']) assert.equal(await server("select pay_done($1, $2, 10000, 'pix', 1) r", [p.id, t]), 'pago');
+  assert.deepEqual((await as(A, 'select status, balance_paid, deposit::int from orders'))[0], { status: 'confirmada', balance_paid: true, deposit: 0 });
+  assert.deepEqual((await as(A, "select note from payments where status = 'pago' order by transaction_id")).map((x) => x.note), ['maior', 'repetido']);
+
+  // cardápio
+  await as(A, "insert into menus (title, slug, whatsapp, published) values ('Doce', 'doce-1', '31900000000', true)");
+  await as(A, "insert into menu_items (name, price_cents) values ('Bolo', 10000)");
+  await as.db.exec(`delete from members where user_id = '${B}'; insert into members (org_id, user_id, role) values ('${c.org_id}', '${B}', 'operador')`);
+  assert.deepEqual([await as(B, 'select * from menus'), await as(B, 'select * from menu_items'), await as(B, 'update menu_items set price_cents = 1 returning id'), await as(B, "update menus set whatsapp = '1' returning id")], [[], [], [], []]);
+  await assert.rejects(as(B, "insert into menu_items (org_id, name) values ($1, 'x')", [c.org_id]), /row-level security/);
+  assert.equal((await as(null, "select public_menu('doce-1') m"))[0].m.items[0].price_cents, 10000);
+  await as.db.exec(`update members set role = 'gerente' where user_id = '${B}'`);
+  assert.equal((await as(B, 'select * from menu_items')).length, 1);
+});

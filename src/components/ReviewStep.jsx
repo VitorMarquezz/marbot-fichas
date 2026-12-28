@@ -1,5 +1,6 @@
 import { computeCosts, hasOwnFixed, money, pctFmt, qtyFmt } from '../lib/costs.js';
 import { SIZES, sizeOf } from '../lib/fixedCost.js';
+import { toNum } from '../lib/number.js';
 import { isUnitBased } from '../lib/match.js';
 import Combo from './Combo.jsx';
 import { IconArrowLeft, IconPlus, IconTrash } from './Icons.jsx';
@@ -29,7 +30,10 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
   };
   const problems = c.lines.filter((l) => !l.name || (!l.found && !l.newIng));
   const badPack = c.packLines.filter((l) => !l.name || !l.found);
-  const canPublish = draft.name.trim() && draft.yieldUnits > 0 && draft.ingredients.length > 0 && problems.length === 0 && badPack.length === 0 && !readOnly;
+  const rows = [...draft.ingredients, ...packaging].filter((x) => x.name || x.newIng);
+  const negative = rows.some((x) => toNum(x.qty) < 0);
+  const free = rows.filter((x) => toNum(x.qty) === 0).length;
+  const canPublish = !negative && draft.name.trim() && draft.yieldUnits > 0 && draft.ingredients.length > 0 && problems.length === 0 && badPack.length === 0 && !readOnly;
 
   return (
     <div className="review">
@@ -78,7 +82,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
                         <input
                           aria-label={`Quantidade de ${l.name || 'ingrediente'}`}
                           inputMode="decimal"
-                          value={l.qty}
+                          value={typeof l.qty === 'number' ? String(l.qty).replace('.', ',') : l.qty}
                           onChange={(e) => setIng(i, { qty: e.target.value })}
                         />
                         <span>{unit}</span>
@@ -133,7 +137,7 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
               <tbody>
                 {c.packLines.map((l, i) => (
                   <tr key={i} className={l.name && !l.found ? 'row-bad' : ''}>
-                    <td className="num"><div className="qty"><input aria-label="Quantidade" inputMode="decimal" value={l.qty} onChange={(e) => setPack(i, { qty: e.target.value })} /></div></td>
+                    <td className="num"><div className="qty"><input aria-label="Quantidade" inputMode="decimal" value={typeof l.qty === 'number' ? String(l.qty).replace('.', ',') : l.qty} onChange={(e) => setPack(i, { qty: e.target.value })} /></div></td>
                     <td><Combo className="ing-name" aria-label="Embalagem" value={l.name} options={catalog.packaging.map((p) => p.name)} onChange={(v) => setPack(i, { name: v })} /></td>
                     <td className="num strong" data-label="Custo">{l.found ? money(l.cost) : '—'}</td>
                     <td><button className="icon-btn" aria-label={`Remover ${l.name || 'embalagem'}`} onClick={() => setDraft({ ...draft, packaging: packaging.filter((_, j) => j !== i) })}><IconTrash width={16} height={16} /></button></td>
@@ -197,6 +201,8 @@ export default function ReviewStep({ draft, setDraft, catalog, onBack, onPublish
         <div className="actions-right">
           {problems.length > 0 && <span className="warn-text">Escolha um ingrediente cadastrado em {problems.length === 1 ? '1 linha' : `${problems.length} linhas`}.</span>}
           {badPack.length > 0 && <span className="warn-text">Escolha uma embalagem cadastrada ou remova a linha.</span>}
+          {negative && <span className="warn-text">A quantidade não pode ser negativa.</span>}
+          {!negative && free > 0 && <span className="warn-text">{free === 1 ? '1 item está sem quantidade e não entra' : `${free} itens estão sem quantidade e não entram`} no custo.</span>}
           {readOnly && <span className="warn-text">Sem internet: não dá para gravar agora.</span>}
           <button className="btn primary" disabled={!canPublish} onClick={onPublish}>Guardar receita</button>
         </div>

@@ -12,9 +12,11 @@ import { Choice, MenuMoney } from './MenuMoney.jsx';
 import MenuShow from './MenuShow.jsx';
 
 /** Cardápio só para mostrar: ela escolhe os produtos e manda um link. Se ligar, também recebe pedidos por ele. */
-export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSaveMany, onPatch, attempt, store, pay_settings, team, onPay }) {
+export default function MenuView({ menus, menu_items, readOnly, openDrawer, onPatch, attempt, store, pay_settings, team, onPay }) {
   const [preview, setPreview] = useState(false);
   const [note, setNote] = useState('');
+  /** Só a posição: o resto do produto pode ter mudado em outro aparelho. */
+  const move = (rows) => attempt(async () => { for (const r of rows) await onPatch('menu_items', r.id, { position: r.position }); });
   if (!menus || !menu_items) {
     return (
       <section className="panel menu-start">
@@ -103,8 +105,8 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
               <h2>{g.name || 'Sem categoria'}</h2>
               {g.name && named > 1 && (
                 <div className="inline">
-                  <button className="icon-btn" aria-label={`Subir a categoria ${g.name}`} title="Subir a categoria" disabled={readOnly || at === 0} onClick={() => attempt(() => onSaveMany('menu_items', moveCategory(items, g.name, -1)))}>↑</button>
-                  <button className="icon-btn" aria-label={`Descer a categoria ${g.name}`} title="Descer a categoria" disabled={readOnly || at === named - 1} onClick={() => attempt(() => onSaveMany('menu_items', moveCategory(items, g.name, 1)))}>↓</button>
+                  <button className="icon-btn" aria-label={`Subir a categoria ${g.name}`} title="Subir a categoria" disabled={readOnly || at === 0} onClick={() => move(moveCategory(items, g.name, -1))}>↑</button>
+                  <button className="icon-btn" aria-label={`Descer a categoria ${g.name}`} title="Descer a categoria" disabled={readOnly || at === named - 1} onClick={() => move(moveCategory(items, g.name, 1))}>↓</button>
                 </div>
               )}
               {!g.name && <span className="muted small">Para as clientes, aparece como “Outros”, no fim.</span>}
@@ -119,8 +121,8 @@ export default function MenuView({ menus, menu_items, readOnly, openDrawer, onSa
                   <span className="muted small">{i.promo_cents ? <><s>{oldPrice(i, true)}</s> {priceLabel(i, true)} · em promoção</> : priceLabel(i, true)}{menu.take_orders && (i.min_days ?? null) !== null && ` · ${i.min_days ? `${i.min_days} ${i.min_days === 1 ? 'dia' : 'dias'} antes` : 'para o mesmo dia'}`}{!i.visible && ' · escondido'}</span>
                 </div>
                 <div className="inline">
-                  <button className="icon-btn" aria-label={`Subir ${i.name}`} title="Subir" disabled={readOnly || n === 0} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, -1)))}>↑</button>
-                  <button className="icon-btn" aria-label={`Descer ${i.name}`} title="Descer" disabled={readOnly || n === g.items.length - 1} onClick={() => attempt(() => onSaveMany('menu_items', moveItem(items, i.id, 1)))}>↓</button>
+                  <button className="icon-btn" aria-label={`Subir ${i.name}`} title="Subir" disabled={readOnly || n === 0} onClick={() => move(moveItem(items, i.id, -1))}>↑</button>
+                  <button className="icon-btn" aria-label={`Descer ${i.name}`} title="Descer" disabled={readOnly || n === g.items.length - 1} onClick={() => move(moveItem(items, i.id, 1))}>↓</button>
                   <button className="btn small ghost" disabled={readOnly} onClick={() => attempt(() => onPatch('menu_items', i.id, { visible: !i.visible }))}>{i.visible ? 'Esconder' : 'Mostrar'}</button>
                   <button className="icon-btn" aria-label={`Editar ${i.name}`} disabled={readOnly} onClick={() => openDrawer('menu_item', i)}><IconPencil width={16} height={16} /></button>
                 </div>

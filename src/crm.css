@@ -11,6 +11,7 @@
 .login-wait { display: grid; gap: 12px; }
 .login-demo { justify-self: center; }
 .btn.text.login-demo { color: var(--ink-2); }
+.login-new a { color: var(--brand); font-weight: 600; }
 
 /* ---------- avisos ---------- */
 .allergy { margin: 0; padding: 8px 12px; border-radius: var(--r-sm); background: var(--bad-soft); color: #8a1733; overflow-wrap: anywhere; }
@@ -75,8 +76,8 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .order-card.s-cancelada { box-shadow: none; background: var(--bg); }
 .order-card header { position: relative; display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-height: 34px; padding-right: 40px; }
 .order-card header .icon-btn { position: absolute; top: 0; right: 0; border-color: transparent; background: none; }
-/* o nome só quebra entre palavras; o selo desce para a linha de baixo se faltar espaço */
-.order-card header strong { min-width: 0; font-size: 15.5px; overflow-wrap: break-word; }
+/* o nome quebra entre palavras, e no meio só se uma palavra não couber na linha; o selo desce para a linha de baixo se faltar espaço */
+.order-card header strong { min-width: 0; font-size: 15.5px; overflow-wrap: anywhere; }
 .order-card p, .order-card ul { margin: 0; overflow-wrap: anywhere; }
 .order-card ul { padding: 0; list-style: none; font-size: 14.5px; color: var(--ink-2); }
 /* hora à esquerda e o resto ao lado; em coluna estreita, a hora vira a primeira linha */

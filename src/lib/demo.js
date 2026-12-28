@@ -131,7 +131,7 @@ export class DemoClient {
   render(f, tab, startRow) {
     const { values, layout } = buildFichaValues({ name: f.name, ingredients: f.ingredients, packaging: f.packaging || [], yieldUnits: f.yieldUnits, startRow, syntax: 'ptbr', tab, fixedTimes: f.fixedTimes });
     const c = computeCosts(f.ingredients, this.catalog.ingredients, f.yieldUnits, { params: this.catalog.params, tab, packaging: f.packaging || [], packCatalog: this.catalog.packaging, fixedTimes: f.fixedTimes });
-    const rows = values.map((r) => r.map((v) => (typeof v === 'string' && v.startsWith('=') ? '' : v)));
+    const rows = values.map((r) => r.map((v) => (typeof v !== 'string' ? v : v.startsWith('=') ? '' : v.replace(/^'/, '')))); // o Google também esconde o apóstrofo de texto
     c.lines.forEach((l, i) => { const r = rows[layout.firstIng - layout.R + i]; r[2] = l.price ?? ''; r[3] = l.pack ?? ''; r[4] = l.cost; });
     c.packLines.forEach((l, i) => { const r = rows[layout.firstPack - layout.R + i]; r[2] = l.price ?? ''; r[3] = l.pack ?? ''; r[4] = l.cost; });
     const box = { 1: c.ingCost, 2: c.loss, 3: c.fixed, 4: c.packaging, 5: f.yieldUnits, 7: c.total, 8: c.unit, 9: c.margin, 10: c.sale, 11: c.recipe, 12: c.cardFee, 13: c.profit, 14: c.unitProfit };
