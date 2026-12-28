@@ -26,7 +26,7 @@ export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300
 const PATIENCE = 60_000;
 
 const SCREENS = {
-  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', posts: 'Minha semana', shopping: 'Compras e estoque', finance: 'Dinheiro',
+  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', posts: 'Minha semana', shopping: 'Compras e estoque', finance: 'Dinheiro', summary: 'Resumo da semana',
   sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados', team: 'Equipe', install: 'Instalar o app',
 };
 const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', review: 'Revisão', publish: 'guardando a receita', done: 'Pronto' };
@@ -37,7 +37,7 @@ const STEPS = { recipe: 'Receita (escrever ou colar)', questions: 'Perguntas', r
  */
 export const GUIDE = `
 # Telas e menu
-No computador, o menu fica à esquerda; o botão de três riscos deixa só os ícones. No celular, a barra de baixo tem «Início», «Agenda», o botão redondo com + (começa um «Novo orçamento»), «Encomendas» e «Menu». As outras telas ficam em «Menu»: «Clientes», «Cardápio», «Compras e estoque», «Minhas receitas», «Ingredientes», «Como calculo o preço» e «Dinheiro».
+No computador, o menu fica à esquerda; o botão de três riscos deixa só os ícones. No celular, a barra de baixo tem «Início», «Agenda», o botão redondo com + (começa um «Novo orçamento»), «Encomendas» e «Menu». As outras telas ficam em «Menu»: «Clientes», «Cardápio», «Compras e estoque», «Minhas receitas», «Ingredientes», «Como calculo o preço», «Resumo da semana» e «Dinheiro».
 «Meus dados», «Equipe», «Instalar o app», «Suas respostas» e «Sair» ficam em «Sua conta», no fim do menu.
 Sem internet, dá para consultar a cópia guardada no aparelho e anotar orçamentos novos, que são enviados quando a internet volta. O resto não grava.
 O sino no topo mostra os avisos; «Escolher quais aparecem» desliga um tipo.
@@ -132,16 +132,17 @@ Precisa da planilha conectada e de «Receita usada» e «Cada 1 usa» em cada pr
 Encomenda pronta sai do estoque sozinha; se voltar ou for cancelada, ele se acerta. O que não saiu fica em «Não saiu do estoque», com o motivo.
 
 # Dinheiro
+«Resumo da semana»: entrou, vendas e compras.
 Mostra o que entrou, saiu e sobrou no mês. O sinal e o saldo das encomendas entram sozinhos.
 Notas e moedas: «Anotar venda em dinheiro» ou «Anotar gasto em dinheiro». Pix, cartão e boleto vêm do extrato.
-Extrato: no app do banco, salve o extrato em OFX ou CSV. No Forná, «Trazer do banco» e escolha o arquivo. Excel e PDF não servem.
-Se o app perguntar o que foi um valor, escolha a resposta. Use «Já está numa encomenda» para um depósito de encomenda já marcada como recebida. «Responder depois» deixa para outra hora.
-Em «Ajustes», no fim da tela, mudam-se os tipos de venda e gasto, e «Tirar do app» remove um arquivo que entrou errado.
+Extrato: no app do banco, salve o extrato em OFX ou CSV. No Forná, «Trazer do banco» e escolha o arquivo. Excel e PDF, não.
+Se o app perguntar o que foi um valor, responda. Use «Já está numa encomenda» para um depósito de encomenda já marcada como recebida. «Responder depois» deixa para outra hora.
+Em «Ajustes», no fim da tela, mudam-se os tipos de venda e gasto, e «Tirar do app» remove arquivo errado.
 
 Contas a pagar e a receber: em «Dinheiro», «Nova conta», com valor, vencimento, parcelas ou repetição. Ao pagar, «Paguei». «Trazer nota de compra (XML)» lê o arquivo XML da nota do fornecedor.
 
 # O que o Forná não faz hoje
-Compra automática com fornecedor, emissão de nota fiscal, ligação direta com iFood ou 99Food, envio automático de mensagens e publicação em redes sociais.
+Compra automática, nota fiscal, ligação com iFood ou 99Food, mensagens automáticas e postagem em redes sociais.
 `.trim();
 
 const UNSURE = 'Não encontrei isso nas orientações do Forná. Para não ensinar errado, prefiro não adivinhar.';

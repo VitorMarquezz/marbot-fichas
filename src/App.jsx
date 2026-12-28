@@ -35,7 +35,7 @@ const PublishStep = part(() => import('./components/PublishStep.jsx'), 'PublishS
 const ResultStep = part(() => import('./components/PublishStep.jsx'), 'ResultStep');
 const InstallView = part(() => import('./components/InstallView.jsx'));
 
-const CRM_VIEWS = ['home', 'agenda', 'orders', 'clients', 'menu', 'finance', 'shopping', 'posts', 'data', 'team'];
+const CRM_VIEWS = ['home', 'summary', 'agenda', 'orders', 'clients', 'menu', 'finance', 'shopping', 'posts', 'data', 'team'];
 
 const SHEET_VIEWS = ['sheet', 'ingredients', 'params']; // telas que leem a planilha
 

@@ -7,7 +7,7 @@ export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300
 export const RECIPES_A_DAY = 5;
 
 export const SCREENS = {
-  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', posts: 'Minha semana', shopping: 'Compras e estoque', finance: 'Dinheiro',
+  home: 'Início', agenda: 'Agenda', orders: 'Encomendas', clients: 'Clientes', menu: 'Cardápio', posts: 'Minha semana', shopping: 'Compras e estoque', finance: 'Dinheiro', summary: 'Resumo da semana',
   sheet: 'Minhas receitas', ingredients: 'Ingredientes', params: 'Como calculo o preço', new: 'Nova receita', data: 'Meus dados', team: 'Equipe', install: 'Instalar o app',
 };
 const STEPS = { recipe: 'Receita', questions: 'Perguntas', review: 'Revisão', publish: 'guardando', done: 'Pronto' };

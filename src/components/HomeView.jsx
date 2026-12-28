@@ -10,7 +10,7 @@ import ProgressPanel from './ProgressPanel.jsx';
 import BestSellers from './BestSellers.jsx';
 import FirstSteps from './FirstSteps.jsx';
 import { TreatBox, TreatCoins, TreatNote, TreatSlice } from './Treats.jsx';
-import { IconBag, IconBook, IconCake, IconCalendar, IconCoins, IconPlus, IconSheet, IconUsers, IconWallet } from './Icons.jsx';
+import { IconBag, IconBook, IconCake, IconCalendar, IconChart, IconCoins, IconPlus, IconSheet, IconUsers, IconWallet } from './Icons.jsx';
 
 const SHORTCUT_ICONS = { quote: IconPlus, orders: IconBag, agenda: IconCalendar, clients: IconUsers, menu: IconCake, recipe: IconBook, sheet: IconSheet, costs: IconCoins, finance: IconWallet };
 
@@ -103,6 +103,8 @@ export default function HomeView({ clients, orders, recipes, bills, answers, rea
             <Kpi tone="honey" label="Falta receber" value={money(owing.reduce((a, o) => a + orderBalance(o), 0))} note={`${owing.length} ${owing.length === 1 ? 'encomenda' : 'encomendas'}`} Pic={TreatCoins} onClick={() => onGo('orders')} />
             <Kpi tone="plain" label="Orçamentos" value={quotes} note={'esperando resposta'} Pic={TreatNote} onClick={() => onGo('orders', QUOTE.id)} />
           </div>
+
+          {orders.length > 0 && <button className="shortcut home-week" onClick={() => onGo('summary')}><span className="kpi-icon"><IconChart width={20} height={20} /></span><strong>Resumo da semana</strong><b aria-hidden="true">›</b></button>}
 
           <BestSellers orders={orders} recipes={recipes} clients={clients} menuItems={menu_items} />
 

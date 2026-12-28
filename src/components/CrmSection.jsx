@@ -20,6 +20,7 @@ const AgendaView = part(() => import('./AgendaView.jsx'));
 const ClientsView = part(() => import('./ClientsView.jsx'));
 const MenuView = part(() => import('./MenuView.jsx'));
 const ShoppingView = part(() => import('./ShoppingView.jsx'));
+const SummaryView = part(() => import('./SummaryView.jsx'));
 const CashView = part(() => import('./CashView.jsx'));
 const PostsView = part(() => import('./PostsView.jsx'));
 const DataView = part(() => import('./DataView.jsx'));
@@ -342,6 +343,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}
           {view === 'menu' && <MenuView {...shared} openDrawer={openDrawer} onSaveMany={saveMany} onPatch={patch} attempt={attempt} store={store} onPay={setPay} />}
           {view === 'shopping' && <ShoppingView {...shared} operator={operator} shop={shop} setShop={setShop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} onKitchen={onKitchen} onStock={setStock} savePrices={savePrices} />}
+          {!operator && view === 'summary' && <SummaryView {...shared} shop={shop} loadKitchen={loadKitchen} sheetReady={sheetReady} onGo={onGo} />}
           {view === 'posts' && <PostsView {...data} {...{ store, readOnly, stock, agenda, openOrder, patchOrder }} onGo={(v, at = '') => { v === 'agenda' ? setStartDay(at) : setStartStage(at); onGo(v); }} />}
           {view === 'data' && <DataView {...data} store={store} readOnly={readOnly} reload={load} />}
           {view === 'finance' && <CashView {...shared} openEntry={openEntry} openDrawer={openDrawer} store={store} reload={load} onSaveMany={saveMany} onPatch={patch} />}
