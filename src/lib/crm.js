@@ -227,6 +227,28 @@ export function linkProblem(items) {
 /** A ficha atual do vínculo, achada por tipo de doce e nome (a linha muda na planilha). */
 export const findRecipe = (recipes, link) => (link ? recipes.find((r) => norm(r.tab) === norm(link.tab) && norm(r.name) === norm(link.name)) || null : null);
 
+/** Quantas unidades da receita vão em 1 produto; null quando falta dizer, ou quando a receita não diz quanto rende. */
+export function unitsPer(link, recipe) {
+  const n = toNum(link?.per === 'all' ? recipe?.yieldUnits : link?.per);
+  return n > 0 ? n : null;
+}
+/** Preço de 1 produto pela receita ligada a ele, com quanto dela vai em cada 1. Sem essa resposta, vale o de 1 unidade; null = a receita não tem preço. */
+export function recipePrice(recipes, link) {
+  const r = findRecipe(recipes, link);
+  if (!(toNum(r?.price) > 0) || (link.per === 'all' && !unitsPer(link, r))) return null;
+  return cents(toNum(r.price) * (unitsPer(link, r) ?? 1));
+}
+/** Preço menor que o custo da receita usada: { cost, price }, com o preço que a receita sugere (null se nem ele cobre). Brinde, sem preço ou sem saber o custo = null. */
+export function belowCost(item, link, recipes) {
+  const r = findRecipe(recipes, link);
+  const units = unitsPer(link, r);
+  if (!r || r.cost == null || !units || isUnpriced(item) || !(toNum(item.price) > 0)) return null;
+  const cost = cents(r.cost * units);
+  if (toNum(item.price) >= cost) return null;
+  const price = recipePrice(recipes, link);
+  return { cost, price: price > cost ? price : null };
+}
+
 /**
  * Receita para sugerir a um produto: a da última encomenda com o mesmo nome ou, se nunca houve,
  * a única ficha com o mesmo nome (aí falta dizer quanto dela vai em 1 produto).
@@ -323,6 +345,7 @@ export function knownProducts(orders) {
   return map;
 }
 
+export const FROM_RECIPE = 'Preço calculado na receita';
 /**
  * Produtos para o orçamento: os do cardápio, os já vendidos e os das receitas, cada nome uma vez.
  * O preço do cardápio vale primeiro (é o que a cliente vê), depois o último cobrado e, por fim, o calculado na receita.
@@ -345,7 +368,7 @@ export function productOptions(orders, menuItems = [], recipes = []) {
     else add(i.name, perUnit(i) ? toNum(i.price_cents) / 100 : 0, 'Preço do cardápio');
   });
   knownProducts(orders).forEach((price, name) => add(name, toNum(price), 'Último preço cobrado'));
-  recipes.forEach((r) => add(r.name, cents(toNum(r.price)), 'Preço calculado na receita'));
+  recipes.forEach((r) => add(r.name, cents(toNum(r.price)), FROM_RECIPE));
   return [...map.values()];
 }
 

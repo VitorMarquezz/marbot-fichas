@@ -48,6 +48,7 @@ fieldset.birth legend, .crm-items legend { padding: 0; margin-bottom: 6px; font-
 .item-recipe select { width: 100%; border: 1px solid var(--line); background: #fff; border-radius: var(--r-sm); padding: 8px 10px; }
 .item-recipe > small { flex-basis: 100%; }
 .crm-item .item-recipe label:first-child { flex-basis: 100%; }
+.item-low { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; margin: 0; }
 .crm-item input { width: 100%; border: 1px solid var(--line); background: #fff; border-radius: var(--r-sm); padding: 9px 10px; }
 .crm-item input:focus { outline: none; border-color: var(--brand); box-shadow: var(--focus); }
 

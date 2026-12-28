@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { money } from '../lib/costs.js';
-import { QUOTE, STATUS, cleanOrder, clientProblem, dateBr, dayLoad, hasFee, isUnpriced, isoDate, linkProblem, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, reminderOf, reminderOptions, suggestRecipe, totalLabel } from '../lib/crm.js';
+import { FROM_RECIPE, QUOTE, STATUS, belowCost, cleanOrder, clientProblem, dateBr, dayLoad, hasFee, isUnpriced, isoDate, linkProblem, orderBalance, orderProblem, orderReceived, productOptions, receivedOn, recipePrice, reminderOf, reminderOptions, suggestRecipe, totalLabel } from '../lib/crm.js';
 import { CHANNELS } from '../lib/channels.js';
 import { norm } from '../lib/match.js';
 import Combo from './Combo.jsx';
@@ -15,6 +15,14 @@ const cash = (n) => (n ? (Math.round(n * 100) / 100 === Number(n) ? Number(n).to
 /** Zero é brinde e aparece; em branco é preço ainda não combinado (orçamentos antigos gravavam zero nesse caso). */
 const priceIn = (i, quote) => (isUnpriced(i) || (quote && !Number(i.price)) ? '' : Number(i.price) === 0 ? '0' : cash(i.price));
 const LINE = { name: '', qty: '', price: '' };
+
+/** Só aparece quando a venda dá prejuízo. */
+const LowPrice = ({ low, onUse }) => low && (
+  <p className="limit-note small item-low" role="status">
+    <span>Preço abaixo do custo: {money(low.cost)}.</span>
+    {low.price && <button type="button" className="btn small" onClick={() => onUse(low.price)}>Usar {money(low.price)}</button>}
+  </p>
+);
 
 export default function OrderForm({ row, clients, orders, menu_items, recipes, settings, store, agenda, onSave, onDraft, onRemove, onCancelOrder, onClose }) {
   const isNew = !row.id;
@@ -55,6 +63,8 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
   // item sem decisão mostra a sugestão, e é ela que vai salva
   const others = orders.filter((x) => x.id !== f.id);
   const linkOf = (it) => (it.recipe !== undefined ? it.recipe : suggestRecipe(it.name, others, recipes) || undefined);
+  // o preço que veio da receita acompanha quanto dela vai em cada 1; o que a pessoa escreveu não muda sozinho
+  const priced = (link, from) => { const price = from === FROM_RECIPE && recipePrice(recipes, link); return price ? { price: cash(price) } : {}; };
   const withRecipes = (form) => ({ ...form, items: form.items.map((it) => { const recipe = linkOf(it); return recipe === undefined ? it : { ...it, recipe }; }) });
 
   const client = clients.find((c) => norm(label(c)) === norm(who));
@@ -168,12 +178,13 @@ export default function OrderForm({ row, clients, orders, menu_items, recipes, s
         <div className="crm-item head" aria-hidden="true"><span>Produto</span><span>Qtd.</span><span>Preço un.</span><span /></div>
         {f.items.map((it, i) => (
           <div className="crm-item" key={i}>
-            <Combo aria-label="Produto" placeholder="Ex.: Brigadeiro" value={it.name} options={[...products.keys()]} onChange={(v) => setItem(i, { name: v, ...(norm(v) !== norm(it.name) && { recipe: undefined }) })} onPick={(v) => { const p = products.get(v); if (p?.price && (!it.price || it.from)) setItem(i, { price: cash(p.price), from: p.from }); }} />
+            <Combo aria-label="Produto" placeholder="Ex.: Brigadeiro" value={it.name} options={[...products.keys()]} onChange={(v) => setItem(i, { name: v, ...(norm(v) !== norm(it.name) && { recipe: undefined }) })} onPick={(v) => { const p = products.get(v); if (p?.price && (!it.price || it.from)) setItem(i, { price: cash(p.price), from: p.from, ...priced(suggestRecipe(v, others, recipes), p.from) }); }} />
             <label><small aria-hidden="true">Qtd.</small><input aria-label="Quantidade" inputMode="decimal" value={it.qty} onChange={(e) => setItem(i, { qty: e.target.value })} /></label>
             <label><small aria-hidden="true">Preço un.</small><input aria-label="Preço por unidade" inputMode="decimal" placeholder="0,00" value={it.price} onChange={(e) => setItem(i, { price: e.target.value, from: '' })} /></label>
             <button type="button" className="icon-btn trash" aria-label="Remover produto" onClick={() => { skipped.current.clear(); patch({ items: f.items.length > 1 ? f.items.filter((_, j) => j !== i) : [LINE] }); }}><IconTrash width={15} height={15} /></button>
             {it.from && <small className="item-from">{it.from}</small>}
-            {it.name.trim() && <ItemRecipe product={it.name.trim()} link={linkOf(it)} recipes={recipes} onChange={(recipe) => setItem(i, { recipe })} />}
+            {it.name.trim() && <ItemRecipe product={it.name.trim()} link={linkOf(it)} recipes={recipes} onChange={(recipe) => setItem(i, { recipe, ...priced(recipe, it.from) })} />}
+            <LowPrice low={belowCost(it, linkOf(it), recipes)} onUse={(price) => setItem(i, { price: cash(price), from: FROM_RECIPE })} />
           </div>
         ))}
         <button type="button" className="btn text" onClick={() => patch({ items: [...f.items, LINE] })}><IconPlus width={15} height={15} /> Adicionar produto</button>

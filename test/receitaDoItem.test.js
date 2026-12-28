@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanOrder, findRecipe, repeatOrder, suggestRecipe } from '../src/lib/crm.js';
+import { belowCost, cleanOrder, findRecipe, recipePrice, repeatOrder, suggestRecipe } from '../src/lib/crm.js';
 
 const recipes = [{ tab: 'BRIGADEIROS', name: 'Brigadeiro' }, { tab: 'BOLOS', name: 'Bolo de ninho' }, { tab: 'BOLOS', name: 'Trufa' }, { tab: 'BOMBONS', name: 'Trufa' }];
 const form = (items) => ({ status: 'orcamento', due_time: '', items, delivery: false, delivery_fee: '', deposit: '', address: '', notes: '' });
@@ -52,4 +52,18 @@ test('sem histórico, sugere só quando há uma única ficha com o mesmo nome, s
 test('respeita o "Sem receita" da última vez e ignora ficha que não existe mais', () => {
   assert.equal(suggestRecipe('Brigadeiro', [order('2026-12-01', 'Brigadeiro', null)], recipes), null);
   assert.equal(suggestRecipe('Cento', [order('2026-12-01', 'Cento', { tab: 'X', name: 'Apagada' })], recipes), null);
+});
+
+test('preço da receita acompanha quanto dela vai em cada 1, e preço abaixo do custo avisa', () => {
+  const list = [{ tab: 'CHOUX', name: 'Massa', price: 3, cost: 1.5, yieldUnits: 24 }, { tab: 'CHOUX', name: 'Sem rendimento', price: 3, cost: 1.5, yieldUnits: null }];
+  const link = (per, name = 'Massa') => ({ tab: 'CHOUX', name, ...(per !== undefined && { per }) });
+  assert.deepEqual([undefined, 1, 'all', '100', ''].map((per) => recipePrice(list, link(per))), [3, 3, 72, 300, 3]);
+  assert.equal(recipePrice(list, link('all', 'Sem rendimento')), null);
+  assert.equal(recipePrice(list, null), null);
+  // o caso real: a receita inteira pelo preço de 1 unidade
+  assert.deepEqual(belowCost({ price: '3,00' }, link('all'), list), { cost: 36, price: 72 });
+  assert.equal(belowCost({ price: '72,00' }, link('all'), list), null);
+  assert.equal(belowCost({ price: '3,00' }, link(1), list), null);
+  for (const price of ['', '0', null]) assert.equal(belowCost({ price }, link('all'), list), null); // sem preço ou brinde
+  assert.equal(belowCost({ price: '1' }, link(undefined), list), null); // não sabe quanto usa: não chuta
 });

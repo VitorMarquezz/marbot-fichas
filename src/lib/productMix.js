@@ -1,6 +1,6 @@
 // O que mais vende, o que mais traz dinheiro e o que mais deixa lucro: cruza encomendas e receitas (sem tela e sem banco).
 // Regra: só fatos. Produto sem receita ligada fica sem lucro, em vez de ganhar um custo chutado.
-import { addDays, findRecipe, isLive, isUnpriced, isoDate, parseDate, shiftMonth, suggestRecipe } from './crm.js';
+import { addDays, findRecipe, isLive, isUnpriced, isoDate, parseDate, shiftMonth, suggestRecipe, unitsPer } from './crm.js';
 import { norm } from './match.js';
 import { toNum } from './number.js';
 
@@ -19,8 +19,8 @@ export function periodRange(kind, today = isoDate()) {
 function costOf(link, recipes) {
   const recipe = findRecipe(recipes, link);
   if (!recipe || recipe.cost == null) return null;
-  if (link.per === 'all') return toNum(recipe.yieldUnits) > 0 ? recipe.cost * toNum(recipe.yieldUnits) : null;
-  return toNum(link.per) > 0 ? recipe.cost * toNum(link.per) : null;
+  const units = unitsPer(link, recipe);
+  return units ? recipe.cost * units : null;
 }
 
 /**
