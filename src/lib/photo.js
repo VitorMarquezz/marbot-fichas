@@ -57,9 +57,9 @@ const PART_LIMIT = 900_000; // letras, o mesmo limite da função (MAX.photo)
 /** Em quantos pedaços cortar: notinha comprida numa imagem só ficaria pequena demais para ler. */
 export const partCount = (width, height) => Math.min(PARTS, Math.max(1, Math.ceil(height / width / 0.9 - 0.1)));
 /** A notinha em pedaços, de cima para baixo, com uma sobra entre eles para não partir uma linha. @returns {Promise<string[]>} JPEG em data: */
-export const receiptParts = (file) => withImage(file, async (img) => {
+export const receiptParts = (file, parts = PARTS) => withImage(file, async (img) => {
   const { naturalWidth: w, naturalHeight: h } = img;
-  const n = partCount(w, h);
+  const n = Math.min(parts, partCount(w, h)); // com menos pedaços, cada um fica mais comprido e nada se perde
   const extra = n > 1 ? h * 0.02 : 0;
   return Array.from({ length: n }, (_, i) => {
     const top = Math.max(0, (h / n) * i - extra);

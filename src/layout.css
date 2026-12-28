@@ -376,6 +376,12 @@ button.pie-row:hover { background: var(--bg); }
 .money .section-head { flex-wrap: nowrap; align-items: flex-start; }
 
 /* ---------- início: primeiro passo e aniversários ---------- */
+.first-steps ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.first-steps li { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+.first-steps li small { display: block; opacity: .75; }
+.first-steps li.done { opacity: .6; }
+.step-mark { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 14px; }
+@media (max-width: 560px) { .first-steps li { grid-template-columns: auto 1fr; } .first-steps li button { grid-column: 2; justify-self: start; } }
 .first-step { display: grid; gap: 10px; justify-items: start; }
 .first-step .section-title, .first-step p { margin: 0; }
 .bday-note ul { margin: 4px 0 0; padding: 0; list-style: none; }
@@ -612,3 +618,6 @@ button.pie-row:hover { background: var(--bg); }
 
 .price-mode .inline { flex-wrap: wrap; align-items: center; }
 .price-mode p { margin: 8px 0 0; }
+.receipt-price { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; margin-top: 4px; }
+.receipt-price small.up { color: var(--bad, #b3261e); }
+.labor-calc .quiz-fields label { align-content: start; }

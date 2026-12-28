@@ -13,14 +13,13 @@ const TIP = 'Estique o papel, num lugar claro, e deixe a notinha inteira aparece
 const found = (n) => `Encontrei ${n === 1 ? '1 item' : `${n} itens`}. Confira cada um: eu posso errar. O que não for do estoque, deixe em “Não guardar”.`;
 
 /** Conversa para pôr no estoque o que veio na notinha. A IA só lê a foto; nada entra sem ela conferir. */
-export default function ReceiptChat({ store, stock, items, reload, onClose, onPrices, priceMode }) {
+export default function ReceiptChat({ store, stock, items, reload, onClose, onPrices }) {
   const places = receiptItems(stock, items);
   const [ok, setOk] = useState(() => !!store.readNote || agreed('note'));
   const [kept] = useState(keptReceipt); // leitura que ela não terminou de conferir
   const [rows, setRows] = useState(() => (kept ? receiptRows(kept, places) : []));
   const [messages, setMessages] = useState(() => [{ from: 'ai', text: HELLO }, ...(kept ? [{ from: 'ai', text: 'Você ainda não guardou a última notinha. Ela está aqui embaixo.' }] : [])]);
   const [market, setMarket] = useState(() => receiptStore(kept));
-  const [picked, setPicked] = useState({}); // item → trocar o preço? sem escolha: troca, menos quando a mudança é estranha
   const [busy, setBusy] = useState(''); // '' | 'read' | 'save'
   const [error, setError] = useState('');
   const box = useRef(null);
@@ -62,7 +61,6 @@ export default function ReceiptChat({ store, stock, items, reload, onClose, onPr
       keepReceipt(text);
       setRows(list);
       setMarket(receiptStore(text));
-      setPicked({});
       say({ from: 'ai', text: `${found(list.length)}${cut ? ' A notinha é comprida, e o fim dela pode ter ficado de fora.' : ''}` });
     } catch (err) {
       if (!signal.aborted) say({ from: 'ai', text: err.message });
@@ -71,7 +69,6 @@ export default function ReceiptChat({ store, stock, items, reload, onClose, onPr
   }
 
   const updates = onPrices ? priceUpdates(rows, places, market) : [];
-  const changes = (u) => picked[u.key] ?? !u.odd;
 
   async function save(e) {
     e.preventDefault();
@@ -92,11 +89,13 @@ export default function ReceiptChat({ store, stock, items, reload, onClose, onPr
         }
         await store.stockMove({ id: r.id, item: id, kind: 'compra', qty: toNum(r.qty), note: 'notinha' });
       }
-      // o estoque já entrou; o preço é um passo à parte, e uma falha nele não repete a compra
+      // o estoque já entrou; guardar o valor é um passo à parte, e uma falha nele não repete a compra
       let note = '';
-      const list = updates.filter(changes);
-      if (list.length) {
-        try { await onPrices(list); note = ` Troquei ${list.length === 1 ? '1 preço' : `${list.length} preços`} na planilha, ${priceMode === 'manual' ? 'e as receitas esperam você tocar em “Atualizar”' : `e as receitas já usam ${list.length === 1 ? 'o valor novo' : 'os valores novos'}`}.`; } catch (err) { note = ` Os preços não foram trocados: ${err.message}`; }
+      if (updates.length) {
+        try {
+          await onPrices(updates);
+          note = ' Salvei o valor desta notinha. Os preços da sua lista não mudaram: se quiser trocar, vá em Ingredientes e toque em “Atualizar preço”.';
+        } catch (err) { note = ` Não consegui salvar o valor da notinha: ${err.message}`; }
       }
       keepReceipt('');
       setRows([]);
@@ -146,7 +145,7 @@ export default function ReceiptChat({ store, stock, items, reload, onClose, onPr
                       {item && <label className="field"><span>Quanto entrou{item.unit ? ` (${item.unit})` : ''}</span><input inputMode="decimal" value={r.qty} onChange={(e) => patch(r.id, { qty: e.target.value })} /></label>}
                       {item && onPrices && <label className="field"><span>Quanto pagou (R$)</span><input inputMode="decimal" value={r.paid} placeholder="Opcional" onChange={(e) => patch(r.id, { paid: e.target.value })} /></label>}
                       {u && Math.abs(u.price - u.was) >= 0.005 && (
-                        <label className="toggle"><input type="checkbox" checked={changes(u)} onChange={(e) => setPicked({ ...picked, [u.key]: e.target.checked })} /><span>Atualizar o preço na planilha: {money(u.was)} → <strong>{money(u.price)}</strong>{u.odd && <small className="warn-text"> Mudou muito. Confira o valor antes de marcar.</small>}</span></label>
+                        <p className="small muted">Na lista: {money(u.was)}. Nesta notinha: <strong>{money(u.price)}</strong>.{u.odd && <span className="warn-text"> Mudou muito. Confira o valor pago.</span>}</p>
                       )}
                     </fieldset>
                   );

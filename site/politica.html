@@ -35,14 +35,15 @@
 <p>O app guarda também o histórico das mudanças em clientes e encomendas, que só o dono da conta vê. E soma, por dia, quantos aparelhos abriram cada tela e quantos avisos de erro apareceram. Essa soma não diz quem abriu e não guarda nada do que você escreve; serve para saber o que melhorar.</p>
 <p>Ao cadastrar um cliente, guarde só o necessário para atender a encomenda.</p>
 <h2 style="font-size:21px;margin-top:28px">Leitura de receitas</h2>
-<p>A receita que você cola ou anexa é lida no próprio aparelho, sem inteligência artificial (IA).</p>
+<p>A receita que você cola, ou anexa em Word, texto ou PDF com texto, é lida no próprio aparelho, sem inteligência artificial (IA). Foto de receita, e PDF que é só imagem, são lidos por IA (veja abaixo).</p>
 <h2 style="font-size:21px;margin-top:28px">Assistentes com inteligência artificial</h2>
-<p>O Forná tem três assistentes com IA em todas as contas, e todos são opcionais: a <strong>Ajuda</strong>, que explica como usar o app, o <strong>rascunho de receita</strong>, em Nova receita, e a <strong>leitura da notinha</strong>, em Compras e estoque. Antes do primeiro uso de cada um, o app mostra o que é enviado e pede o seu ok. O plano Pro tem mais dois, em <strong>Criar posts</strong>, explicados no fim desta parte.</p>
+<p>O Forná tem quatro assistentes com IA em todas as contas, e todos são opcionais: a <strong>Ajuda</strong>, que explica como usar o app, o <strong>rascunho de receita</strong>, em Nova receita, a <strong>leitura da notinha</strong>, em Compras e estoque, e a <strong>leitura de receita por foto</strong>, em Nova receita. Antes do primeiro uso de cada um, o app mostra o que é enviado e pede o seu ok. O plano Pro tem mais dois, em <strong>Criar posts</strong>, explicados no fim desta parte.</p>
 <ul>
 <li><strong>Na Ajuda, são enviados:</strong> a sua pergunta, as últimas mensagens da conversa aberta e o nome da tela em que você está. Nas telas de receitas, vai também o aviso de erro que estiver aparecendo.</li>
 <li><strong>No rascunho de receita, são enviados:</strong> o doce, os ingredientes e a quantidade que você escrever, e o rascunho, quando você pede uma mudança.</li>
 <li><strong>Na leitura da notinha, é enviada:</strong> a foto que você escolher, com tudo o que aparece nela, como preços e o CPF na nota. Se preferir, cubra essa parte antes.</li>
-<li><strong>Não são enviados por esses três:</strong> seus clientes, encomendas, dinheiro, receitas guardadas, o nome da confeitaria, o seu e-mail nem o código da sua conta. O app tenta retirar e-mails, telefones, CPF e CNPJ do que você escreve, mas não reconhece nomes. Por isso, não escreva dados de clientes nem senhas.</li>
+<li><strong>Na leitura de receita por foto, é enviada:</strong> a foto (ou a imagem das duas primeiras páginas do PDF) que você escolher, com tudo o que aparece nela.</li>
+<li><strong>Não são enviados por esses quatro:</strong> seus clientes, encomendas, dinheiro, receitas guardadas, o nome da confeitaria, o seu e-mail nem o código da sua conta. O app tenta retirar e-mails, telefones, CPF e CNPJ do que você escreve, mas não reconhece nomes. Por isso, não escreva dados de clientes nem senhas.</li>
 <li><strong>Para quem:</strong> o texto ou a foto passa pelo servidor do Forná (Supabase) e vai para a Cloudflare, que faz a IA funcionar e pode processá-lo fora do Brasil. Segundo a documentação da Cloudflare, consultada em 24 de dezembro de 2026, ela não guarda o texto nem o usa para treinar a IA.</li>
 <li><strong>O que fica guardado:</strong> o Forná não guarda as perguntas, as respostas, os rascunhos nem as fotos das notinhas. A conversa some quando você fecha a Ajuda. No servidor fica só quantos pedidos a sua conta fez no dia, para respeitar o limite de uso.</li>
 </ul>

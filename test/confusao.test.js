@@ -84,7 +84,7 @@ test('tamanho multiplica o custo fixo na conta e na planilha, e volta ao ler', (
     const { values } = buildFichaValues({ name: 'Bolo', ingredients: [{ qty: 1, name: 'x' }], packaging: [], yieldUnits: 1, startRow: 4, syntax: 'ptbr', tab: 'BOLOS', fixedTimes });
     return values.map((r) => r.slice(-2)).find((r) => /^Custo fixo/.test(r[0]));
   };
-  assert.match(line(15)[1], /\*15$/);
+  assert.match(line(15)[1], /\*15\)\*I\d+$/); // o valor próprio da unidade grande, ou 15 pequenas
   assert.equal(fixedTimesFrom(line(15)[0]), 15);
   assert.deepEqual(line(1), line(undefined)); // receita pequena sai igual a antes
   assert.equal(fixedTimesFrom(line(1)[0]), 1);

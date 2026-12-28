@@ -42,6 +42,29 @@ export function noteWithCheck(note, price, today = isoDate(), { pack, store, was
   return [own, `Preço conferido em ${dateBr(today)}: ${Number(price)}`, ...points.slice(-KEEP).map((p) => `Preço em ${dateBr(p.date)}: ${p.price} por ${p.pack}${p.store ? ` em ${p.store}` : ''}`)].filter(Boolean).join('\n');
 }
 
+// O valor visto na última notinha: fica guardado ao lado, sem mudar o preço da lista.
+const RECEIPT = /^Notinha de (\d{2})\/(\d{2})\/(\d{4}): ([\d.]+) por ([\d.]+)(?: em (.+))?$/;
+export function receiptFromNote(note) {
+  const m = String(note || '').split('\n').map((l) => l.trim().match(RECEIPT)).find(Boolean);
+  return m ? { date: `${m[3]}-${m[2]}-${m[1]}`, price: Number(m[4]), pack: Number(m[5]), store: m[6] || '' } : null;
+}
+/** Só a última fica: a nova entra no lugar da anterior. */
+export function noteWithReceipt(note, { price, pack, store }, today = isoDate()) {
+  const rest = String(note || '').split('\n').filter((l) => !RECEIPT.test(l.trim())).join('\n').trim();
+  const where = storeName(store);
+  return [rest, `Notinha de ${dateBr(today)}: ${Number(price)} por ${Number(pack)}${where ? ` em ${where}` : ''}`].filter(Boolean).join('\n');
+}
+/** A diferença entre a notinha e a lista, já no tamanho de pacote da lista; null = igual ou sem notinha. */
+export function receiptDiff(item) {
+  const r = item?.receipt;
+  const pack = Number(item?.pack ?? item?.qty);
+  if (!r || !(r.pack > 0) || !(pack > 0) || !(item.price > 0)) return null;
+  const price = Math.round((r.price / r.pack) * pack * 100) / 100;
+  if (Math.abs(price - item.price) < 0.005) return null;
+  const change = price / item.price - 1;
+  return { ...r, price, pack, change, odd: change > 0.6 || change < -0.4 };
+}
+
 /** Como o preço andou desde a primeira compra anotada, medida por medida. null = ainda não há o que comparar. */
 export function priceMove(item) {
   const [first] = item.history || [];

@@ -14,6 +14,15 @@
 const SIZE_MARK = /× (\d+)/;
 /** O tamanho escolhido fica escrito no nome da linha do custo fixo: dá para ver na planilha, e o app lê de volta. */
 const fixedLabel = (times) => `Custo fixo (aluguel, limpeza, energia, água…)${times > 1 ? ` × ${times}` : ''}`;
+const LARGE_TIMES = 15; // o peso da unidade grande (fixedCost.js)
+/** Custo fixo da receita inteira. A grande usa o valor próprio de PARÂMETROS!C67; vazio, vale o pequeno vezes o peso. */
+export function fixedFormula(times, { S, P, tabLit, yieldCell }) {
+  const small = `IFERROR(VLOOKUP(${tabLit}${S}${P}!$B$12:$C$60${S}2${S}0)${S}${P}!$C$8)`;
+  if (times !== LARGE_TIMES) return `=${small}*${yieldCell}${times > 1 ? `*${times}` : ''}`;
+  return `=IF(IFERROR(N(${P}!$C$67)${S}0)>0${S}${P}!$C$67${S}${small}*${times})*${yieldCell}`;
+}
+/** A mesma fórmula, para religar uma ficha que já existe. */
+export const largeFixedCells = (tab, yieldRow, syntax, paramsTab) => [fixedLabel(LARGE_TIMES), fixedFormula(LARGE_TIMES, { S: syntax === 'intl' ? ',' : ';', P: quoteTabForFormula(paramsTab), tabLit: `"${String(tab).replace(/"/g, '""')}"`, yieldCell: `I${yieldRow}` })];
 export const fixedTimesFrom = (label) => Number(SIZE_MARK.exec(String(label || ''))?.[1]) || 1;
 
 /**
@@ -111,7 +120,7 @@ export function buildFichaValues({ name, ingredients, packaging = [], yieldUnits
     ['Custos da receita', ''],
     ['Custo de Ingredientes', `=SUM(F${firstIng}:F${lastIng})`],
     ['Perda de ingredientes', `=${I(1)}*${P}!$C$5`],
-    [fixedLabel(fixedTimes), `=IFERROR(VLOOKUP(${tabLit}${S}${P}!$B$12:$C$60${S}2${S}0)${S}${P}!$C$8)*${I(5)}${fixedTimes > 1 ? `*${fixedTimes}` : ''}`],
+    [fixedLabel(fixedTimes), fixedFormula(fixedTimes, { S, P, tabLit, yieldCell: I(5) })],
     ['Embalagens', `=SUM(F${firstPack}:F${lastPack})`],
     ['Rendimento / quantas unidades', Number(yieldUnits)],
     ['Contas Finais', ''],

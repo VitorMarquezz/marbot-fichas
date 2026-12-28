@@ -223,6 +223,13 @@ export function moveLines(moves, stock, orders, clients) {
   });
 }
 
+/** O produto do estoque tem sempre o mesmo nome do ingrediente (ou da embalagem): renomeou na lista, renomeia aqui. */
+export async function renameStock(store, kind, from, to) {
+  if (!store || from.trim() === to.trim()) return;
+  const item = (await store.stock()).items.find((s) => keyOf(s) === keyOf({ kind, name: from }));
+  if (item) await store.saveStockItem({ id: item.id, kind, name: to.trim(), unit: item.unit, min_qty: item.min_qty });
+}
+
 /** Item novo do estoque ou o motivo de não dar para salvar. */
 export function stockProblem(row, stock) {
   if (!row.name) return 'Escolha o ingrediente.';

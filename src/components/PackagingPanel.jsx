@@ -3,6 +3,8 @@ import { money, qtyFmt } from '../lib/costs.js';
 import { toNum } from '../lib/number.js';
 import { norm } from '../lib/match.js';
 import { ago, isOld } from '../lib/priceAge.js';
+import ReceiptPrice from './ReceiptPrice.jsx';
+import { renameStock } from '../lib/shopping.js';
 import { IconAlert, IconPencil, IconPlus, IconTrash } from './Icons.jsx';
 
 const EMPTY = { name: '', qty: '', price: '' };
@@ -20,7 +22,7 @@ export const rowKeys = (save, cancel) => (e) => {
 };
 
 /** Caixas, formas, laços, fitas e o que mais for junto no produto: cadastrar, editar e remover. */
-export default function PackagingPanel({ catalog, packs, client, reload, onError, readOnly, open, onToggle }) {
+export default function PackagingPanel({ store, onApply, applying, catalog, packs, client, reload, onError, readOnly, open, onToggle }) {
   const [editing, setEditing] = useState(null); // linha em edição, ou 'new'
   const [form, setForm] = useState(EMPTY);
   const [removing, setRemoving] = useState(null);
@@ -51,7 +53,10 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
     run(async () => {
       const x = { name: form.name.trim(), qty: toNum(form.qty), price: toNum(form.price) };
       if (editing === 'new') await client.addPackaging(x);
-      else await client.updatePackaging(editing, current.name, x, { tabs: catalog.tabs, mode: catalog.params?.priceMode });
+      else {
+        await client.updatePackaging(editing, current.name, x, { tabs: catalog.tabs, mode: catalog.params?.priceMode });
+        await renameStock(store, 'pack', current.name, x.name);
+      }
       setEditing(null);
     });
   };
@@ -73,7 +78,7 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
       </td>
     </tr>
     {dup && <RowNote>Já existe uma embalagem com esse nome.</RowNote>}
-    {renamed && <RowNote>O nome também será trocado nas receitas.</RowNote>}
+    {renamed && <RowNote>O nome também será trocado nas receitas e no estoque.</RowNote>}
     </Fragment>
   );
 
@@ -100,7 +105,7 @@ export default function PackagingPanel({ catalog, packs, client, reload, onError
                 <tr className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
                   <td className="num" data-label="Vem no pacote">{qtyFmt(i.qty)}</td>
-                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}</td>
+                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}<ReceiptPrice item={{ ...i, kind: 'pack' }} onApply={onApply} busy={applying} readOnly={readOnly} /></td>
                   <td className="num muted row-tools">
                     {removing === i.row ? (
                       <span className="confirm-del">

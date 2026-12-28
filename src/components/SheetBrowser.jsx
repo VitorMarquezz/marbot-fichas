@@ -11,7 +11,9 @@ import ParamsView from './ParamsView.jsx';
 import RecipeHealth, { CompareRecipes } from './RecipeHealth.jsx';
 import { behind, PRICE_MODES } from '../lib/recipeSync.js';
 import ReceiptChat from './ReceiptChat.jsx';
-import { kitchenItems } from '../lib/shopping.js';
+import ReceiptPrice from './ReceiptPrice.jsx';
+import { receiptDiff } from '../lib/priceAge.js';
+import { kitchenItems, renameStock } from '../lib/shopping.js';
 import TabCarousel from './TabCarousel.jsx';
 import { IconAlert, IconExternal, IconPencil, IconPlus, IconTrash } from './Icons.jsx';
 
@@ -469,7 +471,7 @@ function FichaSum({ t, times }) {
           <div className="total"><dt>Venda da receita</dt><dd>{shown(x(t.recipePrice))}</dd></div>
           {u.cardFee != null && <div><dt>Taxa do cartão</dt><dd>{money(x(t.card))}</dd></div>}
         </dl>
-        <p className="muted small">Lucro estimado da venda direta: não desconta seu tempo de trabalho, impostos nem entrega.</p>
+        <p className="muted small">Lucro estimado da venda direta: seu tempo só conta se estiver no custo fixo; impostos e entrega não entram.</p>
       </details>
     </div>
   );
@@ -535,11 +537,20 @@ function IngredientsView({ store, catalog, query, client, reload, onError, readO
   const loadStock = async () => { const { items } = await store.stock(); setNote(items); };
   const readReceiptNow = () => { setBusy(true); loadStock().catch((e) => onError(e.message)).finally(() => setBusy(false)); };
 
+  const applyReceipt = (items) => run(async () => {
+    await client.savePrices(items.map((i) => { const d = receiptDiff(i); return { kind: i.kind || 'ing', row: i.row, name: i.name, pack: i.pack ?? i.qty, price: d.price, store: d.store }; }), sync);
+  });
+  const fromReceipt = all.filter((i) => receiptDiff(i));
+
   const canSave = !busy && valid && !dup(form.name, editing);
   const save = () => canSave && run(async () => {
     const x = { name: form.name.trim(), pack: toNum(form.pack), unit: form.unit, price: toNum(form.price) };
     if (editing === 'new') await client.addIngredients([x]);
-    else await client.updateIngredient(editing, catalog.ingredients.find((i) => i.row === editing).name, x, sync);
+    else {
+      const old = catalog.ingredients.find((i) => i.row === editing).name;
+      await client.updateIngredient(editing, old, x, sync);
+      await renameStock(store, 'ing', old, x.name);
+    }
     setEditing(null);
   });
 
@@ -567,7 +578,7 @@ function IngredientsView({ store, catalog, query, client, reload, onError, readO
       </td>
     </tr>
     {dup(form.name, editing) && <RowNote>Já existe um ingrediente com esse nome.</RowNote>}
-    {renamed && <RowNote>O nome também será trocado nas receitas.</RowNote>}
+    {renamed && <RowNote>O nome também será trocado nas receitas e no estoque.</RowNote>}
     </Fragment>
   );
 
@@ -604,7 +615,13 @@ function IngredientsView({ store, catalog, query, client, reload, onError, readO
         </div>
       )}
       {note && <ReceiptChat store={store} stock={note} items={kitchenItems(catalog)} reload={loadStock} onClose={() => setNote(null)}
-        onPrices={async (list) => { await client.savePrices(list, sync); await reload(); }} priceMode={mode} />}
+        onPrices={async (list) => { await client.saveReceiptPrices(list); await reload(); }} />}
+      {fromReceipt.length > 0 && (
+        <div className="callout info price-check">
+          <p><strong>{fromReceipt.length === 1 ? '1 preço veio diferente' : `${fromReceipt.length} preços vieram diferentes`} na última notinha.</strong> Sua lista não mudou. Troque um por um, na lista abaixo, ou de uma vez.</p>
+          {!readOnly && fromReceipt.some((i) => !receiptDiff(i).odd) && <button className="btn small primary" disabled={busy} onClick={() => applyReceipt(fromReceipt.filter((i) => !receiptDiff(i).odd))}>{busy ? 'Atualizando…' : 'Atualizar todos'}</button>}
+        </div>
+      )}
       <div className="ing-toolbar">
         <span className="muted small">Ordem:</span>
         <div className="segmented mini" role="radiogroup" aria-label="Ordem da lista">
@@ -633,7 +650,7 @@ function IngredientsView({ store, catalog, query, client, reload, onError, readO
                 <tr className={removing === i.row ? 'row-bad' : ''}>
                   <td>{i.name}</td>
                   <td className="num" data-label="Pacote">{qtyFmt(i.pack)} {i.unit || 'g'}</td>
-                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}<Moved item={i} /></td>
+                  <td className="num" data-label="Preço do pacote">{money(i.price)}{isOld(i) && <small className="price-age">conferido {ago(i.checked)}</small>}<Moved item={i} /><ReceiptPrice item={{ ...i, kind: 'ing' }} onApply={applyReceipt} busy={busy} readOnly={readOnly} /></td>
                   <td className="num muted row-tools">
                     {removing === i.row ? (
                       <span className="confirm-del">
@@ -660,6 +677,7 @@ function IngredientsView({ store, catalog, query, client, reload, onError, readO
       </section>
 
       <PackagingPanel
+        store={store} onApply={applyReceipt} applying={busy}
         catalog={catalog} packs={packs} client={client} reload={reload} onError={onError} readOnly={readOnly}
         open={!shut.has('pack')} onToggle={() => toggleShut('pack')}
       />

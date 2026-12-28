@@ -74,6 +74,8 @@ export class DemoClient {
   async saveParams(p) { await this.wait(); this.catalog.params = { ...this.catalog.params, ...p, perTab: p.perTab.map((x, i) => ({ ...x, row: 12 + i })) }; }
   async saveApps(patch) { await this.wait(); this.catalog.params.apps = { ...this.catalog.params.apps, ...patch }; }
   async prefetchAll() {}
+  async saveFixedLarge(value) { await this.wait(); this.catalog.params = { ...this.catalog.params, fixedLarge: value > 0 ? value : null }; }
+  async linkLargeFixed() {}
   async savePriceMode(mode) { await this.wait(); this.catalog.params = { ...this.catalog.params, priceMode: mode }; }
   /** Como na planilha: a receita guarda o preço de antes até a pessoa pedir o novo. */
   holdRecipes(changes) {
@@ -102,6 +104,12 @@ export class DemoClient {
     this.catalog.ingredients = this.catalog.ingredients.map(put('ing', 'pack'));
     this.catalog.packaging = this.catalog.packaging.map(put('pack', 'qty'));
   }
+  async saveReceiptPrices(list) {
+    await this.wait();
+    const put = (kind) => (x) => { const y = list.find((u) => u.kind === kind && u.row === x.row); return y ? { ...x, receipt: { date: isoDate(), price: y.price, pack: Number(y.pack), store: y.store || '' } } : x; };
+    this.catalog.ingredients = this.catalog.ingredients.map(put('ing'));
+    this.catalog.packaging = this.catalog.packaging.map(put('pack'));
+  }
   async saveCharged(tab, _sheetId, ficha, price) {
     await this.wait();
     this.fichas[tab] = (this.fichas[tab] || []).map((f) => (f.name === ficha.name ? { ...f, charged: price } : f));
@@ -125,7 +133,7 @@ export class DemoClient {
     const was = listed(this.catalog, 'ing', old);
     if (mode === 'manual' && was && (was.price !== Number(x.price) || was.pack !== Number(x.pack))) this.holdRecipes([{ kind: 'ing', name: old, was }]);
     if (old !== x.name) this.renameInRecipes('ing', old, x.name);
-    this.catalog.ingredients = this.catalog.ingredients.map((i) => (i.row === row ? { ...x, pack: Number(x.pack), price: Number(x.price), row, checked: isoDate(), history: Number(x.price) === i.price ? i.history : [...(i.history || []), { date: isoDate(), price: Number(x.price), pack: Number(x.pack), store: x.store || '' }] } : i));
+    this.catalog.ingredients = this.catalog.ingredients.map((i) => (i.row === row ? { ...x, pack: Number(x.pack), price: Number(x.price), row, checked: isoDate(), receipt: i.receipt, history: Number(x.price) === i.price ? i.history : [...(i.history || []), { date: isoDate(), price: Number(x.price), pack: Number(x.pack), store: x.store || '' }] } : i));
   }
   async removeIngredient(row) {
     await this.wait();
