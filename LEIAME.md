@@ -168,6 +168,8 @@ Teste com a sua conta: faça uma pergunta na Ajuda e peça um rascunho de receit
 
 ### Minha semana (plano Pro)
 
+**O que fazer hoje** monta o dia com as encomendas dos próximos 10 dias: horários, folga para imprevistos, entregas, o que falta no estoque, pedidos sem resposta e contas. As contas são do app (`src/lib/today.js`). Com o ok da pessoa, a IA lê esse resumo uma vez por dia, quando a tela é aberta, e sugere a ordem, dicas e o tempo dos doces. Usa a função `assistente` e a cota da Ajuda, sem migração nova. Depois de mudar a função, cole-a de novo no Supabase.
+
 A tela **Minha semana** mostra 3 carrosséis, 1 Reels e um story por dia, marca o que foi feito, monta as imagens do carrossel, tem os roteiros (Churri), as respostas prontas (Bala, sem IA) e a pesquisa semanal (Radar). Precisa da migração `031_minha_semana.sql` e da função `agentes` publicada.
 
 - **Pasta no Drive:** criada quando a pessoa entra com o Google. A limpeza de 30 dias roda quando o app é aberto.

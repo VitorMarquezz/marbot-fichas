@@ -18,7 +18,8 @@ import { IconArrowLeft, IconCopy, IconTrash } from './Icons.jsx';
 const TABS = [['week', null, 'Semana', 'Hoje'], ['text', 'cupi', 'Post', 'Cupi'], ['photo', 'lumi', 'Foto', 'Lumi'], ['video', 'churri', 'Vídeo', 'Churri'], ['reply', 'bala', 'Resposta', 'Bala']];
 
 /** Minha semana (plano Pro): o que fazer hoje, e os ajudantes de texto, foto e resposta. */
-export default function PostsView({ orders, menu_items, plan, store, readOnly }) {
+export default function PostsView({ plan, readOnly, store, ...data }) {
+  const { orders, menu_items } = data; // o resto (clientes, contas, estoque, agenda) é da aba Semana
   const [tab, setTab] = useState('week');
   const [start, setStart] = useState(null); // carrossel aberto pela semana
   const drive = useMemo(() => (store.demo || !googleStatus().connected ? null : createDrive(driveRequest)), [store]);
@@ -36,13 +37,8 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
   const [now, all, what] = tab === 'photo' ? [used.photo, MONTHLY_PHOTOS, 'fotos'] : [used.text, MONTHLY, 'criações'];
 
   return (
-    <div className="browser posts">
-      <div className="browser-bar">
-        <div>
-          <h1 className="display browser-title">Minha semana</h1>
-          <p className="muted small">Grave quando produzir e venda para o fim de semana</p>
-        </div>
-      </div>
+    <div className={`browser posts wide-view ${tab === 'week' ? 'on-week' : ''}`}>
+      <div className="browser-bar"><h1 className="display browser-title">Minha semana</h1></div>
       <nav className="posts-nav" aria-label="O que você quer fazer">
         {TABS.map(([id, who, label, name]) => (
           <button key={id} className={`${who || 'week'} ${tab === id ? 'on' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => { setStart(null); setTab(id); }}>
@@ -54,9 +50,10 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
       {error && <div className="callout bad" role="alert"><p>{error}</p><button className="btn small" onClick={load}>Tentar de novo</button></div>}
       {!saved && !error && <section className="panel"><p className="muted small"><span className="spinner" aria-hidden="true" /> Carregando…</p></section>}
       {saved && (tab === 'week' || tab === 'video') && (
-        <WeekView {...{ orders, menu_items, store, readOnly, saveProfile }} view={tab} profile={saved.profile} aiUsed={store.demo || saved.posts.length > 0} onScript={() => setTab('video')} onSetup={() => setTab('text')} onCreate={(pedido) => { setStart(pedido); setTab('text'); }} onUsed={(n) => count('text', n)} />
+        <WeekView {...{ data, store, readOnly, saveProfile }} view={tab} profile={saved.profile} aiUsed={store.demo || saved.posts.length > 0} onScript={() => setTab('video')} onSetup={() => setTab('text')} onCreate={(pedido) => { setStart(pedido); setTab('text'); }} onUsed={(n) => count('text', n)}>
+          <DriveCard drive={drive} products={postProducts(menu_items, orders)} readOnly={readOnly} />
+        </WeekView>
       )}
-      {saved && tab === 'week' && <DriveCard drive={drive} products={postProducts(menu_items, orders)} readOnly={readOnly} />}
       {saved && tab === 'reply' && <ReplyView {...{ menu_items, readOnly, saveProfile }} profile={saved.profile} />}
       {saved && tab === 'text' && <TextPosts {...{ orders, menu_items, store, readOnly, saveProfile, start, drive }} profile={saved.profile} posts={saved.posts.filter((p) => !p.agente || p.agente === 'copywriter')} setPosts={(fn) => setSaved((s) => ({ ...s, posts: fn(s.posts) }))} onUsed={(n) => count('text', n)} />}
       {saved && tab === 'photo' && <PostPhoto drive={drive} store={store} readOnly={readOnly} agreed={!!saved.profile?.aceite_fotos_em} onAgree={(yes) => saveProfile({ aceite_fotos_em: yes ? new Date().toISOString() : null })} onUsed={(n) => count('photo', n)} />}

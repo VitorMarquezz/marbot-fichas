@@ -116,6 +116,17 @@ test('dez pessoas usando tudo no mesmo dia cabem na cota grátis, mesmo com os m
   const total = h.all * help + r.all * recipe + 10 * note(fn.ANSWER.note) + (fn.DAILY.note.all - 10) * note(10);
   assert.ok(total < 9500, `${Math.round(total)} neurons: Ajuda ${help.toFixed(1)}, receita ${recipe.toFixed(1)}`);
   assert.equal(RECIPES_A_DAY, r.mine); // o número que a tela mostra
+  // as dicas do dia gastam a cota da Ajuda: o maior pedido não pode custar mais que o de lá
+  assert.ok(cost(fn.dayMessages({ facts: big(MAX.facts) }), fn.ANSWER.day) <= help);
+});
+
+test('dicas do dia: usa a cota da Ajuda e recusa resposta fora do formato', async () => {
+  const day = { action: 'day', facts: 'TAREFAS DE HOJE\nt1 | fazer 1 Bolo' };
+  const ok = await call(day, { ai: () => says('RESUMO: Comece pelo bolo.\nORDEM: t1') });
+  assert.equal(ok.status, 200);
+  assert.equal(JSON.parse(ok.calls.find(([u]) => u.endsWith('ai_take'))[1].body).p_kind, 'help');
+  assert.equal((await call(day, { ai: () => says('Bom dia!') })).body.error, 'bad-answer');
+  assert.equal((await call({ action: 'day', facts: '' })).body.error, 'bad-request');
 });
 
 test('a conversa mantém só as últimas mensagens, e o aviso da tela entra como informação', () => {

@@ -46,7 +46,80 @@
 .posts-pair figcaption { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
 
 /* minha semana */
-.posts { width: 100%; max-width: 760px; margin-inline: auto; }
+.posts { width: 100%; max-width: 1040px; margin-inline: auto; }
+.posts.on-week { max-width: none; }
+.week-cols, .week-left, .week-right { display: grid; gap: 18px; min-width: 0; align-content: start; }
+.week-pair { display: grid; gap: 18px; min-width: 0; }
+.week-cols .panel { min-width: 0; }
+
+/* o que fazer hoje */
+.day-plan { display: grid; gap: 14px; }
+.day-plan > *, .today-head :is(h2, p), .today-time p { margin: 0; }
+.today-head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 16px; }
+.today-head .pill { padding: 5px 12px; font-size: 13.5px; white-space: normal; }
+.today-ai { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 12px 14px; border-radius: 14px; background: var(--brand-soft); }
+.today-ai > svg { flex: none; color: var(--brand); }
+.today-ai > span:not(.spinner) { flex: 1 1 220px; min-width: 0; }
+.day-plan .callout { flex-wrap: wrap; }
+.today-bar { display: flex; gap: 3px; height: 12px; border-radius: 99px; overflow: hidden; background: var(--bg-2); }
+.today-bar > * { flex: 0 0 0; min-width: 0; }
+.today-bar b, .today-time p b { background: var(--brand); }
+.today-bar i, .today-time p i { background: var(--honey); }
+.today-time p { display: flex; flex-wrap: wrap; gap: 4px 18px; margin-top: 8px; font-size: 13.5px; color: var(--ink-2); }
+.today-time p span { display: flex; align-items: center; gap: 6px; }
+.today-time p :is(b, i, u) { width: 10px; height: 10px; border-radius: 50%; }
+.today-time p u { background: var(--bg-2); border: 1px solid var(--control); }
+.today-time p strong { color: var(--ink); }
+.today-plan { padding: 10px 14px; border-radius: 14px; background: var(--honey-soft); }
+.today-plan.tight { background: var(--warn-soft); }
+.today-list, .today-times, .today-done ul, .next-days ol { list-style: none; margin: 0; padding: 0; }
+.today-list li { display: grid; grid-template-columns: 58px 36px minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+.today-list li:first-child { border-top: 0; }
+.today-list time { font-weight: 700; font-variant-numeric: tabular-nums; }
+.today-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 12px; background: var(--caramel-soft); color: var(--caramel-ink); }
+.today-list :is(.entrega, .retirada) .today-icon { background: var(--brand-soft); color: var(--brand); }
+.today-list :is(.compra, .conta, .pedido, .orcamento) .today-icon { background: var(--honey-soft); color: var(--honey-ink); }
+.today-list :is(.atrasada, .late) .today-icon { background: var(--bad-soft); color: var(--bad); }
+.today-text { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.today-text small { font-size: 13.5px; color: var(--ink-2); }
+.today-text .btn.text { min-height: 0; padding: 0; }
+.day-plan .today-late, .next-days .today-late { color: var(--bad); font-weight: 600; }
+.today-text .today-tip { color: var(--brand); }
+.today-tip svg { vertical-align: -2px; }
+.today-do { display: flex; gap: 4px; justify-content: end; }
+.today-empty { padding: 18px; border-radius: 14px; background: var(--bg); text-align: center; }
+.today-mine svg { vertical-align: -3px; }
+.today-done summary { cursor: pointer; min-height: 32px; }
+.today-done li { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.today-done li span { text-decoration: line-through; color: var(--ink-2); }
+.today-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding-top: 6px; border-top: 1px solid var(--line); }
+.today-config { display: grid; gap: 12px; justify-items: start; padding: 16px; border-radius: 14px; background: var(--bg); }
+.today-config > :is(p, ul) { margin: 0; }
+.today-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 8px 20px; justify-self: stretch; }
+.today-times label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.today-times label > span { min-width: 0; overflow-wrap: anywhere; }
+.today-times small { color: var(--ink-2); }
+.today-times select { flex: none; width: 112px; min-height: 44px; padding: 0 8px; border: 1px solid var(--control); border-radius: var(--r-sm); background: var(--card); }
+
+/* próximos 10 dias */
+.next-days .section-title { margin: 0 0 8px; }
+.next-days button { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 12px; align-items: center; width: 100%; min-height: 48px; padding: 6px 8px; border: 0; border-radius: 10px; background: none; text-align: left; cursor: pointer; }
+.next-days button:hover { background: var(--bg); }
+.next-days li + li { border-top: 1px solid var(--line); }
+.next-day, .next-what { display: grid; min-width: 0; }
+.next-what { gap: 3px; overflow-wrap: anywhere; }
+.next-days small { font-size: 12.5px; color: var(--ink-2); }
+.next-what i { display: block; height: 6px; border-radius: 99px; background: var(--bg-2); overflow: hidden; }
+.next-what i b { display: block; height: 100%; border-radius: 99px; background: var(--brand-mid); }
+.next-what i.busy b { background: var(--honey); }
+.next-what i.full b { background: var(--bad); }
+@media (min-width: 1240px) { .week-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; } }
+@media (max-width: 560px) {
+  .today-list li { grid-template-columns: 36px minmax(0, 1fr); }
+  .today-list time { grid-column: 1 / -1; }
+  .today-list time:empty { display: none; }
+  .today-do { grid-column: 2; justify-content: start; }
+}
 .posts-nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; padding: 8px; border-radius: 22px; background: var(--card); box-shadow: var(--shadow); }
 .posts-nav button { display: grid; justify-items: center; gap: 1px; padding: 8px 2px; border: 2px solid transparent; border-radius: 16px; background: none; cursor: pointer; }
 .posts-nav button:hover { background: var(--bg); }
@@ -171,4 +244,14 @@
   .posts-choices { grid-template-columns: 1fr 1fr; }
   .posts-choices.three button { padding-inline: 8px; }
   .posts-more .btn { flex: 1 1 100%; justify-content: center; }
+}
+
+/* computador: a página usa a largura toda */
+@media (min-width: 1100px) {
+  .week-cols { grid-template-columns: minmax(0, 1fr) 340px; }
+  .posts-nav button { grid-template-columns: auto auto; justify-content: center; align-items: center; column-gap: 16px; padding: 4px 8px; }
+  .posts-nav button > :is(strong, small) { justify-self: start; }
+  .posts-nav i { grid-row: span 2; }
+  .posts-nav strong { align-self: end; }
+  .posts-nav small { align-self: start; }
 }

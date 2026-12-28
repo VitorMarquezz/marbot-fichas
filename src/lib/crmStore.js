@@ -534,6 +534,15 @@ export class DemoCrmStore {
   async postFeedback(id, value) { this.postList.find((p) => p.id === id).feedback = value; }
   marks = {};
   script = null;
+  /** Resposta de exemplo: nada sai do aparelho. */
+  async askDay({ facts }) {
+    await new Promise((done) => { setTimeout(done, 700); });
+    const make = [...facts.matchAll(/^(t\d+) \| fazer/gm)].map((m) => m[1]);
+    const missing = [...facts.matchAll(/^(p\d+) \|.*?([^\d\s].*)$/gm)];
+    return ['RESUMO: Exemplo: comece pelo que sai hoje e aproveite o forno quente para adiantar o resto.', `ORDEM: ${make.join(', ')}`,
+      ...make.slice(0, 1).map((t) => `DICA ${t}: Separe e pese tudo antes de ligar o forno.`), 'IMPREVISTO: Deixe uma massa pronta na geladeira para o caso de alguma desandar.',
+      ...missing.map(([, p, name]) => `TEMPO ${p}: ${/bolo/i.test(name) ? 180 : 60}`)].join('\n');
+  }
   async weekMarks() { return { ...this.marks }; }
   async setMark(chave, marca) { if (marca) this.marks[chave] = marca; else delete this.marks[chave]; }
   async savedScript() { return this.script; }

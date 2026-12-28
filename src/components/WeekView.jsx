@@ -5,13 +5,16 @@ import { DEFAULT_PREFS, dayName, planWeek, reminders, weekDays } from '../lib/we
 import { isDesktopReminders, reminderState, setDesktopReminders, subscribe } from '../lib/remind.js';
 import { Mini } from './PostArt.jsx';
 import { Talk, Waiting } from './PostTalk.jsx';
+import TodayPanel, { NextDays } from './TodayPanel.jsx';
+import { withWeek } from '../lib/today.js';
 
 const TYPE = { gravar: 'Gravar', carrossel: 'Carrossel', reels: 'Reels', story: 'Story' };
 const PIC = { gravar: 'gravar', carrossel: 'carrossel', reels: 'festa', story: 'post' };
 const WHO = [['eu', 'Eu aparecendo'], ['maos', 'Só as mãos'], ['doce', 'Só o doce']];
 
 /** A tela do dia a dia: o que fazer hoje e o resto da semana. */
-export default function WeekView({ view, orders, menu_items, store, readOnly, profile, saveProfile, aiUsed, onCreate, onScript, onSetup, onUsed }) {
+export default function WeekView({ view, data, children, store, readOnly, profile, saveProfile, aiUsed, onCreate, onScript, onSetup, onUsed }) {
+  const { orders, menu_items } = data;
   const prefs = { ...DEFAULT_PREFS, ...profile?.dados?.semana };
   const today = isoDate();
   const [marks, setMarks] = useState({});
@@ -19,6 +22,7 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
   const [script, setScript] = useState(null);
   const [who, setWho] = useState('eu');
   const [config, setConfig] = useState(false);
+  const [days, setDays] = useState([]); // os 10 dias, já com a conta de tempo do painel de hoje
   const [day, setDay] = useState(today); // dia escolhido na tira
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -42,7 +46,9 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
     if (!readOnly) store.saveReminders(list).catch(() => { /* tenta de novo na próxima vez que abrir */ });
   }, [plan, marks]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const save = (x) => saveProfile({ dados: { ...profile?.dados, semana: { ...profile?.dados?.semana, ...x } } }).catch(fail);
+  // gravar e postar entram no dia de hoje com a mesma marca de "Feito"
+  const todays = useMemo(() => (plan.find((d) => d.day === today)?.items || []).map((i) => ({ ...i, at: i.type === 'story' ? prefs.hora_story : prefs.hora_post })), [plan]); // eslint-disable-line react-hooks/exhaustive-deps
+  const save = (x) => saveProfile({ dados: withWeek(profile?.dados, x) }).catch(fail);
   async function mark(key, value) {
     setError('');
     const old = marks;
@@ -124,6 +130,10 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
   return (
     <>
       {error && <div className="callout bad" role="alert"><p>{error}</p></div>}
+      <div className="week-cols">
+      <div className="week-left">
+      <TodayPanel {...{ data, marks, store, readOnly, profile, saveProfile }} posts={todays} onMark={mark} onDays={setDays} />
+      <div className="week-pair">
       <section className="panel week-shoot" aria-labelledby="week-shoot">
         <p className="week-step"><b>1</b> Gravar quando for produzir</p>
         {next ? (
@@ -170,6 +180,10 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
         )}
       </section>
 
+      </div>
+      </div>
+      <div className="week-right">
+      <NextDays days={days} onGo={data.onGo} />
       <aside className="week-you">
         <strong>Apareça nos stories e na sua página</strong>
         <p>A cliente confia mais quando vê quem faz. Uma frase enquanto você trabalha já basta.</p>
@@ -199,6 +213,9 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
         {prefs.avisos && notify === 'ask' && <button className="btn" onClick={turnOn}>Ativar avisos neste aparelho</button>}
         {prefs.avisos && <p className="muted small">{notify === 'ok' ? (isDesktopReminders ? 'O Forná fica perto do relógio e avisa na hora.' : 'Avisos ligados neste aparelho.') : notify === 'denied' ? 'Os avisos estão bloqueados neste aparelho. Libere nas configurações do navegador.' : notify === 'unsupported' ? 'Este aparelho não recebe avisos. No iPhone, instale o Forná na tela de início.' : notify === 'off' ? 'Os avisos no celular ainda não foram ligados no Forná.' : ''}</p>}
       </section>
+      {children}
+      </div>
+      </div>
     </>
   );
 }

@@ -22,6 +22,13 @@ export default function AiConsent({ kind, onYes, onNo }) {
           <li>A foto é enviada para a IA da Cloudflare, uma empresa de fora do Forná. Vai tudo o que aparece nela: cubra nomes e telefones antes.</li>
           <li>O Forná não guarda a foto.</li>
         </ul>
+      ) : kind === 'day' ? (
+        <ul>
+          <li>Uma vez por dia, uma inteligência artificial (IA) lê a sua agenda dos próximos 10 dias e sugere por onde começar. Ela pode errar.</li>
+          <li>São enviados para a IA da Cloudflare, uma empresa de fora do Forná: os doces e as quantidades das encomendas, os dias e horários, o seu horário de trabalho e o que falta no estoque.</li>
+          <li>Nome, telefone e endereço de clientes, alergias, observações, valores e os seus compromissos do Google não são enviados. Se você escreve o nome da cliente no nome do doce, ele vai junto.</li>
+          <li>As dicas ficam guardadas na sua conta até o dia seguinte.</li>
+        </ul>
       ) : kind === 'posts' ? (
         <ul>
           <li>Quem escreve os posts é uma inteligência artificial (IA). Ela pode errar, e você confere antes de publicar.</li>

@@ -2,7 +2,7 @@
 // Quem fala com a IA é a função do Supabase (supabase/functions/assistente). O app não tem chave nenhuma.
 
 /** Os mesmos tamanhos da função: passando disto, ela recusa. */
-export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300, photos: 3, photo: 900_000 };
+export const MAX = { question: 600, turn: 800, turns: 4, problem: 200, idea: 300, ingredients: 1500, draft: 5000, change: 300, photos: 3, photo: 900_000, facts: 3000 };
 /** Rascunhos por conta em um dia. Quem garante é a função (`DAILY`); aqui é só para avisar. Pedir mudança também conta. */
 export const RECIPES_A_DAY = 5;
 
@@ -74,12 +74,13 @@ const TEXTS = {
   offline: 'Não consegui falar com a IA. Verifique sua internet e tente de novo.',
 };
 
-/** Aviso para a tela, a partir do código que a função devolveu. @param {'help'|'recipe'|'note'} kind assistente que fez o pedido */
+/** Aviso para a tela, a partir do código que a função devolveu. @param {'help'|'recipe'|'note'|'scan'|'day'} kind assistente que fez o pedido */
 export function problemText(code, now, kind) {
   if (code === 'my-limit' && kind === 'scan') return `Você já usou os pedidos de receita de hoje. A IA volta ${backAt(now)}. Enquanto isso, dá para colar a receita.`;
   if (code === 'unreadable' && kind === 'scan') return 'Não achei uma receita nesta foto. Tente outra, mais de perto e com boa luz.';
   if (code === 'my-limit' && kind === 'recipe') return `Você já usou os rascunhos de hoje. A IA volta ${backAt(now)}. Enquanto isso, dá para colar uma receita ou preencher à mão.`;
   if (code === 'my-limit' && kind === 'note') return `Você já usou a leitura de hoje. Dá para ler outra notinha ${backAt(now)}. Enquanto isso, use “Comprei” em cada item.`;
+  if (code === 'bad-request' && kind === 'day') return 'As dicas da IA ainda não estão ligadas no Forná.'; // a função publicada ainda não conhece este pedido
   if (code === 'my-limit') return `Você chegou ao limite de pedidos à IA de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;
   if (code === 'quota') return `A IA chegou ao limite de uso de hoje. Ela volta ${backAt(now)}. O resto do app funciona normalmente.`;
   return TEXTS[code] || TEXTS.busy;

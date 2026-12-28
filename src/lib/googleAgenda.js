@@ -128,7 +128,7 @@ function myEvent({ id, summary, start, end, htmlLink = '' }) {
   const a = new Date(start.dateTime);
   const b = new Date(end.dateTime);
   const last = b > a ? new Date(b - 1) : a; // terminar à meia-noite não ocupa o outro dia
-  return { ...base, from: isoDate(a), to: isoDate(last), time: `${pad(a.getHours())}:${pad(a.getMinutes())}` };
+  return { ...base, from: isoDate(a), to: isoDate(last), time: `${pad(a.getHours())}:${pad(a.getMinutes())}`, until: b > a && isoDate(a) === isoDate(b) ? `${pad(b.getHours())}:${pad(b.getMinutes())}` : '' };
 }
 
 export const myEventsOn = (events, day) => events.filter((e) => e.from <= day && e.to >= day);
