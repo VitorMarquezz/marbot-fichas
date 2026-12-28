@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { isoDate, addDays, dateBr } from '../lib/crm.js';
 import { DAYS } from '../lib/posts.js';
-import { DEFAULT_PREFS, STORY_STYLES, dayName, planWeek, reminders, weekDays } from '../lib/week.js';
+import { DEFAULT_PREFS, dayName, planWeek, reminders, weekDays } from '../lib/week.js';
 import { isDesktopReminders, reminderState, setDesktopReminders, subscribe } from '../lib/remind.js';
 import { Mini } from './PostArt.jsx';
 import { Talk, Waiting } from './PostTalk.jsx';
 
 const TYPE = { gravar: 'Gravar', carrossel: 'Carrossel', reels: 'Reels', story: 'Story' };
-const PIC = { gravar: 'luz', carrossel: 'carrossel', reels: 'festa', story: 'post' };
-const WHO = [['maos', 'Só as mãos'], ['eu', 'Eu falando'], ['doce', 'Só o doce']];
+const PIC = { gravar: 'gravar', carrossel: 'carrossel', reels: 'festa', story: 'post' };
+const WHO = [['eu', 'Eu aparecendo'], ['maos', 'Só as mãos'], ['doce', 'Só o doce']];
 
 /** A tela do dia a dia: o que fazer hoje e o resto da semana. */
 export default function WeekView({ view, orders, menu_items, store, readOnly, profile, saveProfile, onCreate, onScript, onSetup, onUsed }) {
@@ -17,7 +17,7 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
   const [marks, setMarks] = useState({});
   const [radar, setRadar] = useState(null);
   const [script, setScript] = useState(null);
-  const [who, setWho] = useState('maos');
+  const [who, setWho] = useState('eu');
   const [config, setConfig] = useState(false);
   const [day, setDay] = useState(today); // dia escolhido na tira
   const [busy, setBusy] = useState(false);
@@ -51,7 +51,8 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
   async function write() {
     setError(''); setBusy(true);
     try {
-      const dias = plan.map((d) => ({ dia: d.day, tema: d.items.find((i) => i.type === 'story').title }));
+      // o Churri recebe o tema de cada dia e, nos dias de produção, os doces das encomendas (sem nada da cliente)
+      const dias = plan.map((d) => ({ dia: d.day, tema: [d.items.find((i) => i.type === 'story').title, d.items.find((i) => i.type === 'gravar')?.title].filter(Boolean).join('. ') }));
       const r = await store.askPosts({ action: 'roteiro', pedido: { semana: plan[0].day, quem: who, dias } });
       setScript(r.roteiro);
       onUsed(r.usados);
@@ -89,8 +90,11 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
   };
   const chosen = plan.find((d) => d.day === day) || plan.find((d) => d.day === today);
   const total = plan.flatMap((d) => d.items).filter((i) => i.type !== 'gravar');
+  const shoots = plan.flatMap((d) => d.items.filter((i) => i.type === 'gravar').map((i) => ({ ...i, day: d.day })));
+  const next = shoots.find((i) => i.day >= today && !marks[i.key]);
   const posted = total.filter((i) => marks[i.key]).length;
   const posts = (d) => d.items.filter((i) => i.type !== 'gravar');
+  const when = (date) => (date === today ? 'Hoje' : `${dayName(date)}, ${dateBr(date).slice(0, 5)}`);
 
   if (view === 'video') {
     return (
@@ -119,10 +123,27 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
   return (
     <>
       {error && <div className="callout bad" role="alert"><p>{error}</p></div>}
+      <section className="panel week-shoot" aria-labelledby="week-shoot">
+        <p className="week-step"><b>1</b> Gravar quando for produzir</p>
+        {next ? (
+          <>
+            <h2 id="week-shoot" className="display hero">{when(next.day)}: {next.title.replace('Gravar: ', '')}</h2>
+            <p className="muted small">{next.note}</p>
+            <ul className="week-shots">{next.shots.map((s) => <li key={s.text}><strong>{s.text}</strong><small>Vai para: {s.use}</small></li>)}</ul>
+            <button className="btn primary" disabled={readOnly} onClick={() => mark(next.key, 'feito')}>Já gravei</button>
+          </>
+        ) : <h2 id="week-shoot" className="display hero">{shoots.length ? 'Gravações da semana feitas' : 'Nenhum dia de gravar nesta semana'}</h2>}
+        {shoots.length > 0 && (
+          <p className="week-shoot-days">{shoots.map((s) => <span key={s.key} className={marks[s.key] ? 'done' : ''}>{dayName(s.day).slice(0, 3)} {Number(s.day.slice(8))}{marks[s.key] ? ' ✓' : ''}</span>)}</p>
+        )}
+        <p className="muted small">Os dias saem das encomendas da sua Agenda.</p>
+      </section>
+
       <section className="panel week-main" aria-labelledby="week-today">
+        <p className="week-step"><b>2</b> Postar para vender no fim de semana</p>
         <div className="week-head">
           <div>
-            <h2 id="week-today" className="display hero">{chosen.day === today ? (chosen.produz ? 'Hoje é dia de gravar' : 'O que fazer hoje') : `${dayName(chosen.day)}, ${dateBr(chosen.day).slice(0, 5)}`}</h2>
+            <h2 id="week-today" className="section-title">{when(chosen.day)}</h2>
             <p className="muted small">{posted} de {total.length} publicações da semana feitas</p>
           </div>
         </div>
@@ -131,16 +152,16 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
           {plan.map((d) => {
             const all = posts(d).every((i) => marks[i.key]);
             return (
-              <button key={d.day} className={`${d.day === chosen.day ? 'on' : ''} ${d.day === today ? 'today' : ''}`} aria-pressed={d.day === chosen.day} onClick={() => setDay(d.day)}
+              <button key={d.day} className={`${d.day === chosen.day ? 'on' : ''} ${d.day === today ? 'today' : ''} ${[0, 6].includes(new Date(`${d.day}T12:00`).getDay()) ? 'weekend' : ''}`} aria-pressed={d.day === chosen.day} onClick={() => setDay(d.day)}
                 aria-label={`${dayName(d.day)} ${dateBr(d.day).slice(0, 5)}: ${[d.produz && 'produção', ...posts(d).map((i) => TYPE[i.type])].filter(Boolean).join(', ')}${all ? ', tudo feito' : ''}`}>
-                <span>{dayName(d.day).slice(0, 3)}</span><strong>{Number(d.day.slice(8))}</strong>
+                <span>{dayName(d.day).slice(0, 3)}</span><strong>{Number(d.day.slice(8))}</strong>{d.produz && <small>gravar</small>}
                 <i aria-hidden="true">{all ? '✓' : posts(d).map((i) => <b key={i.key} className={i.type} />)}</i>
               </button>
             );
           })}
         </div>
         <p className="week-legend" aria-hidden="true"><span><b className="carrossel" />Carrossel</span><span><b className="reels" />Reels</span><span><b className="story" />Story</span></p>
-        <ul className="week-list">{chosen.items.map((i) => item(i, chosen.day))}</ul>
+        <ul className="week-list">{posts(chosen).map((i) => item(i, chosen.day))}</ul>
         {radar && (
           <details className="week-radar"><summary>O que o Radar achou esta semana</summary>
             <ul>{radar.temas.map((t) => <li key={t.titulo}><strong>{t.titulo}</strong>: {t.porque}</li>)}</ul>
@@ -149,20 +170,25 @@ export default function WeekView({ view, orders, menu_items, store, readOnly, pr
         )}
       </section>
 
+      <aside className="week-you">
+        <strong>Apareça nos stories e na sua página</strong>
+        <p>Doce parecido muita gente faz. Você, só a sua confeitaria tem. Quando a cliente vê quem faz e como faz, fica mais fácil confiar e encomendar. Não precisa de produção: fale uma frase enquanto trabalha.</p>
+      </aside>
+
       <section className="panel" aria-labelledby="week-config">
         <div className="section-head"><h2 id="week-config" className="section-title">Dias e avisos</h2><button className="btn small" aria-expanded={config} onClick={() => setConfig(!config)}>{config ? 'Fechar' : 'Ajustar'}</button></div>
         {config && (
           <>
-            <p className="field-label">Em quais dias você produz?</p>
-            <div className="chips" role="group" aria-label="Dias de produção">
+            <p className="field-label">Em quais dias gravar?</p>
+            <p className="muted small">Sem escolher, o Forná usa a véspera das entregas da Agenda.</p>
+            {!!prefs.dias?.length && <button className="btn text small" disabled={readOnly} onClick={() => save({ dias: null })}>Voltar a usar a Agenda</button>}
+            <div className="chips" role="group" aria-label="Dias de gravar">
               {[1, 2, 3, 4, 5, 6, 0].map((n) => {
                 const chosen = prefs.dias?.length ? prefs.dias : plan.filter((d) => d.produz).map((d) => new Date(`${d.day}T12:00`).getDay());
                 const on = chosen.includes(n);
                 return <button key={n} className={`chip ${on ? 'on' : ''}`} aria-pressed={on} disabled={readOnly} onClick={() => save({ dias: on ? chosen.filter((x) => x !== n) : [...chosen, n] })}>{DAYS[n]}</button>;
               })}
             </div>
-            <p className="field-label">Como prefere gravar os stories?</p>
-            <div className="posts-choices" role="group" aria-label="Como gravar">{STORY_STYLES.map(([id, title, about]) => <button key={id} className={prefs.story === id ? 'on' : ''} aria-pressed={prefs.story === id} disabled={readOnly} onClick={() => save({ story: id })}><span><strong>{title}</strong><small>{about}</small></span></button>)}</div>
             <div className="week-hours">
               <label className="field"><span>Horário dos posts</span><input type="time" value={prefs.hora_post} disabled={readOnly} onChange={(e) => e.target.value && save({ hora_post: e.target.value })} /></label>
               <label className="field"><span>Horário do story</span><input type="time" value={prefs.hora_story} disabled={readOnly} onChange={(e) => e.target.value && save({ hora_story: e.target.value })} /></label>

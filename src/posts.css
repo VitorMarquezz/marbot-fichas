@@ -89,6 +89,22 @@
 .week-scripts { display: grid; gap: 10px; margin-top: 8px; }
 .week-scripts :is(article, details) { padding: 14px 16px; border-radius: 16px; background: var(--caramel-soft); }
 .week-scripts h3 { margin: 0 0 8px; font-size: 17px; }
+.week-step { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; font-weight: 700; color: var(--brand); }
+.week-step b { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--brand); color: var(--on-brand); font-size: 14px; }
+.week-main .week-step { margin: 0; }
+.week-shoot { display: grid; gap: 10px; justify-items: start; }
+.week-shoot > * { margin: 0; }
+.week-shots { list-style: none; justify-self: stretch; display: grid; gap: 8px; padding: 0; counter-reset: cena; }
+.week-shots li { counter-increment: cena; display: grid; grid-template-columns: 26px minmax(0, 1fr); column-gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--caramel-soft); }
+.week-shots li::before { content: counter(cena); grid-row: span 2; font-weight: 700; color: var(--caramel-ink); }
+.week-shots small { color: var(--ink-2); }
+.week-shoot-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.week-shoot-days span { padding: 4px 10px; border-radius: 99px; background: var(--bg); font-size: 13px; font-weight: 600; }
+.week-shoot-days span.done { background: var(--ok-soft); color: var(--ok); }
+.week-strip button.weekend:not(.on) { background: var(--honey-soft); }
+.week-strip small { font-size: 10.5px; font-weight: 700; }
+.week-you { padding: 16px 18px; border-radius: 18px; background: var(--honey-2); }
+.week-you p { margin: 6px 0 0; }
 .week-scenes { display: grid; gap: 6px; }
 .week-scenes span:last-child { display: block; }
 .week-hours { display: flex; flex-wrap: wrap; gap: 12px; }

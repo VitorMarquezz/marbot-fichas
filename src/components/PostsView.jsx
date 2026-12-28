@@ -40,7 +40,7 @@ export default function PostsView({ orders, menu_items, plan, store, readOnly })
       <div className="browser-bar">
         <div>
           <h1 className="display browser-title">Minha semana</h1>
-          <p className="muted small">3 carrosséis, 1 Reels e story todo dia</p>
+          <p className="muted small">Grave quando produzir e venda para o fim de semana</p>
         </div>
       </div>
       <nav className="posts-nav" aria-label="O que você quer fazer">

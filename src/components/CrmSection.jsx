@@ -100,7 +100,14 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
 
   useEffect(() => { if (data) onTeam(data.team); }, [data?.team]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (data) onPlan(data.plan); }, [data?.plan]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (data) onNotices(operator ? [] : notices({ ...data, stock, recipes })); }, [data, stock, recipes, operator, onNotices]);
+  // Minha semana: os dias que ela escolheu e o que já marcou, para o aviso de gravar e postar
+  const [week, setWeek] = useState(null);
+  const pro = !!data?.plan && data.plan.plano !== 'free';
+  useEffect(() => {
+    if (!pro) return;
+    Promise.all([store.posts(), store.weekMarks()]).then(([s, marks]) => setWeek({ prefs: s.profile?.dados?.semana || {}, marks })).catch(() => { /* sem a Minha semana no banco: só não avisa */ });
+  }, [store, pro, view]);
+  useEffect(() => { if (data) onNotices(operator ? [] : notices({ ...data, stock, recipes, week })); }, [data, stock, recipes, week, operator, onNotices]);
   // para o aviso de pouco lucro: lê as receitas uma vez, quando a planilha está ligada
   useEffect(() => {
     if (!data || operator || !sheetReady) return;

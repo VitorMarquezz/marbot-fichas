@@ -6,11 +6,12 @@ import { money } from './costs.js';
 import { health, lowProfit } from './recipeHealth.js';
 import { stockAlerts } from './shopping.js';
 import { billAlerts, dueText } from './finance/bills.js';
+import { planWeek } from './week.js';
 
 /** Tipos de aviso que a pessoa pode desligar. */
 export const KINDS = [
   ['pedidos', 'Pedidos novos do cardápio'], ['pagamentos', 'Pagamentos pelo link'], ['entregas', 'Encomendas para hoje e amanhã'], ['atrasadas', 'Encomendas atrasadas'],
-  ['estoque', 'Falta no estoque'], ['contas', 'Contas a pagar'], ['orcamentos', 'Orçamentos sem resposta'], ['lucro', 'Receitas com pouco lucro'],
+  ['estoque', 'Falta no estoque'], ['contas', 'Contas a pagar'], ['orcamentos', 'Orçamentos sem resposta'], ['lucro', 'Receitas com pouco lucro'], ['semana', 'Gravar e postar (Minha semana)'],
 ];
 const QUIET = 3; // dias sem resposta para lembrar de um orçamento
 
@@ -18,7 +19,7 @@ const QUIET = 3; // dias sem resposta para lembrar de um orçamento
  * Lista do mais urgente para o menos. O `id` muda quando o assunto muda: é por ele que o app sabe o que já foi visto.
  * @returns {{ id:string, kind:string, text:string, view:string, stage?:string }[]}
  */
-export function notices({ clients, orders, bills, order_requests, payments, stock, recipes }, today = isoDate(), clock = Date.now()) {
+export function notices({ clients, orders, bills, order_requests, payments, stock, recipes, plan, menu_items, week }, today = isoDate(), clock = Date.now()) {
   const name = new Map(clients.map((c) => [c.id, c.name]));
   const who = (o) => name.get(o.client_id) || 'cliente';
   const out = [];
@@ -44,6 +45,15 @@ export function notices({ clients, orders, bills, order_requests, payments, stoc
     .forEach((o) => add('orcamentos', o.id, `O orçamento de ${who(o)} está sem resposta. Que tal perguntar?`, 'orders', QUOTE.id));
   // só de receita em que ela disse quanto cobra: o preço sugerido da planilha já acompanha o custo
   lowProfit(recipes || []).forEach((f) => { const h = health(f); add('lucro', `${f.tab}|${f.name}|${h.profit.toFixed(2)}`, h.loss ? `${f.name} está dando prejuízo de ${money(-h.profit)} em cada um.` : `${f.name} está sobrando pouco: ${Math.round(h.margin * 100)}% em cada um, e a sua margem é ${Math.round(h.goal * 100)}%.`, 'sheet'); });
+  // Minha semana (plano Pro): o que gravar e o que postar hoje. `week`: { prefs, marks }
+  if (week && plan && plan.plano !== 'free') {
+    const day = planWeek({ items: menu_items || [], orders, prefs: week.prefs, today }).find((d) => d.day === today);
+    const open = day.items.filter((i) => !week.marks[i.key]);
+    const shoot = open.find((i) => i.type === 'gravar');
+    if (shoot) add('semana', shoot.key, `Hoje é dia de gravar. ${shoot.title.replace('Gravar: ', '')}: veja o que filmar.`, 'posts');
+    const post = open.filter((i) => i.type !== 'gravar').map((i) => ({ carrossel: 'carrossel', reels: 'Reels', story: 'story' })[i.type]);
+    if (post.length) add('semana', `${today}:${post.join()}`, `Para postar hoje: ${post.join(' e ')}.`, 'posts');
+  }
   return out;
 }
 

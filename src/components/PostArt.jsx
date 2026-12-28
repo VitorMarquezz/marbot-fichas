@@ -142,6 +142,7 @@ const thin = { ...ink, strokeWidth: 2.5 };
 const p = (name) => ({ ...thin, fill: `var(--${name})` });
 const cake = <><path d="M12 38V26a4 4 0 0 1 4-4h16a4 4 0 0 1 4 4v12z" style={p('caramel-2')} /><path d="M12 28c4 4 8 4 12 0s8-4 12 0v-2a4 4 0 0 0-4-4H16a4 4 0 0 0-4 4z" style={p('honey-2')} /><path d="M8 38h32M24 22v-7" {...thin} /><circle cx="24" cy="12" r="2.5" style={flat('caramel')} /></>;
 const PICS = {
+  gravar: <><rect x="6" y="14" width="26" height="22" rx="5" style={p('card')} /><path d="M32 22l10-6v18l-10-6z" style={p('caramel-2')} /><circle cx="15" cy="23" r="3.5" style={flat('caramel')} /></>,
   semana: <><rect x="7" y="10" width="34" height="31" rx="5" style={p('card')} /><path d="M7 20h34v-5a5 5 0 0 0-5-5H12a5 5 0 0 0-5 5z" style={p('brand-2')} /><path d="M16 6v8M32 6v8" {...thin} /><path d="M17 30l5 5 10-10" {...thin} stroke="var(--brand)" strokeWidth="4" /></>,
   encomendas: <><path d="M9 20h30v18a3 3 0 0 1-3 3H12a3 3 0 0 1-3-3z" style={p('caramel-2')} /><path d="M6 14h36v7H6z" style={p('caramel')} /><path d="M24 14v27M24 13c-4-8-13-6-9 0M24 13c4-8 13-6 9 0" {...thin} /></>,
   dia_fraco: <><rect x="7" y="10" width="34" height="31" rx="4" style={p('card')} /><path d="M7 20h34v-6a4 4 0 0 0-4-4H11a4 4 0 0 0-4 4z" style={p('brand-2')} /><path d="M16 6v7M32 6v7" {...thin} /><path d="M17 27h7l-7 7h7M29 25h5l-5 5h5" {...thin} stroke="var(--brand)" /></>,

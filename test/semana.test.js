@@ -1,7 +1,7 @@
 // Minha semana, respostas prontas e a pasta do Drive. O Drive daqui é de mentira, na memória.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { planWeek, proposedDays, reminders, weekDays } from '../src/lib/week.js';
+import { planWeek, proposedDays, reminders, shootDays, weekDays } from '../src/lib/week.js';
 import { replies } from '../src/lib/replies.js';
 import { createDrive } from '../src/lib/drive.js';
 
@@ -16,14 +16,26 @@ test('a semana tem 3 carrosséis, 1 Reels e story nos 7 dias', () => {
   assert.equal(types(plan, 'reels').length, 1);
   assert.equal(types(plan, 'story').length, 7);
   assert.ok(types(plan, 'carrossel').every((i) => i.pedido.formato === 'carrossel'));
-  assert.deepEqual(plan.filter((d) => d.produz).map((d) => d.day), ['2026-12-29', '2027-01-01']); // sem histórico: terça e sexta
-  assert.equal(types(plan, 'gravar')[0].title, 'Gravar 3 stories');
-  assert.equal(planWeek({ items, orders: [], today: '2026-12-30', prefs: { story: 'diario', dias: [3] } }).filter((d) => d.produz).length, 1);
+  assert.deepEqual(plan.filter((d) => d.produz).map((d) => d.day), ['2026-12-31', '2027-01-01']); // sem agenda: quinta e sexta
+  assert.deepEqual(plan.filter((d) => d.items.some((i) => i.type === 'carrossel')).map((d) => d.day), ['2026-12-30', '2027-01-01', '2027-01-02']); // quarta, sexta e sábado
 });
 
 test('os dias de produção saem da véspera das entregas', () => {
   const order = (due_date) => ({ due_date, status: 'entregue', items: [] });
   assert.deepEqual(proposedDays([order('2026-12-19'), order('2026-12-12'), order('2026-12-17')], '2026-12-30'), [3, 5]); // sábado e quinta
+});
+
+test('a gravação sai da agenda: véspera das entregas, com os doces e sem dados da cliente', () => {
+  const order = (due_date, name, qty = 1, status = 'confirmada') => ({ due_date, status, client_id: 'c1', items: [{ name, qty }] });
+  const orders = [order('2027-01-02', 'Bolo de ninho'), order('2027-01-02', 'Brigadeiro', 50), order('2027-01-03', 'Torta'), order('2026-12-31', 'Brownie'), order('2026-12-30', 'Pudim'), order('2027-01-01', 'Cancelado', 1, 'cancelada')];
+  assert.deepEqual(shootDays(orders, {}, '2026-12-28'), ['2026-12-29', '2026-12-30', '2027-01-01']); // no máximo 3, os mais cheios
+  assert.deepEqual(shootDays(orders, { dias: [1] }, '2026-12-28'), ['2026-12-28']); // o que ela escolhe vale mais
+  const friday = planWeek({ items, orders, today: '2026-12-28' }).find((d) => d.day === '2027-01-01');
+  const shoot = friday.items.find((i) => i.type === 'gravar');
+  assert.equal(shoot.title, 'Gravar: Brigadeiro e Bolo de ninho');
+  assert.match(shoot.note, /2 encomendas para sábado/);
+  assert.match(shoot.shots[0].text, /Você/);
+  assert.equal(shoot.shots.at(-1).use, 'carrossel de sábado');
 });
 
 test('avisos: só o que falta e ainda vai tocar', () => {
@@ -107,4 +119,12 @@ test('a função de lembretes só atende o agendador e esquece aparelho que saiu
   const res = await handle(new Request('https://x', { headers: { authorization: 'Bearer s' } }), env, fetch, push, now);
   assert.deepEqual(await res.json(), { sent: 0 });
   assert.deepEqual(calls, ['PATCH lembretes', 'GET avisos_aparelhos', 'DELETE avisos_aparelhos']); // o atrasado não sai
+});
+
+test('o sino lembra o que gravar e postar hoje, só no Pro', async () => {
+  const { notices } = await import('../src/lib/notices.js');
+  const data = { clients: [], orders: [{ id: 'o1', client_id: 'c1', status: 'confirmada', due_date: '2026-12-31', items: [{ name: 'Torta', qty: 1 }] }], menu_items: items, week: { prefs: {}, marks: {} } };
+  const semana = (plan) => notices({ ...data, plan }, '2026-12-30').filter((n) => n.kind === 'semana').map((n) => n.text);
+  assert.deepEqual(semana({ plano: 'pro' }), ['Hoje é dia de gravar. Torta: veja o que filmar.', 'Para postar hoje: carrossel e story.']);
+  assert.deepEqual(semana({ plano: 'free' }), []);
 });
