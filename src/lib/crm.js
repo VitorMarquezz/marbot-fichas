@@ -371,44 +371,9 @@ export function savedNote(before, row) {
 
 // ---------- início ----------
 
-const WEEK = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
-
-/** Barras do gráfico: os 7 dias da semana de hoje (domingo a sábado) ou os últimos 6 meses. `to` entra na conta. */
-export function chartBuckets(kind, today = isoDate()) {
-  if (kind === 'week') {
-    const sunday = addDays(today, -parseDate(today).getDay());
-    return WEEK.map((label, i) => ({ label, from: addDays(sunday, i), to: addDays(sunday, i) }));
-  }
-  return Array.from({ length: 6 }, (_, i) => {
-    const ym = shiftMonth(today.slice(0, 7), i - 5);
-    return { label: parseDate(`${ym}-01`).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), from: `${ym}-01`, to: `${ym}-31` };
-  });
-}
-
 /** Vendas entre duas datas, pela data de entrega ou retirada. Orçamentos e canceladas não contam. */
 export function salesBetween(orders, from, to) {
   const list = orders.filter((o) => isLive(o) && o.due_date >= from && o.due_date <= to);
   const total = cents(list.reduce((a, o) => a + orderTotal(o), 0));
   return { list, count: list.length, total, average: list.length ? cents(total / list.length) : 0 };
-}
-
-/** Produtos que mais renderam, do maior para o menor (sem a taxa de entrega). */
-export function topProducts(orders, limit = 5) {
-  const map = new Map();
-  orders.forEach((o) => o.items.forEach((i) => {
-    const key = i.name.trim().toLowerCase();
-    const p = map.get(key) || { name: i.name.trim(), qty: 0, total: 0 };
-    map.set(key, { ...p, qty: p.qty + toNum(i.qty), total: cents(p.total + toNum(i.qty) * toNum(i.price)) });
-  }));
-  return [...map.values()].sort((a, b) => b.total - a.total).slice(0, limit);
-}
-
-/** "Mais vendidos" em rosca: até 5 produtos e o resto em "Outros", com a parte de cada um no total. Sem preço não entra. */
-export function salesShare(orders, limit = 5) {
-  const all = topProducts(orders, Infinity).filter((p) => p.total > 0);
-  const total = cents(all.reduce((a, p) => a + p.total, 0));
-  const list = all.slice(0, limit);
-  const rest = cents(all.slice(limit).reduce((a, p) => a + p.total, 0));
-  if (rest > 0) list.push({ name: 'Outros', total: rest, others: true });
-  return { total, list: list.map((p) => ({ ...p, part: p.total / total })) };
 }

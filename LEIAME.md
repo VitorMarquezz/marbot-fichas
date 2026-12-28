@@ -251,6 +251,10 @@ No `.env.local`, preencha `VITE_SUPABASE_URL`, `VITE_SUPABASE_KEY` e `VITE_APP_U
 - Na ficha da receita, **½, 1x, 2x e 3x** mostram as medidas para fazer mais ou menos. A planilha não muda.
 - O limite da agenda é opcional e começa desligado. Ligado, ele só avisa: a encomenda pode ser salva do mesmo jeito.
 
+### Seus produtos campeões
+
+O **Início** mostra o produto mais vendido, o que traz mais dinheiro e o que deixa mais lucro. Embaixo, uma torta com uma fatia por tipo de doce: quanto maior a fatia, mais dinheiro trouxe. Toque numa fatia para abrir: "Bolos" vira a torta dos bolos mais vendidos, e tocar num bolo mostra quem mais comprou. A setinha no alto, à esquerda, volta. O tipo é a **Categoria** do produto no Cardápio; sem ela, vale a aba da receita usada ou o começo do nome. O lucro aparece quando o produto tem custo calculado: na encomenda, escolha a **Receita usada** e quanto dela vai em cada 1. Ele usa o custo de hoje da receita. Produto sem receita ligada aparece sem o lucro, porque o app não chuta custo.
+
 ## Cardápio
 
 A cliente abre o link, vê fotos e preços e toca em **Fazer encomenda**. Esse botão abre a conversa no WhatsApp ou, se você ligar **Receber pedidos pelo link**, um formulário em três passos.
@@ -305,6 +309,7 @@ A lista sai das encomendas **confirmadas** do período, das receitas da sua plan
 
 A tela mostra quanto **sobrou** no mês, o que entrou e o que saiu. Sinais e saldos das encomendas entram sozinhos.
 
+- **O bolo do mês:** o bolo inteiro é o que entrou, cada camada é um tipo de gasto e a cobertura é o que sobrou. Se os gastos passaram do que entrou, uma linha tracejada mostra até onde o dinheiro deu. Embaixo, um bolinho por mês: toque num deles para abrir o mês.
 - **"Ainda pode mudar. Responder 3 perguntas":** o "Sobrou" ainda depende de respostas suas. Toque no aviso para ir até a pergunta. As que você deixar para depois ficam guardadas ali.
 - **Anotar venda em dinheiro** e **Anotar gasto em dinheiro:** o que foi pago em notas e moedas. Pix, cartão e boleto chegam pelo extrato do banco.
 - Se depois você depositar esse dinheiro, toque em **Depositei ou veio de outra conta minha** quando o app perguntar. Para um saque, toque em **Saquei ou passei para outra conta minha**. Assim nada conta duas vezes.

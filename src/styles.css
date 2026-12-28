@@ -11,6 +11,13 @@
   --caramel-soft: #f4ece4;
   --caramel-ink: #6b5339;
   --honey: #dec962;
+  --chart-1: #1c719f; /* cores dos gráficos: conferidas para daltonismo; o nome sempre aparece ao lado */
+  --chart-2: #d6923a;
+  --chart-3: #a03c62;
+  --chart-4: #45a888;
+  --chart-5: #9b7fd0;
+  --chart-rest: #a3adb2;
+  --chart-unknown: #cfc6b6;
   --honey-2: #f0e7b8;
   --honey-soft: #f9f5e3;
   --honey-ink: #645a2c;

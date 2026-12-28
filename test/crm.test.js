@@ -59,29 +59,13 @@ test('clientes: WhatsApp, aniversário e histórico', () => {
   assert.deepEqual([h.list.map((x) => x.id).join(), h.total, h.owed, h.last], ['2,1', 20, 6, '2026-03-01']);
 });
 
-test('início: semana e meses do gráfico, vendas do período e produtos mais vendidos', async () => {
-  const { chartBuckets, salesBetween, topProducts } = await import('../src/lib/crm.js');
-  const week = chartBuckets('week', '2026-12-31'); // quinta; a semana atravessa o ano
-  assert.deepEqual([week[0].from, week[6].to, week.length], ['2026-12-27', '2027-01-02', 7]);
-  const months = chartBuckets('months', '2026-02-10');
-  assert.deepEqual([months[0].from, months[5].from], ['2025-09-01', '2026-02-01']);
+test('início: vendas do período', async () => {
+  const { salesBetween } = await import('../src/lib/crm.js');
   const o = (due_date, name, qty, price, x = {}) => ({ due_date, items: [{ name, qty, price }], ...x });
   const orders = [o('2026-02-01', 'Bolo', 1, 100, { delivery: true, delivery_fee: 20 }), o('2026-02-28', 'bolo ', 1, 80), o('2026-01-31', 'Brigadeiro', 100, 2.5)];
-  const feb = salesBetween(orders, months[5].from, months[5].to);
+  const feb = salesBetween(orders, '2026-02-01', '2026-02-31');
   assert.deepEqual([feb.count, feb.total, feb.average], [2, 200, 100]);
   assert.deepEqual(salesBetween([], '2026-01-01', '2026-01-31').average, 0);
-  assert.deepEqual(topProducts(orders), [{ name: 'Brigadeiro', qty: 100, total: 250 }, { name: 'Bolo', qty: 2, total: 180 }]);
-});
-
-test('mais vendidos em rosca: cinco produtos, o resto em Outros e as partes somando o total', async () => {
-  const { salesShare } = await import('../src/lib/crm.js');
-  const order = (...items) => ({ items: items.map(([name, qty, price]) => ({ name, qty, price })) });
-  const seven = salesShare([order(['A', 1, 70], ['B', 1, 60], ['C', 1, 50]), order(['D', 1, 40], ['E', 1, 30], ['F', 1, 20], ['G', 2, 5], ['Sem preço', 3, null])]);
-  assert.equal(seven.total, 280);
-  assert.deepEqual(seven.list.map((p) => [p.name, p.total]), [['A', 70], ['B', 60], ['C', 50], ['D', 40], ['E', 30], ['Outros', 30]]);
-  assert.ok(Math.abs(seven.list.reduce((a, p) => a + p.part, 0) - 1) < 1e-9);
-  assert.deepEqual(salesShare([order(['A', 2, 10])]).list.map((p) => [p.name, p.part, !!p.others]), [['A', 1, false]]);
-  assert.deepEqual(salesShare([]), { total: 0, list: [] });
 });
 
 test('encomendas por dia: atrasadas, hoje, amanhã e depois, na ordem da hora', async () => {

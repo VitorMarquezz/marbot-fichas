@@ -276,6 +276,9 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
     setDrawer({ kind: row.id && row.status === CANCELED.id ? 'canceled' : 'order', row });
     loadRecipes?.().then(setRecipes).catch(() => { /* sem as receitas, o orçamento sugere o cardápio e o que já vendeu */ });
   };
+  // o gráfico do Início mostra o lucro quando algum produto já tem receita ligada; sem isso, não lê a planilha à toa
+  const wantsCosts = view === 'home' && !!data && !operator && sheetReady && data.orders.some((o) => o.items.some((i) => i.recipe?.per));
+  useEffect(() => { if (wantsCosts) loadRecipes().then(setRecipes).catch(() => { /* sem a planilha, fica só o que vendeu */ }); }, [wantsCosts]); // eslint-disable-line react-hooks/exhaustive-deps
   // "Novo", na barra do celular: abre o orçamento assim que os dados chegam
   useEffect(() => {
     if (!newOrder || !data) return;
@@ -305,7 +308,7 @@ export default function CrmSection({ store, view, readOnly, answers, onGo, loadR
         <>
           {operator && view === 'home' && <WorkView {...data} store={store} readOnly={readOnly} reload={load} onJoined={onJoined} onStatus={(id, status) => attempt(async () => { await store.workStatus(id, status); put('orders', { ...data.orders.find((o) => o.id === id), status }); })} />}
           {view === 'team' && <TeamView team={data.team} store={store} readOnly={readOnly} reload={load} onLeft={onJoined} />}
-          {!operator && view === 'home' && <HomeView topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
+          {!operator && view === 'home' && <HomeView recipes={recipes} topSpot={topSpot} reload={load} onJoined={onJoined} {...shared} answers={answers} onPatch={patch} openDrawer={openDrawer} nameSkipped={nameSkipped} onSkipName={onSkipName} onGo={(v, stage = '') => { v === 'agenda' ? setStartDay(stage) : setStartStage(stage); onGo(v); }} />}
           {view === 'agenda' && <AgendaView {...shared} startDay={startDay} menuLink={menuLink} agenda={agenda} saveSettings={saveSettings} />}
           {view === 'orders' && <OrdersView key={openAt?.n || 0} {...shared} answerRequest={answerRequest} acceptRequest={acceptRequest} onTold={tellPaid} short={data.orders && stockAlerts(data.orders, stock).short} menuLink={menuLink} startStage={openAt?.stage || startStage} />}
           {view === 'clients' && <ClientsView {...shared} operator={operator} />}

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { balanceDays, lastMonths, monthTips, monthTotals, outsideNotes, spendingShares } from '../src/lib/finance/insights.js';
+import { lastMonths, monthCake, monthTips, monthTotals, outsideNotes, spendingShares } from '../src/lib/finance/insights.js';
 
 const item = (date, kind, amount, category = '', extra = {}) => ({ id: `${date}${kind}${amount}${category}`, date, kind, amount, category, description: extra.description || category || 'x', ...extra });
 const line = (date, cents, account = 'a1') => ({ id: `${date}${cents}`, account_id: account, date, amount_cents: cents });
@@ -36,19 +36,18 @@ test('gastos por tipo: os maiores, "Outros" no fim e porcentagens que somam 100'
   assert.deepEqual(spendingShares([], '2026-12'), { total: 0, parts: [] });
 });
 
-test('saldo dia a dia sai do saldo do arquivo, para trás e para frente', () => {
-  const account = { id: 'a1', initial_cents: 10000, initial_date: '2026-12-10' };
-  const lines = [line('2026-12-05', -3000), line('2026-12-12', 500), line('2026-12-12', -200, 'a2')];
-  const days = balanceDays(account, lines, '2026-12', { from: '2026-07-01', to: '2027-01-03' });
-  assert.equal(days.length, 12); // até o último dia com movimento
-  assert.equal(days[0].cents, 13000); // antes do gasto de 30
-  assert.equal(days[4].cents, 10000); // dia 5
-  assert.equal(days[9].cents, 10000); // dia do saldo do arquivo
-  assert.equal(days[11].cents, 10500); // dia 12, só a conta a1
-  // sem saldo informado, ou com o dia do saldo fora do que foi carregado, não mostra
-  assert.equal(balanceDays({ id: 'a1', initial_cents: 0, initial_date: null }, lines, '2026-12', { from: '2026-07-01', to: '2027-01-03' }), null);
-  assert.equal(balanceDays(account, lines, '2026-12', { from: '2026-12-11', to: '2027-01-03' }), null);
-  assert.equal(balanceDays(account, lines, '2026-11', { from: '2026-07-01', to: '2027-01-03' }), null);
+test('bolo do mês: a cobertura é o que sobrou e as camadas somam o que entrou', () => {
+  const items = [item('2026-12-01', 'entrada', 1000), item('2026-12-02', 'saida', 400, 'Ingredientes'), item('2026-12-03', 'saida', 200, 'Energia')];
+  const cake = monthCake(items, '2026-12');
+  assert.deepEqual(cake.layers.map((l) => [l.name, l.value, l.pct, !!l.left]), [['Sobrou', 400, 40, true], ['Energia', 200, 20, false], ['Ingredientes', 400, 40, false]]);
+  assert.deepEqual([cake.total, cake.lineAt], [1000, null]);
+  assert.equal(monthCake([], '2026-12'), null);
+});
+
+test('bolo do mês: gastou mais do que entrou, sem cobertura e com a linha de até onde o dinheiro deu', () => {
+  const cake = monthCake([item('2026-12-01', 'entrada', 300), item('2026-12-02', 'saida', 400, 'Ingredientes')], '2026-12');
+  assert.deepEqual([cake.total, cake.left, cake.lineAt, cake.layers.map((l) => l.name)], [400, -100, 0.75, ['Ingredientes']]);
+  assert.equal(monthCake([item('2026-12-02', 'saida', 50, 'Gás')], '2026-12').lineAt, 0);
 });
 
 test('frases: no mês em andamento, só o maior gasto', () => {

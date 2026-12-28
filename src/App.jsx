@@ -17,6 +17,7 @@ import { findSheet } from './lib/findSheet.js';
 import { readIngredients } from './lib/localParser.js';
 import { buildQuestions, fillAnswers, openQuestions, prepareAnalysis, resolveDraft } from './lib/flow.js';
 import { toNum } from './lib/number.js';
+import { unitSummary } from './lib/costs.js';
 import { DemoClient, SAMPLE_RECIPE } from './lib/demo.js';
 import { cameFromPay, nameSkipped, sendUse, sheetLink, supabase } from './lib/account.js';
 import { context, whyOff } from './lib/assistant.js';
@@ -257,7 +258,7 @@ export default function App({ account, created, onSeen, onLinkGoogle, onSignOut,
     if (Date.now() - recipeCache.current.at < 300_000) return recipeCache.current.list;
     const c = await ensureCatalog();
     const lists = await Promise.all(c.tabs.map((t) => client.loadFichas(t.title)));
-    const list = lists.flatMap((fichas, i) => fichas.map((f) => ({ tab: c.tabs[i].title, name: f.name, price: f.hasErrors ? null : f.totals.unitPrice, yieldUnits: f.totals.yieldUnits, ingredients: f.ingredients, packaging: f.packaging })));
+    const list = lists.flatMap((fichas, i) => fichas.map((f) => ({ tab: c.tabs[i].title, name: f.name, price: f.hasErrors ? null : f.totals.unitPrice, cost: f.hasErrors ? null : unitSummary(f.totals).cost, yieldUnits: f.totals.yieldUnits, ingredients: f.ingredients, packaging: f.packaging })));
     recipeCache.current = { at: Date.now(), list };
     return list;
   }

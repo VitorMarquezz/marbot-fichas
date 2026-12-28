@@ -1,6 +1,7 @@
 // Gráficos e frases da tela Dinheiro (sem tela e sem banco).
 // Tudo vem da lista única de joinBank() (anotações, encomendas e banco, sem contar em dobro) e das linhas do extrato.
 // Regra: nada de previsão, e comparação só entre meses que já acabaram e têm extrato.
+import { wholeParts } from '../chartLayout.js';
 import { shiftMonth } from '../crm.js';
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -58,36 +59,23 @@ export function spendingShares(items, ym, top = 5) {
     if (others) others.value = r2(others.value + rest); else parts.push({ name: 'Outros', value: rest });
     parts = parts.sort((a, b) => (a.name === 'Outros') - (b.name === 'Outros') || b.value - a.value);
   }
-  // porcentagens inteiras que somam 100 (as maiores sobras recebem o ponto que falta)
-  const raw = parts.map((p) => (p.value / total) * 100);
-  const pct = raw.map(Math.floor);
-  let missing = 100 - pct.reduce((a, b) => a + b, 0);
-  raw.map((v, i) => [v - Math.floor(v), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (missing > 0) { pct[i]++; missing--; } });
+  const pct = wholeParts(parts.map((p) => p.value));
   return { total, parts: parts.map((p, i) => ({ ...p, pct: pct[i] })) };
 }
 
 /**
- * Quanto tinha na conta no fim de cada dia do mês, a partir do saldo que veio no arquivo do banco.
- * null quando não dá para calcular com certeza: conta sem saldo informado, sem movimento no mês,
- * ou com o dia do saldo fora das linhas carregadas (from..to).
+ * O mês como um bolo: cada fatia de altura é um tipo de gasto, e a cobertura é o que sobrou.
+ * Quando os gastos passam do que entrou, o bolo é feito só de gastos e `lineAt` diz até onde o dinheiro alcançou (0 a 1).
+ * @returns {{ income, spent, left, total, lineAt:number|null, layers:{ name, value, pct, left?:boolean }[] }|null} layers de cima para baixo
  */
-export function balanceDays(account, lines, ym, { from, to }) {
-  if (!account?.initial_date || account.initial_cents == null) return null;
-  if (account.initial_date < from || account.initial_date > to) return null;
-  const own = lines.filter((l) => l.account_id === account.id && !l.deleted_at);
-  if (!own.some((l) => l.date.slice(0, 7) === ym)) return null;
-  // o saldo informado vale para o fim do dia initial_date; antes dele, desconta; depois, soma
-  const at = (date) => (date >= account.initial_date
-    ? own.filter((l) => l.date > account.initial_date && l.date <= date).reduce((a, l) => a + l.amount_cents, account.initial_cents)
-    : own.filter((l) => l.date > date && l.date <= account.initial_date).reduce((a, l) => a - l.amount_cents, account.initial_cents));
-  const last = Math.min(new Date(Number(ym.slice(0, 4)), Number(ym.slice(5, 7)), 0).getDate(),
-    ...(to.slice(0, 7) === ym ? [Number(to.slice(8, 10))] : []));
-  const lastLine = own.filter((l) => l.date.slice(0, 7) === ym).reduce((a, l) => (l.date > a ? l.date : a), '');
-  const end = Math.min(last, Number(lastLine.slice(8, 10)));
-  return Array.from({ length: end }, (_, i) => {
-    const date = `${ym}-${String(i + 1).padStart(2, '0')}`;
-    return { date, cents: at(date) };
-  });
+export function monthCake(items, ym, top = 4) {
+  const { income, spent, left } = monthTotals(items, ym);
+  const total = Math.max(income, spent);
+  if (!total) return null;
+  const spends = spendingShares(items, ym, top).parts.map(({ name, value }) => ({ name, value }));
+  const layers = [...(left > 0 ? [{ name: 'Sobrou', value: left, left: true }] : []), ...spends.reverse()];
+  const pct = wholeParts(layers.map((l) => l.value));
+  return { income, spent, left, total, lineAt: left < 0 ? income / total : null, layers: layers.map((l, i) => ({ ...l, pct: pct[i] })) };
 }
 
 const fmt = (v) => `R$ ${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;

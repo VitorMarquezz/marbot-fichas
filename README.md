@@ -41,11 +41,12 @@ Para quem tem uma confeitaria pequena e cuida de tudo no meio do trabalho. As te
 - A confeitaria escolhe logo, foto de capa, cores da marca, letras e o formato dos produtos, separados por categoria e com promoção.
 
 **Dinheiro**
-- Mostra quanto entrou, saiu e sobrou no mês, com gráficos e frases curtas.
+- Mostra quanto entrou, saiu e sobrou no mês, num bolo em camadas (gastos e o que sobrou), com frases curtas.
 - Sinais e saldos das encomendas entram sozinhos. Vendas e gastos em dinheiro vivo são anotados à mão.
 - Traz o extrato do banco por arquivo OFX ou CSV, sem repetir o que já entrou, e pergunta quando não sabe o que foi um valor.
 
 **Início**
+- Cruza o que mais vende com o que mais traz dinheiro e o que mais deixa lucro, numa torta que abre com um toque: tipo de doce, produto e quem comprou.
 - Cumprimenta pelo nome da confeitaria, mostra as próximas encomendas, os números do mês, atalhos escolhidos pelas perguntas de boas-vindas e a comparação dos últimos 30 dias com os 30 anteriores.
 
 ## Como funciona
